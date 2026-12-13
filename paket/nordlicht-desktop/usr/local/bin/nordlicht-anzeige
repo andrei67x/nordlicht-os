@@ -145,6 +145,14 @@ vm_fenster_folgen() {
     out != "" && $0 ~ /^   / { for (i = 2; i <= NF; i++) if ($i ~ /\+/) { print out, $1; out = ""; break } }')
 }
 
+plank_neustarten() {
+  pgrep -u "$(id -u)" -x plank >/dev/null || return 0   # Dock ist aus – nicht ungefragt starten
+  pkill -u "$(id -u)" -x plank
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -u "$(id -u)" -x plank >/dev/null || break; sleep 0.3; done
+  (sleep 0.5; setsid plank >/dev/null 2>&1 &) 9>&-
+}
+
 anpassen() {   # anpassen [erzwingen]
   conf_lesen
   local hidpi xft grund bw bh mw mh name lh geaendert=0 plank_neu=0
@@ -173,9 +181,15 @@ anpassen() {   # anpassen [erzwingen]
     dconf write /net/launchpad/plank/docks/dock1/icon-size "$dock" 2>/dev/null && geaendert=1
     log "Dock: ${alt:-–} -> $dock px"
   fi
-  if (( plank_neu )) && pgrep -x plank >/dev/null; then
-    pkill -x plank; (sleep 1; setsid plank >/dev/null 2>&1 &) 9>&-
+  # Plank rückt bei einer neuen Bildschirmgröße nicht von selbst nach (bleibt mitten
+  # im Bild stehen) – deshalb nach jeder Änderung der Bildschirme neu starten.
+  local bild; bild="$(signatur)"
+  if [[ -n "$(cat "$ZUSTAND/bildschirme" 2>/dev/null)" && "$bild" != "$(cat "$ZUSTAND/bildschirme")" ]]; then
+    plank_neu=1
+    log "Bildschirme geändert – Dock wird neu positioniert"
   fi
+  echo "$bild" > "$ZUSTAND/bildschirme"
+  if (( plank_neu )); then plank_neustarten; fi
 
   hintergrund_neue_bildschirme
 
