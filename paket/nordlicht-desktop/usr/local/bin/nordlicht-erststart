@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # nordlicht-erststart – läuft bei jedem XFCE-Login (Autostart).
-# Einmalig: Mac-Shortcuts, Willkommen-Fenster (Skalierung: nordlicht-anzeige).
+# Einmalig: Mac-Shortcuts, Willkommen-Fenster (nur beim allerersten Start mit Persistenz,
+# ohne Persistenz nur ein Hinweis). Skalierung: nordlicht-anzeige.
 # Immer: Hintergrundbild für neu angeschlossene Bildschirme setzen.
 
 STATE="$HOME/.config/nordlicht"
@@ -33,25 +34,34 @@ for mon in $(xrandr --listmonitors 2>/dev/null | awk 'NR>1 {print $NF}'); do
   fi
 done
 
-[[ -f "$STATE/erststart-fertig" ]] && exit 0
-
-# --- Retina/HiDPI, Textgröße, Dock & Widgets passt nordlicht-anzeige an ---
-# (läuft als eigener Autostart-Dienst und reagiert auch auf spätere Auflösungswechsel)
-
-# --- Mac-nahe Tastenkürzel (Super = Cmd-Taste) ----------------------------
-sc() { xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/$1" -n -t string -s "$2"; }
-sc '<Super>space'        'xfce4-popup-whiskermenu'
-sc '<Super>e'            'thunar'
-sc '<Super>t'            'xfce4-terminal'
-sc '<Shift><Super>3'     'xfce4-screenshooter -f'
-sc '<Shift><Super>4'     'xfce4-screenshooter -r'
-sc '<Primary><Alt>Delete' 'xfce4-taskmanager'
-
-touch "$STATE/erststart-fertig"
-notify-send -i nordlicht "Moin! ⚓" "Willkommen an Bord von Nordlicht OS." 2>/dev/null
-
-# Mit Persistenz: direkt ins Kontor (Apps auswählen). Ohne: erst das Willkommen-Fenster.
-if [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" && ! -f "$STATE/kontor-fertig" ]]; then
-  exec /usr/local/bin/nordlicht-kontor
+# --- Mac-nahe Tastenkürzel (Super = Cmd-Taste) – einmal je Benutzer ------
+[[ -f "$STATE/erststart-fertig" ]] && touch "$STATE/kuerzel-gesetzt"   # ältere Installationen: schon gesetzt
+if [[ ! -f "$STATE/kuerzel-gesetzt" ]]; then
+  sc() { xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/$1" -n -t string -s "$2"; }
+  sc '<Super>space'        'xfce4-popup-whiskermenu'
+  sc '<Super>e'            'thunar'
+  sc '<Super>t'            'xfce4-terminal'
+  sc '<Shift><Super>3'     'xfce4-screenshooter -f'
+  sc '<Shift><Super>4'     'xfce4-screenshooter -r'
+  sc '<Primary><Alt>Delete' 'xfce4-taskmanager'
+  touch "$STATE/kuerzel-gesetzt"
 fi
+
+# --- Begrüßung ------------------------------------------------------------
+# Mit Persistenz: Willkommen-Fenster genau einmal (allererster Start), danach nie
+# wieder von selbst – nur über das ⓘ im Dock oder das Menü.
+# Ohne Persistenz kann sich Nordlicht nichts merken: dann nur ein kurzer Hinweis.
+persist_on() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; }
+
+if ! persist_on; then
+  [[ -f "$STATE/hinweis-gezeigt" ]] && exit 0   # pro Sitzung nur einmal (z.B. nach Ab-/Anmelden)
+  touch "$STATE/hinweis-gezeigt"
+  antwort="$(notify-send -i nordlicht -t 15000 -A oeffnen="Willkommen öffnen" "Moin! ⚓" \
+    "Nordlicht läuft ohne Persistenz – Änderungen sind nach dem Neustart weg. Erste Schritte: ⓘ im Dock." 2>/dev/null)"
+  [[ "$antwort" == oeffnen ]] && exec /usr/local/bin/nordlicht-willkommen
+  exit 0
+fi
+
+[[ -f "$STATE/erststart-fertig" || -f /var/lib/nordlicht/willkommen-gezeigt ]] && { touch "$STATE/erststart-fertig"; exit 0; }
+touch "$STATE/erststart-fertig" "$STATE/kontor-fertig"
 exec /usr/local/bin/nordlicht-willkommen

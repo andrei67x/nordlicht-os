@@ -19,7 +19,8 @@ nordlicht_look_name() {
 
 info() { "${YAD[@]}" --title="${2:-Nordlicht OS}" --image=dialog-information --width=440 --fixed --text="$1" --button="OK:0"; }
 
-while true; do
+# Einmal anzeigen: die gewählte Aktion öffnet sich, das Willkommen-Fenster kommt
+# danach nicht von selbst zurück (wieder öffnen: ⓘ im Dock oder Menü).
   ROWS=(kontor "⚓  Kontor – Apps auswählen &amp; installieren" "Open Source + Claude"
         persist "💾  Persistenz einrichten – Daten auf dem Stick behalten" "$(persist_status)")
   if is_t2; then
@@ -46,25 +47,25 @@ while true; do
       if [[ "$(persist_status)" == aus* ]]; then
         "${YAD[@]}" --title="Persistenz" --image=drive-removable-media --width=460 \
           --text="Auf dem freien Platz des USB-Sticks wird eine Speicher-Partition angelegt.\nDanach bleiben Dateien, Einstellungen und Programme nach einem Neustart erhalten.\n\nDas Live-System selbst wird nicht verändert." \
-          --button="Abbrechen:1" --button="Einrichten:0" || continue
-        xfce4-terminal --title="Persistenz einrichten" --hold \
+          --button="Abbrechen:1" --button="Einrichten:0" || exit 0
+        exec xfce4-terminal --title="Persistenz einrichten" --hold \
           -x sudo /usr/local/sbin/nordlicht-persistenz
       else
         info "Persistenz läuft schon – alles wird auf dem Stick gespeichert. 👍\nWat mutt, dat mutt." "Persistenz"
       fi
       ;;
     wifi)
-      xfce4-terminal --title="T2-Firmware" --hold -x sudo /usr/local/sbin/nordlicht-t2-firmware ;;
+      exec xfce4-terminal --title="T2-Firmware" --hold -x sudo /usr/local/sbin/nordlicht-t2-firmware ;;
     kontor)
-      /usr/local/bin/nordlicht-kontor ;;
+      exec /usr/local/bin/nordlicht-kontor ;;
     look)
-      /usr/local/bin/nordlicht-look ;;
+      exec /usr/local/bin/nordlicht-look ;;
     widgets)
-      /usr/local/bin/nordlicht-widgets ;;
+      exec /usr/local/bin/nordlicht-widgets ;;
     update)
-      /usr/local/bin/nordlicht-aktualisieren ;;
+      exec /usr/local/bin/nordlicht-aktualisieren ;;
     display)
-      nordlicht-anzeige & ;;
+      exec nordlicht-anzeige ;;
     info)
       MODEL="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
       # shellcheck disable=SC1091
@@ -74,4 +75,3 @@ while true; do
       AKTUELL="${PAKET%%-*}"; AKTUELL="${AKTUELL:-${VERSION:-}}"
       info "<b>Nordlicht OS ${AKTUELL}</b>  (Debian ${DEBIAN:-})\n\nPaket: ${PAKET:-–} · ISO: ${VERSION:-–}\nMac-Modell: ${MODEL:-unbekannt}\nKernel: $(uname -r)\nT2-Chip: $(is_t2 && echo ja || echo nein)\nPersistenz: $(persist_status)\nExtras: ${EXTRAS:-keine}\nISO gebaut: ${BUILD_DATE:-}" "Systeminfo" ;;
   esac
-done

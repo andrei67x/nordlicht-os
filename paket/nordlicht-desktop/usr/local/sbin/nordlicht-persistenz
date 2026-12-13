@@ -106,6 +106,11 @@ mkfs.ext4 -q -F -L persistence "$NEWPART"
 MNT="$(mktemp -d)"
 mount "$NEWPART" "$MNT"
 echo "/ union" > "$MNT/persistence.conf"
+# Merken, dass Nordlicht schon begrüßt hat – sonst öffnet der erste Start mit
+# (noch leerer) Persistenz Willkommen/Kontor erneut. Bewusst nicht im Home-Ordner:
+# ein vorhandenes Home würde beim ersten Start die Standard-Einstellungen verhindern.
+mkdir -p "$MNT/rw/var/lib/nordlicht"
+date '+%Y-%m-%d %H:%M' > "$MNT/rw/var/lib/nordlicht/willkommen-gezeigt"
 sync
 umount "$MNT"; rmdir "$MNT"
 [[ -n "$CLEANUP_LOOP" ]] && losetup -d "$CLEANUP_LOOP"
