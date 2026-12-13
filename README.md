@@ -344,7 +344,9 @@ oder `nordlicht-aktualisieren --cli`.
    (`VERSION-<Laufnummer>`, z.B. `0.6.0-12`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
-Die einmalige Einrichtung auf GitHub steht in **GITHUB-SETUP.md**.
+Einmalige Einrichtung für einen eigenen Fork: Repo mit **SHA-1**-Objektformat anlegen,
+unter *Settings → Secrets and variables → Actions* den privaten Signaturschlüssel als
+`NORDLICHT_GPG_KEY` hinterlegen und unter *Settings → Pages* als Quelle **GitHub Actions** wählen.
 
 **Sicherheit:** Die Paketquelle ist mit einem eigenen Schlüssel signiert
 (Fingerprint `90DE 8909 423E 226B C9E8  0654 B003 C93D 6ABE 0337`). apt lehnt Pakete ohne gültige Signatur ab.
