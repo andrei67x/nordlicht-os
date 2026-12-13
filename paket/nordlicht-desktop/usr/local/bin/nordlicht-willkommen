@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # nordlicht-willkommen – kleines Startcenter für die ersten Schritte (GTK3/yad).
+# Fenster wachsen mit der Schriftgröße mit (siehe ui.sh)
+[[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
 
 YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-willkommen --class=NordlichtWillkommen)
 
@@ -26,14 +28,14 @@ while true; do
   ROWS+=(
     look    "🎨  Look wechseln – Themes &amp; Farben" "$(nordlicht_look_name)"
     widgets "🧩  Widgets – Uhr, Wetter, Kalender, Tide" "$(nordlicht-widgets --status 2>/dev/null | head -n1 | sed 's/.*: //')"
-    update  "🔄  Nordlicht aktualisieren" "$(cat "$HOME/.cache/nordlicht/letztes-update" 2>/dev/null | sed 's/^/zuletzt /')"
+    update  "🔄  Nordlicht aktualisieren" "$(cat "$HOME/.cache/nordlicht/letztes-update" 2>/dev/null | sed -E 's/^([0-9]{2}\.[0-9]{2}\.)[0-9]{4}/\1/; s/^/zuletzt /')"
     display "🖥️  Bildschirm &amp; Skalierung" ""
     info    "ℹ️  Systeminfo"               ""
   )
 
   CHOICE="$("${YAD[@]}" --list --title="Willkommen bei Nordlicht OS" \
     --text="<big><b>Moin! ⚓</b></big>\nSchön, dass du an Bord bist. Was möchtest du einrichten?" \
-    --width=640 --height=400 \
+    --width=700 --height=400 \
     --column="id:HD" --column="Aktion" --column="Status" \
     --print-column=1 --separator="" \
     --button="Schließen:1" --button="Öffnen:0" \

@@ -10,6 +10,8 @@
 #
 # Widgets: uhr wetter kalender tide system spruch
 # Einstellungen: ~/.config/nordlicht/widgets.conf
+# Fenster wachsen mit der Schriftgröße mit (siehe ui.sh)
+[[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
 
 export LC_NUMERIC=C
 CONF="$HOME/.config/nordlicht/widgets.conf"

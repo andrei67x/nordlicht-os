@@ -7,6 +7,8 @@
 #
 # Aktualisiert Debian (inkl. Sicherheitsupdates), T2-Pakete, Claude, Nordlicht
 # (Looks, Widgets, Kontor …) und Flatpak-Apps. Details: nordlicht-aktualisieren-root
+# Fenster wachsen mit der Schriftgröße mit (siehe ui.sh)
+[[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
 
 ROOT_HELFER=/usr/local/sbin/nordlicht-aktualisieren-root
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht"

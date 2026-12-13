@@ -10,6 +10,8 @@
 #   (nordlicht-theme list/set ID geht auch – Befehle aus dem Paket „Nordlicht-Themes“)
 #
 # Format einer .look-Datei: /usr/share/nordlicht/looks/LIESMICH
+# Fenster wachsen mit der Schriftgröße mit (siehe ui.sh)
+[[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
 
 export LC_NUMERIC=C
 SYS_DIR=/usr/share/nordlicht/looks

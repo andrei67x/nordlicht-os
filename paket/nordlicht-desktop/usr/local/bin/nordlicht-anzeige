@@ -12,6 +12,8 @@
 # Menüleiste, Dock (Plank), Widgets und das Hintergrundbild neuer Bildschirme.
 # In virtuellen Maschinen folgt die Auflösung außerdem der Fenstergröße.
 # Einstellungen: ~/.config/nordlicht/anzeige.conf
+# Fenster wachsen mit der Schriftgröße mit (siehe ui.sh)
+[[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
 
 export LC_ALL=C.UTF-8 LC_NUMERIC=C
 CONF="$HOME/.config/nordlicht/anzeige.conf"

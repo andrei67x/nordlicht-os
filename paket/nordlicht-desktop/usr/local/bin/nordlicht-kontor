@@ -3,6 +3,8 @@
 # Schritt 1: Ladung wählen (Jolle / Kutter / Lotse / Containerschiff / selbst packen)
 # Schritt 2: Apps an- oder abwählen   Schritt 3: installieren
 # Katalog: /usr/share/nordlicht/kontor/katalog.tsv
+# Fenster wachsen mit der Schriftgröße mit (siehe ui.sh)
+[[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
 
 KATALOG=/usr/share/nordlicht/kontor/katalog.tsv
 STATE="$HOME/.config/nordlicht"
