@@ -1,0 +1,4 @@
+#!/bin/sh
+# Für Apps, die per D-Bus/systemd gestartet werden (z.B. der App-Store)
+[ -n "$GSK_RENDERER" ] && exit 0
+echo "GSK_RENDERER=$(/usr/local/lib/nordlicht/gsk-renderer)"

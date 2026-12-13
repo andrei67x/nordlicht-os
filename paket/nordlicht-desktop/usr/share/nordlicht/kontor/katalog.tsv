@@ -1,0 +1,55 @@
+# Nordlicht Kontor – App-Katalog. Eine Zeile pro App, Felder mit TAB getrennt:
+# id	Kategorie	Name	Beschreibung	Quelle (apt|flatpak|claude)	Pakete bzw. Flatpak-ID	Pakete: J=Jolle K=Kutter L=Lotse
+thunderbird	🌐 Internet	Thunderbird	E-Mail, Kalender & Kontakte	apt	thunderbird thunderbird-l10n-de	KL
+chromium	🌐 Internet	Chromium	Zweiter Browser (Open-Source-Basis von Chrome)	apt	chromium chromium-l10n	L
+localsend	🌐 Internet	LocalSend	Dateien ans Handy oder andere Rechner schicken – wie AirDrop	flatpak	org.localsend.localsend_app	JKL
+transmission	🌐 Internet	Transmission	Schlanker Torrent-Client	apt	transmission-gtk	
+filezilla	🌐 Internet	FileZilla	FTP- & SFTP-Dateitransfer	apt	filezilla	L
+signal	💬 Kommunikation	Signal	Verschlüsselter Messenger	flatpak	org.signal.Signal	K
+element	💬 Kommunikation	Element	Messenger fürs offene Matrix-Netz	flatpak	im.riot.Riot	
+telegram	💬 Kommunikation	Telegram	Messenger	flatpak	org.telegram.desktop	
+mumble	💬 Kommunikation	Mumble	Sprachchat mit geringer Verzögerung	apt	mumble	
+libreoffice	📄 Büro	LibreOffice	Writer, Calc & Impress auf Deutsch	apt	libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 libreoffice-l10n-de hunspell-de-de	KL
+atril	📄 Büro	Atril	PDF-Betrachter	apt	atril	JKL
+pdfarranger	📄 Büro	PDF Arranger	PDF-Seiten sortieren, drehen & zusammenfügen	apt	pdfarranger	KL
+simplescan	📄 Büro	Simple Scan	Dokumente scannen	apt	simple-scan	K
+keepassxc	📄 Büro	KeePassXC	Passwort-Tresor, komplett offline	apt	keepassxc	JKL
+galculator	📄 Büro	Galculator	Taschenrechner	apt	galculator	JKL
+xournalpp	📄 Büro	Xournal++	Handschrift & Notizen auf PDFs	apt	xournalpp	
+zim	📄 Büro	Zim	Desktop-Wiki für Notizen	apt	zim	
+gnucash	📄 Büro	GnuCash	Buchhaltung & Haushaltsbuch	apt	gnucash	
+vlc	🎵 Medien	VLC	Spielt so ziemlich alles ab	apt	vlc	JKL
+audacious	🎵 Medien	Audacious	Schlanker Musikplayer	apt	audacious	K
+foliate	🎵 Medien	Foliate	E-Books lesen	apt	foliate	
+audacity	🎵 Medien	Audacity	Audio aufnehmen & schneiden	apt	audacity	
+handbrake	🎵 Medien	HandBrake	Videos umwandeln & verkleinern	apt	handbrake	
+obs	🎵 Medien	OBS Studio	Bildschirm aufnehmen & streamen	apt	obs-studio	
+gthumb	🎨 Grafik	gThumb	Fotos ansehen & ordnen	apt	gthumb	K
+gimp	🎨 Grafik	GIMP	Bildbearbeitung	apt	gimp	K
+inkscape	🎨 Grafik	Inkscape	Vektorgrafik & Logos	apt	inkscape	
+krita	🎨 Grafik	Krita	Digitales Malen	apt	krita	
+darktable	🎨 Grafik	darktable	RAW-Fotos entwickeln	apt	darktable	
+drawio	🎨 Grafik	draw.io	Diagramme & Netzpläne	flatpak	com.jgraph.drawio.desktop	L
+scribus	🎨 Grafik	Scribus	Layout & Desktop-Publishing	apt	scribus	
+vscodium	🛠️ Entwicklung	VSCodium	Code-Editor (VS Code ohne Telemetrie)	flatpak	com.vscodium.codium	L
+geany	🛠️ Entwicklung	Geany	Leichter, schneller Code-Editor	apt	geany	L
+git	🛠️ Entwicklung	Git	Versionsverwaltung	apt	git	L
+meld	🛠️ Entwicklung	Meld	Dateien & Ordner vergleichen	apt	meld	L
+remmina	🧭 Admin	Remmina	Fernwartung per RDP, VNC & SSH	apt	remmina remmina-plugin-rdp remmina-plugin-vnc	L
+putty	🧭 Admin	PuTTY	SSH- & serielle Konsole	apt	putty	L
+wireshark	🧭 Admin	Wireshark	Netzwerkverkehr analysieren	apt	wireshark	L
+nmap	🧭 Admin	Nmap	Netzwerk-Scanner	apt	nmap	L
+podman	🧭 Admin	Podman	Container, Docker-kompatibel	apt	podman	L
+virtmanager	🧭 Admin	virt-manager	Virtuelle Maschinen verwalten	apt	virt-manager libvirt-daemon-system qemu-system-x86	
+btop	⚙️ System	btop	Schicker Systemmonitor	apt	btop	JKL
+disks	⚙️ System	Laufwerke	Laufwerke & USB-Sticks verwalten	apt	gnome-disk-utility	KL
+baobab	⚙️ System	Speicherplatz	Zeigt, was Platz frisst	apt	baobab	K
+gufw	⚙️ System	Firewall	Einfache Firewall (gufw)	apt	gufw	KL
+syncthing	⚙️ System	Syncthing	Ordner zwischen Geräten synchronisieren	apt	syncthing	L
+bleachbit	⚙️ System	BleachBit	Aufräumen & Datenspuren löschen	apt	bleachbit	
+appstore	⚙️ System	App-Store	Grafischer App-Store (GNOME Software) für Debian- & Flathub-Apps, mit Updates	apt	gnome-software gnome-software-plugin-deb gnome-software-plugin-flatpak flatpak xdg-desktop-portal-gtk	
+flatpak	⚙️ System	Flatpak + Flathub	Zugang zu tausenden weiteren Apps	apt	flatpak xdg-desktop-portal-gtk	K
+supertuxkart	🎮 Spiele	SuperTuxKart	Kart-Rennen mit Tux	apt	supertuxkart	
+claude-desktop	🤖 KI · nicht Open Source	Claude Desktop (Beta)	Offizielle Anthropic-App: Chat, Cowork & Claude Code, ca. 700 MB	claude	claude-desktop	
+claude-code	🤖 KI · nicht Open Source	Claude Code	Claude im Terminal (offizielles Anthropic-Paket)	claude	claude-code	
+claude-cowork	🤖 KI · nicht Open Source	Cowork-Unterstützung	QEMU/KVM für Cowork in Claude Desktop (braucht Virtualisierung)	claude	qemu-system-x86 ovmf virtiofsd	

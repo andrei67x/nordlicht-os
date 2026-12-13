@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2138"/><stop offset="1" stop-color="#24496b"/></linearGradient></defs>
+  <rect width="1440" height="660" fill="url(#h)"/>
+  <g fill="#ffffff" opacity=".7"><circle cx="120" cy="80" r="1.2"/><circle cx="420" cy="140" r="1"/><circle cx="760" cy="60" r="1.3"/><circle cx="980" cy="120" r="1"/><circle cx="1360" cy="70" r="1.2"/></g>
+  <circle cx="1180" cy="170" r="34" fill="#e9e2c8" opacity=".9"/>
+  <g stroke="#14324f" stroke-width="6" fill="none" stroke-linecap="square">
+    <path d="M180 640V430M180 430l120 -40M180 430l-40 -10M300 390v60"/>
+    <path d="M1290 640V410M1290 410l-130 -36M1290 410l40 -10M1160 374v70"/>
+  </g>
+  <g fill="#4a1d15">
+    <path d="M340 640V540l30 -40 30 40 30 -40 30 40 30 -40 30 40v100z"/>
+    <path d="M520 640V520l25 -45 25 45 25 -45 25 45 25 -45 25 45v120z"/>
+    <path d="M700 640V550l35 -38 35 38 35 -38 35 38v90z"/>
+    <path d="M1000 640V530l28 -42 28 42 28 -42 28 42v110z"/>
+  </g>
+  <g fill="#e9c46a" opacity=".85">
+    <rect x="360" y="570" width="8" height="12"/><rect x="420" y="575" width="8" height="12"/><rect x="480" y="568" width="8" height="12"/>
+    <rect x="545" y="560" width="8" height="12"/><rect x="600" y="585" width="8" height="12"/><rect x="650" y="555" width="8" height="12"/>
+    <rect x="730" y="580" width="8" height="12"/><rect x="800" y="590" width="8" height="12"/><rect x="1030" y="565" width="8" height="12"/><rect x="1090" y="590" width="8" height="12"/>
+  </g>
+  <rect x="900" y="470" width="44" height="170" fill="#3b1812"/>
+  <path d="M896 470l26 -150 26 150z" fill="#4f8f80"/>
+  <path d="M1380 640l10 -150h20l10 150z" fill="#eef1f3"/>
+  <rect x="1388" y="540" width="24" height="16" fill="#9c3b2a"/><rect x="1386" y="590" width="28" height="16" fill="#9c3b2a"/>
+  <path d="M1400 486l-260 -40v80z" fill="#e9c46a" opacity=".14"/>
+  <rect y="640" width="1440" height="260" fill="#081a2c"/>
+  <g stroke="#2c5a80" stroke-width="2" opacity=".6"><path d="M60 680h160M380 700h220M760 690h140M1040 710h240M200 740h300M680 750h180M1100 760h200M40 800h260M520 820h220M940 830h300"/></g>
+  <g stroke="#e9c46a" stroke-width="2" opacity=".35"><path d="M360 668h20M540 676h30M730 672h16M1030 680h24M1395 700h12"/></g>
+</svg>

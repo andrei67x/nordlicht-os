@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# nordlicht-willkommen – kleines Startcenter für die ersten Schritte (GTK3/yad).
+
+YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-willkommen --class=NordlichtWillkommen)
+
+persist_status() {
+  if [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; then echo "aktiv ✅"; else echo "aus"; fi
+}
+is_t2() { lspci -n 2>/dev/null | grep -qiE '106b:180[12]'; }
+nordlicht_look_name() {
+  local id f
+  id="$(cat "$HOME/.config/nordlicht/look" 2>/dev/null)"; id="${id:-hanse}"
+  for f in "$HOME/.local/share/nordlicht/looks/$id.look" "/usr/share/nordlicht/looks/$id.look"; do
+    [[ -f "$f" ]] && { sed -n 's/^NAME=//p' "$f" | head -n1; return; }
+  done
+}
+
+info() { "${YAD[@]}" --title="${2:-Nordlicht OS}" --image=dialog-information --width=440 --fixed --text="$1" --button="OK:0"; }
+
+while true; do
+  ROWS=(kontor "⚓  Kontor – Apps auswählen &amp; installieren" "Open Source + Claude"
+        persist "💾  Persistenz einrichten – Daten auf dem Stick behalten" "$(persist_status)")
+  if is_t2; then
+    ROWS+=(wifi "📶  WLAN- &amp; Bluetooth-Firmware holen (T2-Mac)" "einmalig nötig")
+  fi
+  ROWS+=(
+    look    "🎨  Look wechseln – Themes &amp; Farben" "$(nordlicht_look_name)"
+    widgets "🧩  Widgets – Uhr, Wetter, Kalender, Tide" "$(nordlicht-widgets --status 2>/dev/null | head -n1 | sed 's/.*: //')"
+    update  "🔄  Nordlicht aktualisieren" "$(cat "$HOME/.cache/nordlicht/letztes-update" 2>/dev/null | sed 's/^/zuletzt /')"
+    display "🖥️  Bildschirm &amp; Skalierung" ""
+    info    "ℹ️  Systeminfo"               ""
+  )
+
+  CHOICE="$("${YAD[@]}" --list --title="Willkommen bei Nordlicht OS" \
+    --text="<big><b>Moin! ⚓</b></big>\nSchön, dass du an Bord bist. Was möchtest du einrichten?" \
+    --width=640 --height=400 \
+    --column="id:HD" --column="Aktion" --column="Status" \
+    --print-column=1 --separator="" \
+    --button="Schließen:1" --button="Öffnen:0" \
+    "${ROWS[@]}" 2>/dev/null)" || exit 0
+
+  case "$CHOICE" in
+    persist)
+      if [[ "$(persist_status)" == aus* ]]; then
+        "${YAD[@]}" --title="Persistenz" --image=drive-removable-media --width=460 \
+          --text="Auf dem freien Platz des USB-Sticks wird eine Speicher-Partition angelegt.\nDanach bleiben Dateien, Einstellungen und Programme nach einem Neustart erhalten.\n\nDas Live-System selbst wird nicht verändert." \
+          --button="Abbrechen:1" --button="Einrichten:0" || continue
+        xfce4-terminal --title="Persistenz einrichten" --hold \
+          -x sudo /usr/local/sbin/nordlicht-persistenz
+      else
+        info "Persistenz läuft schon – alles wird auf dem Stick gespeichert. 👍\nWat mutt, dat mutt." "Persistenz"
+      fi
+      ;;
+    wifi)
+      xfce4-terminal --title="T2-Firmware" --hold -x sudo /usr/local/sbin/nordlicht-t2-firmware ;;
+    kontor)
+      /usr/local/bin/nordlicht-kontor ;;
+    look)
+      /usr/local/bin/nordlicht-look ;;
+    widgets)
+      /usr/local/bin/nordlicht-widgets ;;
+    update)
+      /usr/local/bin/nordlicht-aktualisieren ;;
+    display)
+      xfce4-display-settings & ;;
+    info)
+      MODEL="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+      # shellcheck disable=SC1091
+      . /etc/nordlicht-release 2>/dev/null
+      info "<b>Nordlicht OS ${VERSION:-}</b>  (Debian ${DEBIAN:-})\n\nMac-Modell: ${MODEL:-unbekannt}\nKernel: $(uname -r)\nT2-Chip: $(is_t2 && echo ja || echo nein)\nPersistenz: $(persist_status)\nExtras: ${EXTRAS:-keine}\nGebaut: ${BUILD_DATE:-}" "Systeminfo" ;;
+  esac
+done

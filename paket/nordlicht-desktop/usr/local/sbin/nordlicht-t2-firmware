@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# nordlicht-t2-firmware – holt die WLAN-/Bluetooth-Firmware für T2-Macs (2018–2020).
+# Apple liefert sie nur mit macOS aus, deshalb kann sie nicht im ISO stecken.
+# Mit Persistenz reicht das einmalig.
+#
+#   sudo nordlicht-t2-firmware            (fragt nach der Methode)
+#   sudo nordlicht-t2-firmware macos      direkt aus der macOS-Partition lesen
+#   sudo nordlicht-t2-firmware online     macOS-Recovery bei Apple laden (wenn FileVault an ist)
+#   sudo nordlicht-t2-firmware efi        aus der EFI-Partition (vorher firmware.sh unter macOS)
+#   sudo nordlicht-t2-firmware tar DATEI  aus firmware.tar (vorher firmware.sh unter macOS)
+
+set -euo pipefail
+
+[[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten."; exit 1; }
+
+if ! lspci -n 2>/dev/null | grep -qiE '106b:180[12]'; then
+  echo "Kein T2-Mac erkannt – dein WLAN sollte ohne extra Firmware laufen. 🙂"
+  exit 0
+fi
+
+METHOD="${1:-}"
+if [[ -z "$METHOD" ]]; then
+  cat <<'EOF'
+Woher soll die WLAN-/Bluetooth-Firmware kommen?
+
+  1) Direkt aus macOS auf der internen SSD lesen   (empfohlen, klappt nicht mit FileVault)
+  2) macOS-Recovery bei Apple herunterladen        (braucht Internet, z.B. per Kabel/Handy-Hotspot)
+  3) Aus der EFI-Partition                         (vorher firmware.sh unter macOS, Option 1)
+  4) Aus einer firmware.tar                        (vorher firmware.sh unter macOS, Option 2)
+EOF
+  read -rp "Auswahl [1-4]: " c
+  case "$c" in
+    1) METHOD=macos ;; 2) METHOD=online ;; 3) METHOD=efi ;; 4) METHOD=tar ;;
+    *) echo "Ungültige Auswahl."; exit 1 ;;
+  esac
+fi
+
+case "$METHOD" in
+  macos)  get-apple-firmware get_from_macos ;;
+  online) get-apple-firmware get_from_online ;;
+  efi)    get-apple-firmware get_from_efi ;;
+  tar)
+    TAR="${2:-}"
+    [[ -n "$TAR" ]] || read -rp "Pfad zur firmware.tar: " TAR
+    [[ -f "$TAR" ]] || { echo "Datei nicht gefunden: $TAR"; exit 1; }
+    mkdir -p /lib/firmware/brcm
+    tar -xC /lib/firmware/brcm -f "$TAR"
+    ;;
+  *) echo "Unbekannte Methode: $METHOD"; exit 1 ;;
+esac
+
+echo "Lade WLAN- und Bluetooth-Treiber neu …"
+modprobe -r brcmfmac_wcc 2>/dev/null || true
+modprobe -r brcmfmac     2>/dev/null || true
+modprobe    brcmfmac     2>/dev/null || true
+modprobe -r hci_bcm4377  2>/dev/null || true
+modprobe    hci_bcm4377  2>/dev/null || true
+
+if journalctl -k -b --no-pager 2>/dev/null | grep -qiE 'brcmfmac.*(Firmware: |firmware version)'; then
+  echo "✅ Firmware geladen – WLAN sollte jetzt im Netzwerk-Symbol oben rechts auftauchen."
+else
+  echo "Firmware kopiert. Falls WLAN noch fehlt: einmal neu starten."
+fi
+grep -q persistence /proc/cmdline && [[ -d /run/live/persistence ]] && [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]] \
+  || echo "Hinweis: Ohne Persistenz ist die Firmware nach dem Neustart wieder weg."

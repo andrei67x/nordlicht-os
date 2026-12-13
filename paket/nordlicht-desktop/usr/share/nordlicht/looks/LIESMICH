@@ -1,0 +1,39 @@
+Nordlicht Looks – Format einer .look-Datei
+==========================================
+Eine Zeile pro Einstellung: SCHLÜSSEL=Wert   (Zeilen mit # sind Kommentare)
+Der Dateiname ohne .look ist die ID (z.B. hanse.look -> "hanse").
+
+Pflicht:
+  NAME=           Anzeigename, gern mit Emoji
+  GTK_THEME=      GTK-Theme (Ordner in /usr/share/themes oder ~/.themes)
+Optional:
+  BESCHREIBUNG=   Einzeiler für die Auswahl
+  WM_THEME=       Fensterleisten (xfwm4-Theme), Standard: wie GTK_THEME
+  ICON_THEME=     z.B. Papirus, Papirus-Dark, Papirus-Light
+  CURSOR_THEME=   z.B. Adwaita
+  FONT=           z.B. "Inter 10"
+  FONT_ERSATZ=    Schrift, falls FONT nicht installiert ist
+  WALLPAPER=      Pfad zum Hintergrundbild
+  PANEL_FARBE=    Menüleiste oben als #rrggbb (leer = Farbe vom Theme)
+  PANEL_DECKKRAFT=0.0 – 1.0
+  PANEL_DUNKEL=   true/false (helle Schrift in der Menüleiste)
+  DOCK_THEME=     Plank-Theme (Ordner in /usr/share/plank/themes)
+  DUNKEL=         true/false (Dunkelmodus für GTK4-/libadwaita-Apps)
+  REIHENFOLGE=    Position in der Auswahl (kleiner = weiter oben, ohne Angabe: am Ende)
+  TERMINAL_VORDERGRUND= / TERMINAL_HINTERGRUND= / TERMINAL_CURSOR=   #rrggbb
+  TERMINAL_PALETTE=     16 Farben, mit ; getrennt (ohne TERMINAL_*: Terminal-Standard)
+  VORSCHAU=       Bild (ca. 160x100) für die Auswahl
+  WIDGET_KARTE=   Hintergrund der Widget-Karten (#rrggbb), WIDGET_DECKKRAFT= 0.0 – 1.0
+  WIDGET_TEXT= / WIDGET_GEDAEMPFT= / WIDGET_AKZENT=   Schrift-, Neben- und Akzentfarbe
+  WIDGET_LINIE=   Farbige Linie oben an jeder Karte (leer = keine, Hafen: Messing)
+  WIDGET_RAND=    Heller Rand 0.0 – 1.0 (Glas-Effekt), WIDGET_RADIUS= Eckenrundung in px
+  WIDGET_SCHRIFT= Schriftfamilie der Widgets (leer = wie FONT)
+
+Eigene Looks:  ~/.local/share/nordlicht/looks/   (gleiche ID überschreibt einen System-Look)
+Systemweit:    /usr/share/nordlicht/looks/       (z.B. über ein Extra im Build-Kit)
+Tipp: Im Look-Wechsler „Aktuellen Look speichern“ erzeugt so eine Datei automatisch.
+
+Eigenes Theme aus Arc erzeugen (wie Sorbet, Hafen, Polarnacht):
+  1. Ordner mit preset.json anlegen: /usr/share/nordlicht/themes/<id>/  (Vorlage: hafen)
+  2. sudo /usr/local/lib/nordlicht/themes/install-themes.sh
+  3. Passende .look-Datei mit GTK_THEME=<name aus preset.json> dazulegen

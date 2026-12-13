@@ -1,0 +1,388 @@
+# ⚓ Nordlicht OS
+
+*Moin.* Ein schlankes Linux für Intel-Macs – mit hanseatischem Understatement.
+
+Ein schlankes Linux für Intel-Macs. Es basiert auf **Debian 13 „Trixie“** und nutzt **XFCE im Mac-Look**,
+also eine Menüleiste oben und ein Dock unten. Gestartet wird es **als Live-System vom USB-Stick mit Persistenz**.
+macOS auf der internen SSD bleibt unangetastet: Mit der Option-Taste wählst du beim Start, welches System hochfährt.
+
+| | |
+|---|---|
+| **Basis** | Debian 13 (stable), ohne „Recommends“, also nur das Nötigste |
+| **Kernel** | t2linux-Kernel (LTS), läuft auf T2-Macs (2018–2020) **und** älteren Intel-Macs (2012–2017) |
+| **Oberfläche** | XFCE 4.20 im Hanse-Look: eigenes Theme „Nordlicht-Hanse“ (Elbblau & Nachtblau), Plank-Dock, Papirus-Icons in Nordblau, Inter-Schrift, Fenster-Buttons links |
+| **Apps** | Das **Kontor** bietet bei der ersten Anmeldung über 50 Open-Source-Apps zur Auswahl an, dazu optional **Claude** |
+| **Größe** | ca. 1 GB ISO, startet ab 2 GB RAM, flüssig ab 4 GB |
+| **WLAN** | Broadcom-`wl` fest eingebaut (MacBook Air 2013–2017, MacBook Pro 2012–2015). T2-Macs: Firmware per Willkommen-Fenster |
+| **Mac-Extras** | Trackpad mit Tap-to-Click und natürlichem Scrollen, Retina-Skalierung automatisch, ⌘-Shortcuts, Touch Bar (tiny-dfr), T2-Lüftersteuerung, T2-Audio, Thunderbolt/eGPU (bolt) |
+| **Sprache** | Deutsch, deutsche Mac-Tastatur, Zeitzone Berlin |
+
+---
+
+## Kurz gesagt
+
+Nordlicht OS ist ein **bootfähiges ISO-Image**. Du flashst es mit **balenaEtcher** auf einen USB-Stick
+und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in Docker**.
+Docker brauchst du nur, wenn du das Image selbst bauen willst.
+
+```
+nordlicht-os-0.6.0-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+```
+
+## Welche Macs?
+
+| Mac | Läuft? | Hinweise |
+|---|---|---|
+| **Intel-Macs 2012–2017** (z.B. MacBook Air 7,2) | ✅ | WLAN über den eingebauten `wl`-Treiber. Die FaceTime-Kamera wird noch nicht unterstützt |
+| **Intel-Macs mit T2-Chip 2018–2020** (z.B. MacBook Pro 16" 2019) | ✅ | einmalig Startsicherheit lockern, WLAN-Firmware übers Willkommen-Fenster holen |
+| **Apple Silicon (M1–M5, A18 Pro / MacBook Neo)** | ❌ | Apple-Silicon-Macs können grundsätzlich nicht nur vom USB-Stick booten, ohne die interne SSD zu verändern. Für A18 Pro gibt es außerdem noch keine brauchbare Linux-Unterstützung. Außerdem ist das ISO für Intel (amd64), nicht für ARM |
+
+---
+
+## 1. Image besorgen
+
+**Fertiges Image:** `nordlicht-os-<version>-amd64.iso` (plus `.sha256` zum Prüfen) nehmen und weiter mit Schritt 2.
+
+**Oder selbst bauen**, z.B. weil du Extras oder Anpassungen willst. Alle Wege liefern `out/nordlicht-os-<version>-amd64.iso`:
+
+### a) Auf deinem Mac mit Docker
+Du brauchst Docker Desktop, OrbStack oder Colima. Docker dient nur als Bauwerkstatt.
+```bash
+./build-docker.sh
+```
+Der erste Build dauert ca. 20–40 Minuten, danach geht es dank Paket-Cache schneller.
+Gebaut wird in einem Docker-Volume, weil APFS keine Groß-/Kleinschreibung unterscheidet und Debian das braucht.
+
+### b) Über GitHub Actions *(ohne lokale Rechenzeit)*
+Repo auf GitHub pushen und dann unter **Actions → „Nordlicht OS bauen“ → Run workflow** starten.
+Das ISO kannst du danach als Artefakt herunterladen. Ein Git-Tag wie `v0.2.0` erzeugt automatisch ein Release.
+
+### c) Direkt auf einem Debian-13-Rechner
+```bash
+sudo apt install live-build curl
+sudo ./build.sh
+```
+
+### Optionen
+```bash
+EXTRAS="flatpak office" ./build-docker.sh     # Zusatzmodule, siehe unten
+T2_KERNEL=mainline ./build-docker.sh          # neuester statt LTS-Kernel
+```
+
+---
+
+## 2. USB-Stick flashen (mind. 8 GB, besser 32 GB)
+
+### Mit balenaEtcher *(empfohlen, macOS/Windows/Linux)*
+1. [balenaEtcher](https://etcher.balena.io) installieren und öffnen.
+2. **Flash from file** → `nordlicht-os-<version>-amd64.iso` wählen.
+3. **Select target** → deinen USB-Stick wählen. Alles darauf wird gelöscht!
+4. **Flash!** und warten, bis Etcher fertig geprüft hat.
+5. Meldet macOS danach „Volume nicht lesbar“, einfach **Auswerfen** klicken. Das ist normal, weil macOS Linux-Dateisysteme nicht lesen kann.
+
+Den Rest des Sticks nutzt Nordlicht OS für die **Persistenz**. Die richtest du beim ersten Start mit einem Klick
+im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
+
+### Alternativ per Skript
+```bash
+./make-usb-macos.sh nordlicht-os-0.6.0-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.6.0-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+```
+
+### Prüfsumme kontrollieren (optional)
+```bash
+shasum -a 256 -c nordlicht-os-0.6.0-amd64.iso.sha256
+```
+
+---
+
+## 3. Mac vorbereiten (nur T2-Macs, 2018–2020, einmalig)
+
+1. Mac neu starten und **⌘ + R** halten, bis die macOS-Wiederherstellung erscheint.
+2. Öffne **Dienstprogramme → Startsicherheitsdienstprogramm**.
+3. Stelle **Sicherer Start** auf **„Keine Sicherheit“**.
+4. Stelle **Externes Starten** auf **„Starten von externen Medien erlauben“**.
+
+Ältere Macs ohne T2 brauchen diesen Schritt nicht.
+
+## 4. Starten
+
+1. Stick einstecken und den Mac einschalten, dabei die **Option-Taste ⌥** gedrückt halten.
+2. **„EFI Boot“** auswählen. Das Nordlicht-Bootmenü startet nach 5 Sekunden automatisch.
+3. Du landest direkt auf dem Desktop. Benutzer: `nordlicht`, Passwort: `live`.
+
+| Bootmenü-Eintrag | Wofür |
+|---|---|
+| **Nordlicht OS starten** | Normalbetrieb mit Persistenz |
+| **ohne Persistenz (Gastmodus)** | Frisches System, nichts wird gespeichert. Gut zum Testen oder falls die Persistenz mal kaputt ist |
+| **Grafik-Notfallmodus (nomodeset)** | Bei schwarzem Bildschirm |
+| **abgesicherter Modus** | Minimal-Start zur Fehlersuche |
+
+## 5. Erster Start
+
+Das **Willkommen-Fenster** begrüßt dich mit einem „Moin!“. Später erreichst du es über das ℹ️-Symbol im Dock.
+
+1. **💾 Persistenz einrichten:** Legt auf dem freien Platz des Sticks eine Partition an. Ab dem nächsten Start
+   bleiben Dateien, Einstellungen und installierte Programme erhalten.
+2. **📶 WLAN-Firmware holen** *(nur T2-Macs)*: Apple liefert die WLAN-/Bluetooth-Firmware nur mit macOS aus.
+   Das Tool liest sie direkt von deiner macOS-Partition. Mit Persistenz ist das nur einmal nötig.
+   - Ist **FileVault** aktiv, wähle Option 2 (Download der macOS-Recovery bei Apple). Dafür brauchst du kurz
+     Internet, z.B. per USB-Tethering vom Handy oder per Ethernet-Adapter.
+3. **Neu starten.** Mit aktiver Persistenz öffnet sich jetzt das **⚓ Kontor** zur App-Auswahl.
+
+### Tastenkürzel
+| Kürzel | Aktion |
+|---|---|
+| ⌘ + Leertaste | App-Menü (wie Spotlight) |
+| ⌘ + E | Dateien |
+| ⌘ + T | Terminal |
+| ⇧ + ⌘ + 3 / 4 | Screenshot ganzer Bildschirm / Bereich |
+| Ctrl + Alt + Entf | Taskmanager |
+
+---
+
+## Hanseatischer Look
+
+| | |
+|---|---|
+| **Farben** | Elbblau `#1f5f99` (Akzent), Nachtblau `#122b45` (Menüleiste & Fensterleisten), Signalrot `#c8102e` (Logo) |
+| **Theme** | „Nordlicht-Hanse“ und drei weitere Varianten werden beim Build aus Arc (GPL-3.0) erzeugt, siehe `paket/nordlicht-desktop/usr/local/lib/nordlicht/hanse-theme.py`. Neue Farbvariante = eine Zeile in `VARIANTEN` |
+| **Hintergründe** | „Elbnacht“, „Nordlicht“, „Speicherstadt“ (Abendrot) und „Ostsee“ (Strand & Dünen). Wechseln per Look oder Rechtsklick auf den Desktop |
+| **Logo** | Nordstern mit roter Nordspitze über der Elbwelle (`nordlicht.svg`) |
+| **Sprache** | „Moin!“ statt „Hallo“, Arbeitsflächen „Hafen“ & „Deck“, im Terminal ein norddeutscher Spruch (`nordlicht-schnack`) |
+
+### 🎨 Nordlicht Looks – Theme-Presets
+
+Ein **Look** schaltet mit einem Klick alles zusammen um: Fenster-Theme, Fensterleisten, Icons, Schrift, Menüleiste, Dock, Hintergrund, Terminalfarben und Hell/Dunkel für GTK4-Apps (z.B. App-Store).
+Öffnen: Startmenü → **Nordlicht Looks**, oder im Willkommen-Fenster „🎨 Look wechseln“.
+
+| Look | Stil |
+|---|---|
+| ⚓ **Hanse** *(Standard)* | Elbblau & Nachtblau, „Elbnacht“-Hintergrund |
+| 🌌 **Nordlicht-Nacht** | Dunkelmodus mit Nordlicht-Türkis |
+| 🧱 **Speicherstadt** | Backsteinrot, Abendrot über den Speichern |
+| 🏖️ **Ostsee** | Hell: Sand, Strandhafer, Ostsee-Türkis |
+| 🏮 **Hafen** | Marineblau, Backstein, Kupfergrün & Messing, IBM Plex Sans, eckige Formen |
+| 🍧 **Sorbet** | Pastell: Creme, runde Pillen-Buttons, Clay als Akzent |
+| 🌠 **Polarnacht** | Dunkel: Nachthimmel, Polarlicht, Violett, Glas-Dock |
+| 🔹 **Arc Klassik** | Das originale Arc, neutral |
+| 🍏 **WhiteSur** | erscheint automatisch mit dem Extra `whitesur` |
+
+**Eigene Presets:**
+- **Aktuellen Look speichern:** Erst alles nach Geschmack einstellen (z.B. in den XFCE-Einstellungen), dann im Look-Wechsler „Aktuellen speichern …“. Das legt `~/.local/share/nordlicht/looks/<name>.look` an.
+- **Importieren:** Eine `.look`-Datei, z.B. von Freunden, per „Importieren …“ übernehmen. Ist das zugehörige Theme noch nicht installiert, erscheint der Look, sobald es da ist (Themes nach `~/.themes` oder `/usr/share/themes`).
+- **Für alle Sticks:** `.look`-Dateien in `paket/nordlicht-desktop/usr/share/nordlicht/looks/` legen – per Update (GitHub) oder neuem ISO landen sie auf allen Sticks. Das Format ist in der `LIESMICH` daneben beschrieben.
+
+Ein Look ist eine simple Textdatei (wird nur gelesen, nicht ausgeführt):
+
+```ini
+NAME=⭐ Mein Look
+GTK_THEME=Nordlicht-Nacht
+ICON_THEME=Papirus-Dark
+WALLPAPER=/usr/share/backgrounds/nordlicht/ostsee.jpg
+PANEL_FARBE=#0d1b2a
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Nacht
+DUNKEL=true
+```
+
+Im Terminal: `nordlicht-look --liste`, `--anwenden nacht`, `--speichern "Mein Look"`, `--importieren datei.look`, `--exportieren nacht ~/nacht.look`.
+Die Befehle aus dem Paket „Nordlicht-Themes“ gehen weiterhin: `nordlicht-theme list`, `nordlicht-theme set hafen`, `nordlicht-theme set standard`.
+
+**Eigenes Theme aus Arc erzeugen** (so sind Hafen, Sorbet und Polarnacht gebaut): Einen Ordner mit `preset.json` unter `paket/nordlicht-desktop/usr/share/nordlicht/themes/<id>/` anlegen, mit Akzentfarbe, Grautönen, Extra-CSS, Terminalpalette und Dock. Dazu eine `.look`-Datei, die auf das Theme zeigt. Der Generator `theme-gen.py` erzeugt beim Paketbau GTK 2/3/4 und xfwm4. Auf einem laufenden System geht das mit `sudo /usr/local/lib/nordlicht/themes/install-themes.sh`.
+Die Quellen der Hintergründe liegen als SVG unter `src/wallpapers/`.
+
+> IBM Plex Sans gibt es in Debian 13 nicht als Paket. Der Build lädt deshalb Version 1.1.0 direkt von IBM (SIL OFL 1.1, per SHA-256 geprüft). Ohne Internet nimmt „Hafen“ automatisch Inter.
+
+### 🧩 Widgets
+
+Rechts auf dem Schreibtisch sitzt eine **Widget-Seitenleiste**, in der Menüleiste oben steht das **Wetter**. Alles passt sich dem aktiven Look an: Bei Hafen eckig mit Messing-Linie, bei Sorbet rund, bei Polarnacht aus Glas.
+
+| Widget | Zeigt | Daten |
+|---|---|---|
+| 🕰️ **Uhr & Datum** | Uhrzeit, Wochentag, KW, Sonnenauf-/-untergang, Feiertag | lokal berechnet |
+| ⛅ **Wetter** | Jetzt + 4 Tage, gefühlte Temperatur, Wind | [Open-Meteo](https://open-meteo.com) (CC BY 4.0), Ersatz: [MET Norway](https://api.met.no) |
+| 📅 **Kalender** | Monat mit KW, heute markiert, Feiertage (Hamburg) | lokal berechnet |
+| 🌊 **Tide St. Pauli** | Pegel live, Flut/Ebbe, nächstes Hoch-/Niedrigwasser (ca.), Kurve ±12 h, Sturmflut-Hinweis | [WSV PEGELONLINE](https://www.pegelonline.wsv.de) (DL-DE Zero 2.0) |
+| 📊 **System** | Prozessor, Speicher, Akku, Speicherplatz, WLAN | lokal |
+| ⚓ **Moin-Spruch** | Ein norddeutscher Spruch pro Tag | lokal |
+
+Ab Werk sind Uhr, Wetter, Kalender und Tide an. Einstellen kannst du das über Startmenü → **Nordlicht Widgets** oder im Willkommen-Fenster:
+- Widgets an- und abhaken, **Reihenfolge** ändern (▲/▼)
+- **Seite** links oder rechts, **Größe** klein, normal oder groß
+- **Ort** fürs Wetter: gilt für Widget und Menüleiste
+- Feiertage im Kalender an/aus
+- **Menüleiste:** Wetter und CPU/RAM einzeln an/aus
+
+Ist der Bildschirm zu niedrig (z.B. 13" mit 900 px), verkleinert sich die Seitenleiste automatisch.
+
+> **Zur Tide:** PEGELONLINE liefert nur Messwerte, keine Vorhersage. Die amtlichen Vorhersagen des BSH sind gebührenpflichtig. Die Zeiten für das nächste Hoch- und Niedrigwasser werden deshalb aus dem gemessenen Tideverlauf geschätzt (± ca. 20–30 min, bei Wind und Oberwasser auch mehr). **Keine Navigationshilfe.** Amtlich ist der [Gezeitenkalender des BSH](https://gezeiten.bsh.de).
+
+Im Terminal:
+
+```bash
+nordlicht-widgets --widgets uhr wetter tide system   # Auswahl & Reihenfolge
+nordlicht-widgets --ort "Kudensee"                   # Wetter-Ort (Widget + Menüleiste)
+nordlicht-widgets --menueleiste last an              # CPU/RAM oben anzeigen
+nordlicht-widgets --aus | --an | --status
+```
+
+Technik: Die Seitenleiste ist ein einzelnes [Conky](https://github.com/brndnmtthws/conky)-Fenster. Gezeichnet wird mit Lua/Cairo (`/usr/local/lib/nordlicht/widgets/widgets.lua`), die Daten holt `daten.py` im Hintergrund und legt sie in `~/.cache/nordlicht/widgets/` ab. Die Farben pro Look stehen als `WIDGET_*`-Schlüssel in der `.look`-Datei.
+
+## ⚓ Das Kontor – Apps an Bord holen
+
+Beim ersten Start **mit Persistenz** öffnet sich das Kontor automatisch. Später findest du es im Dock oder im Willkommen-Fenster.
+
+1. **Ladung wählen:**
+
+   | Ladung | Für wen | Inhalt |
+   |---|---|---|
+   | ⛵ **Jolle** | Klein & flink | PDF, Passwörter, VLC, LocalSend, btop |
+   | 🚤 **Kutter** | Der Alltag | Jolle + Thunderbird, LibreOffice, GIMP, Signal, Scanner … |
+   | 🧭 **Lotse** | IT & Admins | Remmina, PuTTY, Wireshark, Nmap, Podman, VSCodium, Git, draw.io … |
+   | 🚢 **Containerschiff** | Alles | Der komplette Open-Source-Katalog |
+   | ✍️ **Selbst packen** | | Leere Liste |
+
+2. **Anpassen:** Haken setzen oder entfernen. Bereits installierte Apps sind mit „✓ an Bord“ markiert.
+3. **„Leinen los!“** Die Installation läuft sichtbar im Terminal.
+
+**🛒 App-Store:** Wer lieber stöbert als ankreuzt, holt sich im Kontor den Eintrag **„App-Store“** (GNOME Software, ca. 230 Pakete). Danach gibt es einen grafischen Store mit Suche, Screenshots und Updates für Debian- und Flathub-Apps. Er ist optional, damit das Grundsystem schlank bleibt.
+
+Quellen: Debian (apt) und, für Signal, Element, Telegram, LocalSend, VSCodium und draw.io, **Flathub**.
+Ohne Persistenz warnt das Kontor, weil alles nach dem Neustart wieder weg wäre.
+
+**Eigene Apps ergänzen:** eine Zeile in `…/usr/share/nordlicht/kontor/katalog.tsv` (Felder mit Tab getrennt):
+```
+id   Kategorie   Name   Beschreibung   apt|flatpak   Pakete-oder-Flatpak-ID   J/K/L
+```
+Ohne GUI geht's auch: `sudo nordlicht-kontor-install vlc keepassxc` bzw. `nordlicht-kontor-install --liste`.
+
+### 🤖 Claude
+Im Kontor gibt es unter „KI · nicht Open Source“ die **offiziellen** Anthropic-Pakete. Keins davon ist vorausgewählt:
+
+| Eintrag | Was | Hinweis |
+|---|---|---|
+| **Claude Desktop (Beta)** | App mit Chat, Cowork und Claude Code | ca. 700 MB. Chat geht mit kostenlosem Konto, Code und Cowork brauchen ein bezahltes Abo |
+| **Claude Code** | Claude im Terminal (`claude`) | braucht ein bezahltes Abo oder einen API-Zugang |
+| **Cowork-Unterstützung** | QEMU/KVM für Cowork | braucht Hardware-Virtualisierung, danach einmal ab- und wieder anmelden |
+
+Installiert wird aus den offiziellen apt-Paketquellen von Anthropic (`downloads.claude.ai`), genau wie in der
+[Doku](https://code.claude.com/docs/en/desktop-linux) beschrieben. Updates kommen danach mit `sudo apt update && sudo apt upgrade`.
+Der Signaturschlüssel liegt geprüft im Image (Fingerprint `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE`).
+
+---
+
+## 6. Erweitern
+
+### Fertige Extras
+| Extra | Inhalt |
+|---|---|
+| `flatpak` | Flatpak + Flathub, also Zugriff auf tausende Apps |
+| `office` | LibreOffice Writer, Calc, Impress auf Deutsch |
+| `entwickler` | git, gcc/make, Python, ssh, rsync, jq, tmux |
+| `whitesur` | Theme & Icons im macOS-Big-Sur-Stil (wird beim Build von GitHub geladen) |
+
+### Eigenes Modul
+```bash
+mkdir extras/medien
+printf 'vlc\ngimp\n' > extras/medien/packages.list
+EXTRAS="medien flatpak" ./build-docker.sh
+```
+Ein Modul kann außerdem ein `hook.chroot`-Skript (läuft beim Build im System) und einen `includes/`-Ordner
+(Dateien landen 1:1 im System) mitbringen. Details findest du in `extras/README.md`.
+
+### Basis anpassen
+| Was | Wo |
+|---|---|
+| Pakete | `config/package-lists/*.list.chroot` |
+| Desktop-Look (Panel, Fenster, Theme) | `config/includes.chroot_after_packages/etc/skel/.config/xfce4/…` |
+| Dock-Inhalt | `…/etc/dconf/db/local.d/00-nordlicht` + `…/etc/skel/.config/plank/dock1/launchers/` |
+| Hintergrundbilder | `paket/nordlicht-desktop/usr/share/backgrounds/nordlicht/` (Standard: `elbnacht.jpg`) |
+| App-Katalog fürs Kontor | `paket/nordlicht-desktop/usr/share/nordlicht/kontor/katalog.tsv` |
+| Looks & Theme-Farben | `paket/nordlicht-desktop/usr/share/nordlicht/looks/`, `…/themes/`, `…/usr/local/lib/nordlicht/hanse-theme.py` |
+| Widgets | `paket/nordlicht-desktop/usr/local/lib/nordlicht/widgets/` |
+| Bootmenü (Bild, Einträge, Timeout) | `config/nordlicht-splash.png` + `config/hooks/normal/0200-nordlicht-boot.hook.binary` |
+| Boot-Parameter (Sprache, Tastatur, Benutzer) | `BOOTAPPEND` in `build.sh` |
+| System-Einstellungen beim Build | `config/hooks/normal/0100-nordlicht.hook.chroot` |
+| Eigene Tools | `paket/nordlicht-desktop/usr/local/bin/` bzw. `…/usr/local/sbin/` |
+
+> Alles unter `paket/nordlicht-desktop/` wird zum Paket **nordlicht-desktop** und kommt per Update auf die Sticks (siehe [Updates](#-updates)). Was unter `config/` liegt (Paketliste, Boot, Kernel, Vorgaben für neue Benutzer), ändert sich nur mit einem neuen ISO.
+
+## 🔄 Updates
+
+Nordlicht OS aktualisiert sich über **eine** Stelle: Startmenü → **Nordlicht aktualisieren**
+(oder im Willkommen-Fenster „🔄 Nordlicht aktualisieren“). Einmal am Tag schaut das System
+selbst nach und zeigt einen Hinweis „Updates verfügbar“ mit dem Knopf *Jetzt aktualisieren*.
+
+| Was | Woher | Wie |
+|---|---|---|
+| Debian 13, Sicherheitsupdates | deb.debian.org, security.debian.org | apt |
+| T2-Pakete (Audio, Touch Bar, Lüfter, Firmware-Tool) | t2linux-Paketquelle | apt |
+| Claude Desktop / Claude Code (falls installiert) | Anthropic-Paketquellen | apt |
+| **Nordlicht selbst** (Looks, Themes, Widgets, Kontor, Willkommen, Updater) | **https://andrei67x.github.io/nordlicht-os/apt** | apt, Paket `nordlicht-desktop` |
+| Flatpak-Apps | Flathub | flatpak |
+| **Kernel & Boot** | – | nur mit neuem ISO |
+
+Im Terminal geht dasselbe mit `sudo apt update && sudo apt full-upgrade` (plus `flatpak update`)
+oder `nordlicht-aktualisieren --cli`.
+
+**Gut zu wissen:**
+- **Nur mit Persistenz** bleiben Updates erhalten. Ohne Persistenz gelten sie bis zum Neustart.
+- **Der Kernel bleibt der aus dem ISO.** Der Stick startet immer den Kernel aus dem schreibgeschützten
+  ISO-Teil, und der WLAN-Treiber ist genau für ihn gebaut. Deshalb sind die Kernel-Pakete festgehalten
+  (`apt-mark hold`). Neue Kernel kommen mit einem neuen ISO.
+- **Persistenz wächst:** Jede aktualisierte Datei landet als Kopie in der Persistenz. Der Updater prüft vorher
+  den Platz (mind. 700 MB) und leert danach den Paket-Cache. Nach vielen Monaten ist ein frisches ISO die
+  aufgeräumtere Lösung. Vorher den Persönlichen Ordner sichern, Etcher überschreibt den ganzen Stick.
+- **Abschalten:** `sudo systemctl mask nordlicht-paketquelle` und `/etc/apt/sources.list.d/nordlicht.sources` löschen.
+- Sticks mit Nordlicht **vor 0.6.0** kennen die Paketquelle noch nicht: einmal mit 0.6.0 neu flashen.
+
+### So kommt ein Update zu allen Sticks
+
+1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
+2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
+   (`VERSION-<Laufnummer>`, z.B. `0.6.0-12`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+3. Die Sticks finden das Update beim nächsten Nachsehen.
+
+Die einmalige Einrichtung auf GitHub steht in **GITHUB-SETUP.md**.
+
+**Sicherheit:** Die Paketquelle ist mit einem eigenen Schlüssel signiert
+(Fingerprint `90DE 8909 423E 226B C9E8  0654 B003 C93D 6ABE 0337`). apt lehnt Pakete ohne gültige Signatur ab.
+Der private Schlüssel liegt nur als GitHub-Secret `NORDLICHT_GPG_KEY` vor, nie im Repository.
+
+---
+
+## Projektstruktur
+```
+nordlicht-os/
+├── build.sh                 # Haupt-Build (live-build)
+├── build-docker.sh          # Build im Container – für macOS & Linux
+├── make-usb-macos.sh        # ISO auf Stick schreiben (macOS)
+├── make-usb-linux.sh        # ISO + Persistenz auf Stick (Linux)
+├── VERSION
+├── config/                  # live-build-Konfiguration
+│   ├── archives/            # t2linux-Paketquelle (Schlüssel)
+│   ├── package-lists/       # Paketlisten
+│   ├── hooks/normal/        # Setup-Skripte im Image
+│   ├── includes.chroot_before_packages/   # T2-Module ins initramfs
+│   └── includes.chroot_after_packages/    # Systemvorgaben (Panel, Dock, Anmeldung, udev)
+├── paket/                   # Paket nordlicht-desktop + Update-Paketquelle
+│   ├── nordlicht-desktop/   # Looks, Themes, Widgets, Kontor, Updater, Wallpaper …
+│   ├── build-deb.sh         # baut das .deb (erzeugt dabei die Themes)
+│   ├── repo-bauen.sh        # baut die signierte apt-Paketquelle
+│   ├── paketquelle.conf     # Adresse + Fingerprint der Paketquelle
+│   └── nordlicht-archive-keyring.asc      # öffentlicher Signaturschlüssel
+├── src/wallpapers/          # SVG-Quellen der Hintergründe
+├── extras/                  # optionale Module
+└── .github/workflows/       # ISO bauen (build-iso.yml), Updates veröffentlichen (paket.yml)
+```
+
+## Gut zu wissen
+- **Ein „EFI Boot“:** live-build legt normalerweise eine GPT *und* eine Apple Partition Map an. Macs zeigen die EFI-Partition dann doppelt. Nordlicht baut das ISO ohne Apple Partition Map (`config/nordlicht-xorriso`), seit 0.3.1.
+- **T2-Treiber** laden nur auf T2-Macs (udev-Regel `90-nordlicht-t2.rules`), Macs ohne T2 starten deshalb ohne Fehlermeldungen.
+- **Ruhezustand** (Deckel zu) ist auf T2-Macs unter Linux noch wackelig. Fahr den Mac im Zweifel lieber herunter.
+- **Touch ID** und der **Hybrid-Grafikwechsel** des 16" funktionieren nicht. Es läuft die AMD-GPU.
+  Eine **eGPU** über Thunderbolt wird per `bolt` freigegeben (Einstellungen → Thunderbolt).
+- **Schwarzer Bildschirm beim Booten?** Im Bootmenü „Grafik-Notfallmodus (nomodeset)“ wählen.
+- **Schreibt der Stick langsam?** Ein USB-3-Stick mit guter 4K-Schreibrate macht den größten Unterschied.
+- T2-Treiber, Kernel und Firmware-Tool stammen vom Community-Projekt [t2linux.org](https://wiki.t2linux.org).

@@ -1,0 +1,21 @@
+NAME=🍏 WhiteSur
+BESCHREIBUNG=macOS-Big-Sur-Stil (aus dem Extra „whitesur“)
+REIHENFOLGE=95
+GTK_THEME=WhiteSur-Light
+WM_THEME=WhiteSur-Light
+ICON_THEME=WhiteSur
+CURSOR_THEME=Adwaita
+WALLPAPER=/usr/share/backgrounds/nordlicht/ostsee.jpg
+PANEL_FARBE=#f6f6f6
+PANEL_DECKKRAFT=0.90
+PANEL_DUNKEL=false
+DOCK_THEME=Transparent
+DUNKEL=false
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#f6f6f6
+WIDGET_DECKKRAFT=0.88
+WIDGET_TEXT=#1d1d1f
+WIDGET_GEDAEMPFT=#86868b
+WIDGET_AKZENT=#0a84ff
+WIDGET_RAND=0
+WIDGET_RADIUS=18

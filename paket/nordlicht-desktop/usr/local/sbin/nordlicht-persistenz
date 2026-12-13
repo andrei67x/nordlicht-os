@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# nordlicht-persistenz – legt auf dem Nordlicht-USB-Stick eine Persistenz-Partition an,
+# damit Dateien, Einstellungen, installierte Programme und WLAN-Firmware
+# einen Neustart überleben.
+#
+#   Im laufenden Live-System:        sudo nordlicht-persistenz
+#   Auf einem Linux-PC (nach dd):    sudo nordlicht-persistenz --device /dev/sdX
+#
+# Optionen:
+#   --device DEV   Stick explizit angeben (sonst: der Stick, von dem gebootet wurde)
+#   --size GRÖSSE  z.B. 8G (Standard: der ganze freie Platz)
+#   --yes          nicht nachfragen
+
+set -euo pipefail
+
+DEVICE=""
+SIZE=""
+ASSUME_YES=0
+
+fail() { echo "Fehler: $*" >&2; exit 1; }
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --device) DEVICE="${2:-}"; shift 2 ;;
+    --size)   SIZE="${2:-}";   shift 2 ;;
+    --yes|-y) ASSUME_YES=1;    shift ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    *) fail "Unbekannte Option: $1" ;;
+  esac
+done
+
+[[ $EUID -eq 0 ]] || fail "Bitte mit sudo starten."
+for c in sfdisk partx mkfs.ext4 lsblk blockdev; do
+  command -v "$c" >/dev/null || fail "'$c' fehlt (Pakete: fdisk util-linux e2fsprogs)."
+done
+
+# Stick finden: der, von dem das Live-System gestartet wurde
+if [[ -z "$DEVICE" ]]; then
+  SRC="$(findmnt -n -o SOURCE /run/live/medium 2>/dev/null || true)"
+  [[ -n "$SRC" ]] || fail "Kein Live-Medium gefunden. Mit --device /dev/sdX angeben."
+  PARENT="$(lsblk -no PKNAME "$SRC" | head -1)"
+  DEVICE="/dev/${PARENT:-$(basename "$SRC")}"
+fi
+[[ -b "$DEVICE" || -f "$DEVICE" ]] || fail "$DEVICE ist kein Laufwerk."
+
+# Sicherheitsnetz: nur auf einem Nordlicht-Stick arbeiten
+if [[ -b "$DEVICE" ]]; then
+  LABELS="$(lsblk -no LABEL "$DEVICE")"
+  grep -qx 'NORDLICHT' <<<"$LABELS" || fail "Auf $DEVICE liegt kein Nordlicht-ISO – Abbruch zur Sicherheit."
+  if grep -qx 'persistence' <<<"$LABELS"; then
+    echo "Persistenz ist auf $DEVICE schon eingerichtet. 👍"
+    exit 0
+  fi
+fi
+
+# Hybrid-ISOs bringen manchmal eine GPT mit, deren Ende am ISO-Ende liegt -> ans Stick-Ende verschieben
+if sfdisk -d "$DEVICE" 2>/dev/null | grep -q '^label: gpt'; then
+  sfdisk --relocate gpt-bak-std "$DEVICE" >/dev/null 2>&1 || true
+fi
+
+# Ende der letzten Partition -> Start der neuen Partition (auf 1 MiB ausgerichtet)
+LAST_END="$(sfdisk -d "$DEVICE" | awk '/start=/{
+  match($0, /start= *[0-9]+/); s = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", s)
+  match($0, /size= *[0-9]+/);  z = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", z)
+  e = s + z; if (e > m) m = e } END { print m + 0 }')"
+if [[ -b "$DEVICE" ]]; then
+  TOTAL="$(blockdev --getsz "$DEVICE")"
+else
+  TOTAL="$(( $(stat -c %s "$DEVICE") / 512 ))"
+fi
+START="$(( (LAST_END + 2047) / 2048 * 2048 ))"
+FREE_MB="$(( (TOTAL - START - 2048) / 2048 ))"
+(( FREE_MB >= 1024 )) || fail "Nur ${FREE_MB} MB frei – nimm einen Stick mit mindestens 8 GB."
+
+echo "Stick:     $DEVICE ($(lsblk -dno MODEL,SIZE "$DEVICE" 2>/dev/null || echo Image))"
+echo "Neu:       Persistenz-Partition mit ${SIZE:-$((FREE_MB / 1024)) GB} ab Sektor $START"
+echo "Das ISO auf dem Stick bleibt erhalten."
+if [[ $ASSUME_YES -ne 1 ]]; then
+  read -rp "Weiter? [j/N] " a
+  [[ "$a" =~ ^[jJyY]$ ]] || { echo "Abgebrochen."; exit 1; }
+fi
+
+SFLOG="$(mktemp)"
+if ! echo "${START},${SIZE:-},L" | sfdisk --append --no-reread --force --wipe never "$DEVICE" >"$SFLOG" 2>&1; then
+  cat "$SFLOG" >&2; rm -f "$SFLOG"; fail "Partition konnte nicht angelegt werden."
+fi
+rm -f "$SFLOG"   # Warnungen wie "iso9660 signature"/"Re-reading failed" sind hier normal
+
+# Neue Partition dem Kernel bekannt machen (die anderen sind ggf. gerade eingehängt)
+NEWPART="$(sfdisk -d "$DEVICE" | awk -v s="$START" -F' : ' '$2 ~ "start= *"s"," {print $1}')"
+[[ -n "$NEWPART" ]] || fail "Neue Partition nicht gefunden."
+CLEANUP_LOOP=""
+if [[ -f "$DEVICE" ]]; then
+  LOOP="$(losetup -fP --show "$DEVICE")"; CLEANUP_LOOP="$LOOP"
+  NEWPART="${LOOP}p${NEWPART##*[!0-9]}"
+else
+  NUM="${NEWPART##*[!0-9]}"
+  partx -a --nr "$NUM" "$DEVICE" 2>/dev/null || partx -u "$DEVICE" 2>/dev/null || true
+fi
+command -v udevadm >/dev/null && udevadm settle || true
+for _ in $(seq 20); do [[ -b "$NEWPART" ]] && break; sleep 0.5; done
+[[ -b "$NEWPART" ]] || fail "$NEWPART ist nicht aufgetaucht – Stick einmal ab- und anstecken und neu starten."
+
+echo "Formatiere $NEWPART …"
+mkfs.ext4 -q -F -L persistence "$NEWPART"
+MNT="$(mktemp -d)"
+mount "$NEWPART" "$MNT"
+echo "/ union" > "$MNT/persistence.conf"
+sync
+umount "$MNT"; rmdir "$MNT"
+[[ -n "$CLEANUP_LOOP" ]] && losetup -d "$CLEANUP_LOOP"
+
+echo
+echo "✅ Persistenz eingerichtet. Ab dem nächsten Start wird alles auf dem Stick gespeichert."

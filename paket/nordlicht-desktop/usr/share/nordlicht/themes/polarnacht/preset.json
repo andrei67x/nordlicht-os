@@ -1,0 +1,82 @@
+{
+  "id": "polarnacht",
+  "name": "Nordlicht-Polarnacht",
+  "title": "Polarnacht",
+  "description": "Dunkel: Nachthimmel, Polarlicht in Grün, Türkis und Violett",
+  "base": "Arc-Dark",
+  "accent": "#6c4ff0",
+  "neutrals": [
+    [
+      "#2b2e39",
+      "#070a12"
+    ],
+    [
+      "#2f343f",
+      "#0a0f1c"
+    ],
+    [
+      "#383c4a",
+      "#101726"
+    ],
+    [
+      "#404552",
+      "#1f2a40"
+    ],
+    [
+      "#505666",
+      "#34425f"
+    ],
+    [
+      "#5d626e",
+      "#43526f"
+    ],
+    [
+      "#bac3cf",
+      "#a4b4cc"
+    ],
+    [
+      "#d3dae3",
+      "#e6f0ff"
+    ]
+  ],
+  "icons": "Papirus-Dark",
+  "font": "Inter 10",
+  "panel": {
+    "style": "theme"
+  },
+  "plank": "Nordlicht-Polarnacht",
+  "terminal": {
+    "fg": "#e6f0ff",
+    "bg": "#070b14",
+    "cursor": "#7dffc9",
+    "palette": [
+      "#0e1422",
+      "#ff7a9c",
+      "#7dffc9",
+      "#ffd36e",
+      "#6fa8ff",
+      "#b8a6ff",
+      "#33c3e0",
+      "#c9d6ea",
+      "#33405a",
+      "#ff9db5",
+      "#b9ffe3",
+      "#ffe29a",
+      "#9cc4ff",
+      "#d3c8ff",
+      "#7fdcef",
+      "#ffffff"
+    ]
+  },
+  "swatches": [
+    "#070b14",
+    "#2bd99a",
+    "#33c3e0",
+    "#8b6cff",
+    "#e6f0ff"
+  ],
+  "extra_css": ".xfce4-panel.panel, .xfce4-panel.background { background-color: rgba(7, 11, 20, 0.86); }\n.xfce4-panel.panel widget, .xfce4-panel.panel button, .xfce4-panel.panel .tasklist > button, .xfce4-panel.background widget, .xfce4-panel.background button, .xfce4-panel.background .tasklist > button { color: #e6f0ff; }\n.xfce4-panel.panel .tasklist > button:checked, .xfce4-panel.background .tasklist > button:checked { box-shadow: inset 0 -2px #7dffc9; }\nbutton.text-button { border-radius: 10px; }\nentry { border-radius: 10px; }\n.xfce4-panel.background label, .xfce4-panel.background image { color: #e6f0ff; }\n",
+  "wallpaper": "wallpaper.png",
+  "preview": "preview.png",
+  "order": 3
+}

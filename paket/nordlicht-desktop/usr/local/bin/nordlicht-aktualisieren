@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# nordlicht-aktualisieren – Nordlicht OS auf den neuesten Stand bringen.
+#
+#   nordlicht-aktualisieren            Fenster mit Fortschritt
+#   nordlicht-aktualisieren --cli      im Terminal
+#   nordlicht-aktualisieren --pruefen  nachsehen und ggf. Hinweis zeigen (Autostart, max. 1×/Tag)
+#
+# Aktualisiert Debian (inkl. Sicherheitsupdates), T2-Pakete, Claude, Nordlicht
+# (Looks, Widgets, Kontor …) und Flatpak-Apps. Details: nordlicht-aktualisieren-root
+
+ROOT_HELFER=/usr/local/sbin/nordlicht-aktualisieren-root
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht"
+LOG="$CACHE/aktualisieren.log"
+YAD=(yad --center --window-icon=system-software-update --borders=12 --name=nordlicht-update --class=NordlichtUpdate)
+mkdir -p "$CACHE"
+
+persistenz() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; }
+
+# shellcheck disable=SC2120
+als_root() {   # sudo ohne Passwort (Live-Benutzer), sonst grafische Abfrage
+  if sudo -n true 2>/dev/null; then sudo -n "$ROOT_HELFER" "$@"
+  else pkexec "$ROOT_HELFER" "$@"; fi
+}
+
+online() { getent hosts deb.debian.org >/dev/null 2>&1; }
+
+alles() {
+  als_root
+  local rc=$?
+  if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --user 2>/dev/null)" ]]; then
+    printf '\n▸ Flatpak-Apps aktualisieren (eigene)\n'
+    flatpak update -y --noninteractive --user || true
+  fi
+  date '+%d.%m.%Y %H:%M' > "$CACHE/letztes-update"
+  return $rc
+}
+
+gui() {
+  if ! online; then
+    "${YAD[@]}" --title="Nordlicht aktualisieren" --image=network-offline --width=420 \
+      --text="<b>Keine Internetverbindung.</b>\nBitte erst mit dem WLAN verbinden (oben rechts)." --button=OK:0
+    return 1
+  fi
+  if ! persistenz; then
+    "${YAD[@]}" --title="Nordlicht aktualisieren" --image=dialog-warning --width=460 \
+      --text="<b>Persistenz ist aus.</b>\nUpdates gelten dann nur bis zum nächsten Neustart.\n\nTipp: Im Willkommen-Fenster „Persistenz einrichten“." \
+      --button="Abbrechen:1" --button="Trotzdem aktualisieren:0" || return 1
+  fi
+  : > "$LOG"
+  # Update läuft unabhängig vom Fenster weiter – Schließen bricht nichts ab
+  setsid bash -c "$(declare -f als_root alles); ROOT_HELFER='$ROOT_HELFER' CACHE='$CACHE' alles; echo \"RC=\$?\"" >>"$LOG" 2>&1 < /dev/null &
+  local pid=$!
+  tail -n +1 -f --pid="$pid" "$LOG" | "${YAD[@]}" --text-info --tail --title="Nordlicht aktualisieren" \
+    --width=780 --height=520 --fontname="Monospace 9" \
+    --text="<b>Nordlicht OS wird aktualisiert …</b>  Das Fenster darf offen bleiben oder geschlossen werden." \
+    --button="Schließen:0" >/dev/null 2>&1
+  wait "$pid" 2>/dev/null
+  local rc
+  rc="$(sed -n 's/^RC=//p' "$LOG" | tail -n1)"
+  if [[ "$rc" == 0 ]]; then
+    notify-send -i system-software-update -a "Nordlicht OS" "Aktualisierung fertig ⚓" \
+      "Alles auf dem neuesten Stand.$( [[ -f /run/reboot-required ]] && echo ' Bitte neu starten.')" 2>/dev/null
+    command -v nordlicht-widgets >/dev/null && nordlicht-widgets --neu >/dev/null 2>&1
+  elif [[ -n "$rc" ]]; then
+    notify-send -u critical -i dialog-error -a "Nordlicht OS" "Aktualisierung fehlgeschlagen" \
+      "Details: $LOG" 2>/dev/null
+  fi
+}
+
+pruefen() {
+  # höchstens einmal am Tag, nur mit Persistenz (ohne wären Updates sinnlos)
+  persistenz || return 0
+  local stempel="$CACHE/update-geprueft"
+  [[ -f "$stempel" ]] && (( $(date +%s) - $(stat -c %Y "$stempel") < 72000 )) && return 0
+  sleep 150
+  online || return 0
+  sudo -n true 2>/dev/null || return 0     # ohne Passwort-Abfrage im Hintergrund
+  local aus anzahl nl
+  aus="$(sudo -n "$ROOT_HELFER" --liste 2>/dev/null)" || return 0
+  touch "$stempel"
+  anzahl="$(sed -n 's/^ANZAHL=//p' <<<"$aus")"; nl="$(sed -n 's/^NORDLICHT=//p' <<<"$aus")"
+  (( ${anzahl:-0} > 0 )) || return 0
+  local text="$anzahl Paket(e) können aktualisiert werden."
+  [[ -n "$nl" ]] && text="Neue Nordlicht-Version $nl und insgesamt $anzahl Paket(e)."
+  local wahl
+  wahl="$(notify-send -i system-software-update -a "Nordlicht OS" -t 0 \
+    -A "jetzt=Jetzt aktualisieren" -A "spaeter=Später" "Updates verfügbar" "$text" 2>/dev/null)"
+  [[ "$wahl" == jetzt ]] && gui
+}
+
+case "${1:-}" in
+  "")         gui ;;
+  --cli)      alles ;;
+  --pruefen)  pruefen ;;
+  -h|--help)  sed -n '2,10p' "$0" ;;
+  *)          echo "Unbekannte Option: $1" >&2; exit 2 ;;
+esac

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# nordlicht-theme – Kompatibilität zum Paket „Nordlicht-Themes“.
+# Alles läuft über den gemeinsamen Umschalter nordlicht-look.
+case "${1:-}" in
+  ""|gui|--gui) exec nordlicht-look ;;
+  list)         exec nordlicht-look --liste ;;
+  current)      cat "$HOME/.config/nordlicht/look" 2>/dev/null || echo hanse ;;
+  set)          id="${2:-}"
+                [[ "$id" == standard ]] && id="$(cat /etc/nordlicht/standard-look 2>/dev/null || echo hanse)"
+                exec nordlicht-look --anwenden "$id" ;;
+  *)            echo "Aufruf: nordlicht-theme [list|current|set ID]  (mehr: nordlicht-look --help)"; exit 2 ;;
+esac

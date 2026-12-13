@@ -1,0 +1,6 @@
+out/
+build/
+
+# Niemals einchecken: privater Signaturschlüssel
+NORDLICHT-PRIVATER-SCHLUESSEL*
+*.key

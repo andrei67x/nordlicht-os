@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Nordlicht Widgets
+GenericName=Widgets
+Comment=Uhr, Wetter, Kalender, Tide St. Pauli und mehr auf dem Schreibtisch
+Exec=nordlicht-widgets
+Icon=gnome-weather
+Terminal=false
+Categories=Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+Keywords=Widget;Uhr;Wetter;Kalender;Tide;Pegel;Hamburg;Conky;Seitenleiste;Menüleiste;
+StartupNotify=false

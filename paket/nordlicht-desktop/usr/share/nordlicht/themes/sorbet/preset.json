@@ -1,0 +1,79 @@
+{
+  "id": "sorbet",
+  "name": "Nordlicht-Sorbet",
+  "title": "Sorbet",
+  "description": "Pastell: warmes Creme, weiche Formen, Clay als Akzent",
+  "base": "Arc",
+  "accent": "#b04f2c",
+  "neutrals": [
+    [
+      "#2f343f",
+      "#2a2622"
+    ],
+    [
+      "#5c616c",
+      "#3a332d"
+    ],
+    [
+      "#bac3cf",
+      "#bdb2a5"
+    ],
+    [
+      "#dcdfe3",
+      "#e9e3da"
+    ],
+    [
+      "#e7e8eb",
+      "#f1ebe1"
+    ],
+    [
+      "#f5f6f7",
+      "#fbf8f3"
+    ],
+    [
+      "#fbfbfc",
+      "#fdfbf8"
+    ]
+  ],
+  "icons": "Papirus-Light",
+  "font": "Inter 10",
+  "panel": {
+    "style": "theme"
+  },
+  "plank": "Nordlicht-Sorbet",
+  "terminal": {
+    "fg": "#2a2622",
+    "bg": "#fbf8f3",
+    "cursor": "#b04f2c",
+    "palette": [
+      "#2a2622",
+      "#a8344a",
+      "#2f6b4f",
+      "#8a6a10",
+      "#3d5f8f",
+      "#7a4f9c",
+      "#2f7380",
+      "#e9e3da",
+      "#6b635b",
+      "#c4485f",
+      "#3f8a66",
+      "#a8841c",
+      "#5277ad",
+      "#9566b8",
+      "#3e8f9e",
+      "#ffffff"
+    ]
+  },
+  "swatches": [
+    "#fbf8f3",
+    "#f6c9b4",
+    "#d8d0f4",
+    "#c6eadb",
+    "#c8e1f6",
+    "#b04f2c"
+  ],
+  "extra_css": ".xfce4-panel.panel, .xfce4-panel.background { background-color: rgba(251, 248, 243, 0.94); }\n.xfce4-panel.panel widget, .xfce4-panel.panel button, .xfce4-panel.panel .tasklist > button, .xfce4-panel.background widget, .xfce4-panel.background button, .xfce4-panel.background .tasklist > button { color: #2a2622; }\n.xfce4-panel.panel button:hover, .xfce4-panel.background button:hover { color: #2a2622; background-color: rgba(42, 38, 34, 0.08); }\n.xfce4-panel.panel .tasklist > button:checked, .xfce4-panel.background .tasklist > button:checked { color: #2a2622; background-color: rgba(176, 79, 44, 0.12); }\nbutton.text-button { border-radius: 999px; }\nentry { border-radius: 8px; }\ntooltip.background { background-color: rgba(42, 38, 34, 0.95); border-radius: 8px; }\n.xfce4-panel.background label, .xfce4-panel.background image { color: #2a2622; }\n",
+  "wallpaper": "wallpaper.png",
+  "preview": "preview.png",
+  "order": 1
+}

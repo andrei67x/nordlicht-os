@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# nordlicht-schnack – ein norddeutscher Spruch fürs Terminal.
+SPRUECHE=(
+  "Moin! – reicht auch mittags und abends."
+  "Wat mutt, dat mutt."
+  "Butter bei die Fische!"
+  "Nu mal nich so hektisch."
+  "Da nich für."
+  "Allns kloor?"
+  "Is' keen Beinbruch."
+  "Kiek mol an."
+  "Schietwetter gibt's nicht – nur falsche Kleidung."
+  "Ruhig Blut, das wird schon."
+  "Nich lang schnacken, Kopp in' Nacken."
+  "Hummel, Hummel – Mors, Mors!"
+  "Lütt aber oho."
+  "Klönschnack am Terminal: sudo apt update"
+)
+printf '\033[38;5;110m⚓ %s\033[0m\n' "${SPRUECHE[RANDOM % ${#SPRUECHE[@]}]}"

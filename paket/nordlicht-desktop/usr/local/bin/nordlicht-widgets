@@ -1,0 +1,333 @@
+#!/usr/bin/env bash
+# nordlicht-widgets – Widgets für Nordlicht OS (Seitenleiste + Menüleiste).
+#
+#   nordlicht-widgets                    Einstellungsfenster
+#   nordlicht-widgets --an | --aus       Seitenleiste ein-/ausschalten
+#   nordlicht-widgets --neu              neu zeichnen (z.B. nach Look-Wechsel)
+#   nordlicht-widgets --ort "Kudensee"   Ort fürs Wetter (Widget + Menüleiste)
+#   nordlicht-widgets --menueleiste wetter|last an|aus
+#   nordlicht-widgets --status
+#
+# Widgets: uhr wetter kalender tide system spruch
+# Einstellungen: ~/.config/nordlicht/widgets.conf
+
+export LC_NUMERIC=C
+CONF="$HOME/.config/nordlicht/widgets.conf"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht/widgets"
+LIB=/usr/local/lib/nordlicht/widgets
+PIDF="$CACHE/conky.pid"
+ALLE="uhr wetter kalender tide system spruch"
+declare -A NAME=([uhr]="🕰️ Uhr &amp; Datum" [wetter]="⛅ Wetter" [kalender]="📅 Kalender"
+                 [tide]="🌊 Tide St. Pauli" [system]="📊 System" [spruch]="⚓ Moin-Spruch")
+declare -A HOEHE=([uhr]=112 [wetter]=196 [kalender]=226 [tide]=206 [system]=150 [spruch]=84)
+YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-widgets --class=NordlichtWidgets)
+
+# --------------------------------------------------------- Einstellungen ---
+declare -A C
+conf_lesen() {
+  C=([AN]=true [WIDGETS]="uhr wetter kalender tide" [SEITE]=rechts [GROESSE]=normal
+     [ORT_NAME]=Hamburg [ORT_LAT]=53.5511 [ORT_LON]=9.9937 [FEIERTAGE]=HH
+     [MENUE_WETTER]=true [MENUE_LAST]=false)
+  local k v
+  if [[ -f "$CONF" ]]; then
+    while IFS='=' read -r k v; do
+      k="${k//[[:space:]]/}"; [[ -z "$k" || "$k" == \#* ]] && continue
+      v="${v%$'\r'}"; v="${v#\"}"; v="${v%\"}"
+      [[ -v "C[$k]" ]] && C[$k]="$v"
+    done < "$CONF"
+  fi
+}
+
+conf_schreiben() {
+  mkdir -p "$(dirname "$CONF")"
+  {
+    echo "# Nordlicht Widgets – wird von nordlicht-widgets verwaltet"
+    local k
+    for k in AN WIDGETS SEITE GROESSE ORT_NAME ORT_LAT ORT_LON FEIERTAGE MENUE_WETTER MENUE_LAST; do
+      echo "$k=\"${C[$k]}\""
+    done
+  } > "$CONF"
+}
+
+# Stil aus dem aktiven Look (WIDGET_*-Schlüssel), mit sinnvollen Vorgaben
+look_wert() {   # look_wert DATEI SCHLÜSSEL
+  sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n1
+}
+
+look_datei() {
+  local id f
+  id="$(cat "$HOME/.config/nordlicht/look" 2>/dev/null)"; id="${id:-hanse}"
+  for f in "$HOME/.local/share/nordlicht/looks/$id.look" "/usr/share/nordlicht/looks/$id.look"; do
+    [[ -f "$f" ]] && { echo "$f"; return; }
+  done
+  echo /usr/share/nordlicht/looks/hanse.look
+}
+
+skala_hidpi() {
+  local s
+  s="$(xfconf-query -c xsettings -p /Gdk/WindowScalingFactor 2>/dev/null)"
+  [[ "$s" =~ ^[0-9]+$ ]] && (( s > 0 )) && echo "$s" || echo 1
+}
+
+laufzeit_schreiben() {
+  local lf schrift groesse s hidpi
+  lf="$(look_datei)"
+  hidpi="$(skala_hidpi)"
+  case "${C[GROESSE]}" in klein) groesse=0.88 ;; gross|groß) groesse=1.15 ;; *) groesse=1 ;; esac
+  s="$(awk -v a="$hidpi" -v b="$groesse" 'BEGIN{printf "%.3f", a*b}')"
+  schrift="$(look_wert "$lf" WIDGET_SCHRIFT)"
+  if [[ -z "$schrift" ]]; then
+    schrift="$(look_wert "$lf" FONT | sed -E 's/ [0-9.]+$//')"
+    [[ -n "$schrift" && -n "$(fc-list "$schrift" 2>/dev/null)" ]] || schrift=Inter
+  elif [[ -z "$(fc-list "$schrift" 2>/dev/null)" ]]; then
+    schrift=Inter
+  fi
+  mkdir -p "$CACHE"
+  cat > "$CACHE/laufzeit.conf" <<EOF
+WIDGETS=${C[WIDGETS]}
+SKALA=$s
+ORT_NAME=${C[ORT_NAME]}
+FEIERTAGE=${C[FEIERTAGE]}
+SCHRIFT=$schrift
+KARTE=$(look_wert "$lf" WIDGET_KARTE)
+DECKKRAFT=$(look_wert "$lf" WIDGET_DECKKRAFT)
+TEXT=$(look_wert "$lf" WIDGET_TEXT)
+GEDAEMPFT=$(look_wert "$lf" WIDGET_GEDAEMPFT)
+AKZENT=$(look_wert "$lf" WIDGET_AKZENT)
+LINIE=$(look_wert "$lf" WIDGET_LINIE)
+RAND=$(look_wert "$lf" WIDGET_RAND)
+RADIUS=$(look_wert "$lf" WIDGET_RADIUS)
+EOF
+  # Fenstergröße – passt sich an, wenn der Bildschirm zu niedrig ist (z.B. 13" mit 900 px)
+  local w h=0 n=0 x bh oben ausr
+  for x in ${C[WIDGETS]}; do
+    [[ -n "${HOEHE[$x]:-}" ]] || continue
+    h=$(( h + HOEHE[$x] )); n=$(( n + 1 ))
+  done
+  oben="$(awk -v a="$hidpi" 'BEGIN{printf "%d", 36*a}')"
+  bh="$(xrandr --listmonitors 2>/dev/null | awk 'NR==2 {split($3,a,"/"); split(a[2],b,"x"); print b[2]}')"
+  bh="${bh:-0}"
+  s="$(awk -v s="$s" -v h="$h" -v n="$n" -v bh="$bh" -v o="$oben" -v a="$hidpi" 'BEGIN{
+        roh=(h + (n>0?n-1:0)*12 + 14); frei=bh - o - 96*a
+        if (bh>0 && roh*s > frei) { t=frei/roh; if (t < 0.7*a) t=0.7*a; s=t }
+        printf "%.3f", s }')"
+  sed -i "s/^SKALA=.*/SKALA=$s/" "$CACHE/laufzeit.conf"
+  w="$(awk -v s="$s" 'BEGIN{printf "%d", 300*s + 12*s}')"
+  h="$(awk -v h="$h" -v n="$n" -v s="$s" 'BEGIN{printf "%d", (h + (n>0?n-1:0)*12 + 14)*s}')"
+  [[ "${C[SEITE]}" == links ]] && ausr=top_left || ausr=top_right
+  cat > "$CACHE/conky.conf" <<EOF
+-- automatisch erzeugt von nordlicht-widgets – Änderungen gehen verloren
+conky.config = {
+  lua_load = '$LIB/widgets.lua',
+  lua_draw_hook_pre = 'nordlicht',
+  own_window = true,
+  own_window_type = 'normal',
+  own_window_hints = 'undecorated,below,sticky,skip_taskbar,skip_pager',
+  own_window_class = 'NordlichtWidgets',
+  own_window_title = 'Nordlicht Widgets',
+  own_window_argb_visual = true,
+  own_window_argb_value = 0,
+  own_window_transparent = false,
+  double_buffer = true,
+  background = false,
+  update_interval = 2,
+  cpu_avg_samples = 2,
+  no_buffers = true,
+  draw_shades = false,
+  draw_outline = false,
+  draw_borders = false,
+  alignment = '$ausr',
+  gap_x = $(( 8 * hidpi )),
+  gap_y = $oben,
+  minimum_width = $w, maximum_width = $w,
+  minimum_height = $h,
+}
+conky.text = [[]]
+EOF
+}
+
+# ------------------------------------------------------------ Seitenleiste ---
+laeuft() { [[ -f "$PIDF" ]] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+
+stoppen() {
+  if laeuft; then kill "$(cat "$PIDF")" 2>/dev/null; sleep 0.5; fi
+  rm -f "$PIDF"
+}
+
+starten() {
+  stoppen
+  [[ "${C[AN]}" == true && -n "${C[WIDGETS]// /}" ]] || return 0
+  command -v conky >/dev/null || { echo "conky fehlt" >&2; return 1; }
+  laufzeit_schreiben
+  setsid conky -q -c "$CACHE/conky.conf" >/dev/null 2>&1 &
+  echo $! > "$PIDF"
+}
+
+# -------------------------------------------------------------- Menüleiste ---
+PANEL=/panels/panel-1/plugin-ids
+ID_WETTER=9
+ID_LAST=10
+
+panel_ids() { xfconf-query -c xfce4-panel -p "$PANEL" 2>/dev/null | grep -E '^[0-9]+$'; }
+
+panel_setzen() {   # panel_setzen ID1 ID2 ...
+  local args=() i
+  for i in "$@"; do args+=(-t int -s "$i"); done
+  xfconf-query -c xfce4-panel -p "$PANEL" -n --force-array "${args[@]}"
+}
+
+plugin_props() {   # Grundeinstellungen der Plugins anlegen/aktualisieren
+  local p=/plugins/plugin-$ID_WETTER
+  xfconf-query -c xfce4-panel -p "$p" -n -t string -s weather
+  xfconf-query -c xfce4-panel -p "$p/location/name" -n -t string -s "${C[ORT_NAME]}"
+  xfconf-query -c xfce4-panel -p "$p/location/latitude" -n -t string -s "${C[ORT_LAT]}"
+  xfconf-query -c xfce4-panel -p "$p/location/longitude" -n -t string -s "${C[ORT_LON]}"
+  xfconf-query -c xfce4-panel -p "$p/timezone" -n -t string -s "Europe/Berlin"
+  xfconf-query -c xfce4-panel -p "$p/single-row" -n -t bool -s true
+  p=/plugins/plugin-$ID_LAST
+  xfconf-query -c xfce4-panel -p "$p" -n -t string -s systemload
+  xfconf-query -c xfce4-panel -p "$p/uptime/enabled" -n -t bool -s false
+  xfconf-query -c xfce4-panel -p "$p/swap/enabled" -n -t bool -s false
+  xfconf-query -c xfce4-panel -p "$p/network/enabled" -n -t bool -s false
+}
+
+menueleiste_anwenden() {
+  plugin_props
+  local ids=() neu=() i
+  mapfile -t ids < <(panel_ids)
+  (( ${#ids[@]} )) || return 0
+  for i in "${ids[@]}"; do
+    [[ "$i" == "$ID_WETTER" || "$i" == "$ID_LAST" ]] && continue
+    # vor dem Systray (Plugin 4) einfügen, also direkt rechts vom Platzhalter
+    if [[ "$i" == 4 ]]; then
+      [[ "${C[MENUE_LAST]}" == true ]] && neu+=("$ID_LAST")
+      [[ "${C[MENUE_WETTER]}" == true ]] && neu+=("$ID_WETTER")
+    fi
+    neu+=("$i")
+  done
+  if [[ "${neu[*]}" != "${ids[*]}" ]]; then
+    panel_setzen "${neu[@]}"
+    xfce4-panel -r >/dev/null 2>&1 &
+  fi
+}
+
+# -------------------------------------------------------------------- Ort ---
+ort_setzen() {   # ort_setzen "Name"  -> erster Treffer
+  local treffer
+  treffer="$(python3 -I "$LIB/daten.py" ort "$1" 2>/dev/null | head -n1)"
+  [[ -n "$treffer" ]] || return 1
+  local n la lo
+  IFS='|' read -r n la lo _ <<<"$treffer"
+  C[ORT_NAME]="$n"; C[ORT_LAT]="$la"; C[ORT_LON]="$lo"
+  conf_schreiben
+  rm -f "$CACHE/wetter.txt"
+  python3 -I "$LIB/daten.py" wetter >/dev/null 2>&1 &
+  echo "Ort: ${C[ORT_NAME]} (${C[ORT_LAT]}, ${C[ORT_LON]})"
+}
+
+# -------------------------------------------------------------------- GUI ---
+aktiv() { [[ " ${C[WIDGETS]} " == *" $1 "* ]]; }
+
+reihenfolge_gui() {
+  local liste=(${C[WIDGETS]}) wahl rc i
+  while (( ${#liste[@]} > 1 )); do
+    local rows=()
+    for i in "${liste[@]}"; do rows+=("${NAME[$i]}" "$i"); done
+    wahl="$("${YAD[@]}" --list --title="Reihenfolge" --width=380 --height=360 \
+      --text="Widget auswählen und verschieben (oben = zuerst):" \
+      --column=Widget --column=id:HD --print-column=2 --separator="" \
+      --button="Fertig:1" --button="▼ Runter:3" --button="▲ Hoch:2" "${rows[@]}" 2>/dev/null)"; rc=$?
+    [[ $rc == 2 || $rc == 3 ]] || break
+    [[ -n "$wahl" ]] || continue
+    for i in "${!liste[@]}"; do [[ "${liste[$i]}" == "$wahl" ]] && break; done
+    if [[ $rc == 2 ]] && (( i > 0 )); then
+      liste[$i]="${liste[$((i-1))]}"; liste[$((i-1))]="$wahl"
+    elif [[ $rc == 3 ]] && (( i < ${#liste[@]} - 1 )); then
+      liste[$i]="${liste[$((i+1))]}"; liste[$((i+1))]="$wahl"
+    fi
+  done
+  C[WIDGETS]="${liste[*]}"
+}
+
+einstellungen_gui() {
+  local aus seite groesse ft
+  case "${C[SEITE]}" in links) seite="^links!rechts" ;; *) seite="links!^rechts" ;; esac
+  case "${C[GROESSE]}" in klein) groesse="^klein!normal!groß" ;; groß|gross) groesse="klein!normal!^groß" ;; *) groesse="klein!^normal!groß" ;; esac
+  [[ "${C[FEIERTAGE]}" == aus ]] && ft="Hamburg!^aus" || ft="^Hamburg!aus"
+  aus="$("${YAD[@]}" --form --title="Widget-Einstellungen" --width=440 \
+    --text="<b>Seitenleiste &amp; Menüleiste</b>" \
+    --field="Seite:CB" "$seite" \
+    --field="Größe:CB" "$groesse" \
+    --field="Ort fürs Wetter" "${C[ORT_NAME]}" \
+    --field="Feiertage im Kalender:CB" "$ft" \
+    --field="Wetter in der Menüleiste:CHK" "${C[MENUE_WETTER]^^}" \
+    --field="CPU und RAM in der Menüleiste:CHK" "${C[MENUE_LAST]^^}" \
+    --button="Abbrechen:1" --button="Übernehmen:0" 2>/dev/null)" || return 1
+  local s g o f mw ml
+  IFS='|' read -r s g o f mw ml _ <<<"$aus"
+  C[SEITE]="$s"; C[GROESSE]="${g/groß/gross}"
+  [[ "$f" == aus ]] && C[FEIERTAGE]=aus || C[FEIERTAGE]=HH
+  C[MENUE_WETTER]="${mw,,}"; C[MENUE_LAST]="${ml,,}"
+  if [[ -n "$o" && "$o" != "${C[ORT_NAME]}" ]]; then
+    ort_setzen "$o" >/dev/null || "${YAD[@]}" --title="Ort" --text="„$o“ wurde nicht gefunden (oder kein Internet)." --button=OK:0
+  fi
+  return 0
+}
+
+gui() {
+  while true; do
+    conf_lesen
+    local rows=() w rc aus
+    # aktive in ihrer Reihenfolge, danach die übrigen
+    for w in ${C[WIDGETS]} $ALLE; do
+      [[ " ${rows[*]} " == *" $w "* ]] && continue
+      rows+=("$(aktiv "$w" && echo TRUE || echo FALSE)" "${NAME[$w]}" "$w")
+    done
+    aus="$("${YAD[@]}" --list --checklist --title="Nordlicht Widgets" --width=460 --height=470 \
+      --text="<big><b>Widgets 🧩</b></big>\nHäkchen setzen, was in der Seitenleiste erscheinen soll.\nStil &amp; Farben kommen vom aktiven Look." \
+      --column="An:CHK" --column=Widget --column=id:HD --print-all --separator="|" \
+      --button="Seitenleiste aus:4" --button="Reihenfolge …:3" --button="Einstellungen …:2" --button="Übernehmen:0" \
+      "${rows[@]}" 2>/dev/null)"; rc=$?
+    local neu=()
+    if [[ $rc == 0 || $rc == 2 || $rc == 3 ]]; then
+      local an n id
+      while IFS='|' read -r an n id _; do
+        [[ "$an" == TRUE && -n "$id" ]] && neu+=("$id")
+      done <<<"$aus"
+      C[WIDGETS]="${neu[*]}"
+      C[AN]=true
+    fi
+    case $rc in
+      0) conf_schreiben; starten; menueleiste_anwenden; return 0 ;;
+      2) einstellungen_gui && { conf_schreiben; starten; menueleiste_anwenden; } ;;
+      3) reihenfolge_gui; conf_schreiben; starten ;;
+      4) C[AN]=false; conf_schreiben; stoppen; return 0 ;;
+      *) return 0 ;;
+    esac
+  done
+}
+
+# ------------------------------------------------------------------- Start ---
+conf_lesen
+case "${1:-}" in
+  "")              gui ;;
+  --autostart)     [[ -f "$CONF" ]] || conf_schreiben
+                   menueleiste_anwenden
+                   sleep 4   # Compositor & Panel hochkommen lassen
+                   starten ;;
+  --an)            C[AN]=true; conf_schreiben; starten ;;
+  --aus)           C[AN]=false; conf_schreiben; stoppen ;;
+  --neu)           starten ;;
+  --stop)          stoppen ;;
+  --ort)           ort_setzen "${2:-}" || { echo "Ort nicht gefunden: ${2:-}" >&2; exit 1; }
+                   plugin_props; xfce4-panel -r >/dev/null 2>&1 & ;;
+  --menueleiste)   case "${2:-}" in wetter) k=MENUE_WETTER ;; last) k=MENUE_LAST ;;
+                     *) echo "Aufruf: --menueleiste wetter|last an|aus" >&2; exit 2 ;; esac
+                   [[ "${3:-}" == an ]] && C[$k]=true || C[$k]=false
+                   conf_schreiben; menueleiste_anwenden ;;
+  --widgets)       shift; C[WIDGETS]="$*"; conf_schreiben; starten ;;
+  --status)        laeuft && echo "Seitenleiste: läuft" || echo "Seitenleiste: aus"
+                   for k in WIDGETS SEITE GROESSE ORT_NAME MENUE_WETTER MENUE_LAST; do echo "$k=${C[$k]}"; done ;;
+  -h|--help)       sed -n '2,13p' "$0" ;;
+  *)               echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 2 ;;
+esac

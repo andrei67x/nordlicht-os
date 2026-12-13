@@ -1,0 +1,7 @@
+#!/bin/sh
+# Nur EIN "EFI Boot" im Mac-Bootmenü: xorriso-Wrapper ohne Apple Partition Map
+# in die Build-Umgebung legen (live-build ruft xorriso im Chroot auf,
+# dort steht /usr/local/bin vorne im PATH). Läuft im Ordner binary/.
+set -e
+install -D -m 0755 ../config/nordlicht-xorriso ../chroot/usr/local/bin/xorriso
+echo "I: xorriso-Wrapper (ohne APM) aktiv"

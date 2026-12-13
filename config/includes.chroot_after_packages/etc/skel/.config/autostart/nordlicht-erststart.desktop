@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Nordlicht Ersteinrichtung
+Exec=/usr/local/bin/nordlicht-erststart
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

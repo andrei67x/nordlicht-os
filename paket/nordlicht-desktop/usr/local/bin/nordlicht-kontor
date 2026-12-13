@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# nordlicht-kontor – App-Auswahl im Hanse-Stil.
+# Schritt 1: Ladung wählen (Jolle / Kutter / Lotse / Containerschiff / selbst packen)
+# Schritt 2: Apps an- oder abwählen   Schritt 3: installieren
+# Katalog: /usr/share/nordlicht/kontor/katalog.tsv
+
+KATALOG=/usr/share/nordlicht/kontor/katalog.tsv
+STATE="$HOME/.config/nordlicht"
+mkdir -p "$STATE"
+YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-kontor --class=NordlichtKontor)
+
+persist_on() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; }
+md() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<<"$1"; }
+installiert() {   # $1 Quelle, $2 Pakete
+  case "$1" in
+    apt|claude) dpkg-query -W -f='${Status}' "${2%% *}" 2>/dev/null | grep -q "ok installed" ;;
+    flatpak)    command -v flatpak >/dev/null && flatpak info "$2" >/dev/null 2>&1 ;;
+  esac
+}
+
+# --- Schritt 1: Ladung ------------------------------------------------------
+PRESET="$("${YAD[@]}" --list --title="Kontor – Apps an Bord holen" \
+  --text="<big><b>Moin! ⚓</b></big>\nWelche Ladung darf's sein? Im nächsten Schritt kannst du noch alles anpassen.\nAlles Open Source – Claude gibt's als Extra ganz unten in der Liste." \
+  --width=680 --height=380 --column=id:HD --column=Ladung --column="Was ist drin" \
+  --print-column=1 --separator="" --button="Später:1" --button="Weiter:0" \
+  jolle     "⛵  Jolle"           "Klein &amp; flink: PDF, Passwörter, Video, LocalSend" \
+  kutter    "🚤  Kutter"          "Der Alltag: dazu Mail, Office, Fotos, Signal" \
+  lotse     "🧭  Lotse"           "Für IT &amp; Admins: Fernwartung, Netzwerk, Code, Container" \
+  container "🚢  Containerschiff" "Alles aus dem Katalog an Bord (ohne Claude)" \
+  leer      "✍️  Selbst packen"   "Leere Liste – du kreuzt selbst an" 2>/dev/null)" || { touch "$STATE/kontor-fertig"; exit 0; }
+
+case "$PRESET" in jolle) P=J ;; kutter) P=K ;; lotse) P=L ;; container) P=ALLE ;; *) P=NIX ;; esac
+
+# --- Schritt 2: Auswahl -----------------------------------------------------
+ROWS=()
+while IFS=$'\t' read -r id kat name beschr quelle pakete presets; do
+  [[ -z "$id" || "$id" == \#* ]] && continue
+  status=""; an=FALSE
+  if installiert "$quelle" "$pakete"; then
+    status="✓ an Bord"
+  else
+    if [[ "$P" == ALLE && "$quelle" != claude ]] || [[ "$presets" == *"$P"* ]]; then an=TRUE; fi
+    [[ "$quelle" == flatpak ]] && status="Flathub"
+  fi
+  ROWS+=("$an" "$(md "$kat")" "<b>$(md "$name")</b>" "$(md "$beschr")" "$status" "$id")
+done < "$KATALOG"
+
+AUSWAHL="$("${YAD[@]}" --list --checklist --title="Kontor – Ladeliste" \
+  --text="Haken setzen oder entfernen. Mit <b>Strg+F</b> suchen." \
+  --width=980 --height=640 --search-column=3 \
+  --column="An Bord:CHK" --column=Kategorie --column=App --column=Beschreibung --column=Status --column=id:HD \
+  --print-column=6 --separator="" --button="Abbrechen:1" --button="Installieren:0" \
+  "${ROWS[@]}" 2>/dev/null)" || exit 0
+
+mapfile -t IDS < <(grep -v '^$' <<<"$AUSWAHL")
+if [[ ${#IDS[@]} -eq 0 ]]; then
+  "${YAD[@]}" --title="Kontor" --image=dialog-information --width=380 --fixed \
+    --text="Nichts ausgewählt – auch gut. 🙂\nDas Kontor findest du jederzeit im Dock." --button="OK:0"
+  touch "$STATE/kontor-fertig"; exit 0
+fi
+
+# --- Schritt 3: Bestätigen --------------------------------------------------
+FREI="$(df -h --output=avail / 2>/dev/null | tail -1 | tr -d ' ')"
+TEXT="<b>${#IDS[@]} Apps</b> kommen an Bord. Freier Platz: <b>${FREI:-?}</b>\n\n"
+if ! persist_on; then
+  TEXT+="⚠️ <b>Persistenz ist aus</b> – nach dem Neustart wäre alles wieder weg.\nRichte sie am besten zuerst im Willkommen-Fenster ein."
+  "${YAD[@]}" --title="Kontor" --image=dialog-warning --width=460 --fixed --text="$TEXT" \
+    --button="Abbrechen:1" --button="Persistenz einrichten:2" --button="Trotzdem installieren:0"
+  case $? in 0) ;; 2) exec /usr/local/bin/nordlicht-willkommen ;; *) exit 0 ;; esac
+else
+  TEXT+="Das braucht eine Internetverbindung und kann ein paar Minuten dauern. ☕"
+  "${YAD[@]}" --title="Kontor" --image=nordlicht --width=440 --fixed --text="$TEXT" \
+    --button="Abbrechen:1" --button="Leinen los!:0" || exit 0
+fi
+
+touch "$STATE/kontor-fertig"
+xfce4-terminal --title="Kontor – Ladung kommt an Bord" --geometry=110x30 --hold \
+  -x sudo /usr/local/sbin/nordlicht-kontor-install "${IDS[@]}"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Nordlicht Looks
+GenericName=Themes & Farben
+Comment=Look wechseln, eigene Theme-Presets speichern und importieren
+Exec=nordlicht-look
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+Keywords=Theme;Look;Design;Farbe;Dunkelmodus;Dark;Hintergrund;Wallpaper;Preset;Erscheinungsbild;Sorbet;Hafen;Polarnacht;Terminal;
+StartupNotify=true

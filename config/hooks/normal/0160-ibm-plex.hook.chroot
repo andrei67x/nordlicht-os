@@ -1,0 +1,26 @@
+#!/bin/sh
+# IBM Plex Sans (SIL Open Font License 1.1) für den Look „Hafen“.
+# Debian 13 hat kein Paket dafür, deshalb direkt vom offiziellen IBM-Release.
+# Fester Prüfwert: Wenn die Datei nicht passt, wird nichts installiert.
+# Ohne Internet schlägt der Build nicht fehl – „Hafen“ nimmt dann Inter.
+set -e
+VER="1.1.0"
+URL="https://github.com/IBM/plex/releases/download/%40ibm%2Fplex-sans%40${VER}/ibm-plex-sans.zip"
+SHA="fb365d910566e6d199cc2c15579a7dd9a267128e18431a394ed81f1970c69200"
+DEST=/usr/share/fonts/opentype/ibm-plex-sans
+TMP="$(mktemp -d)"
+
+if curl -fsSL --retry 3 -o "$TMP/plex.zip" "$URL" \
+   && echo "$SHA  $TMP/plex.zip" | sha256sum -c --quiet -; then
+  mkdir -p "$DEST" /usr/share/doc/fonts-ibm-plex-sans
+  for s in Regular Italic Medium MediumItalic SemiBold SemiBoldItalic Bold BoldItalic Light LightItalic; do
+    unzip -q -j -o "$TMP/plex.zip" "ibm-plex-sans/fonts/complete/otf/IBMPlexSans-$s.otf" -d "$DEST"
+  done
+  unzip -q -j -o "$TMP/plex.zip" "ibm-plex-sans/LICENSE.txt" -d /usr/share/doc/fonts-ibm-plex-sans
+  chmod 0644 "$DEST"/*.otf
+  fc-cache -f "$DEST" >/dev/null 2>&1 || true
+  echo "IBM Plex Sans $VER installiert ($(ls "$DEST" | wc -l) Schnitte)"
+else
+  echo "WARNUNG: IBM Plex Sans nicht geladen – Look „Hafen“ nutzt Inter." >&2
+fi
+rm -rf "$TMP"

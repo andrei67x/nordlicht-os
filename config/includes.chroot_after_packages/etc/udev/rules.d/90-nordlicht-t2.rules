@@ -1,0 +1,4 @@
+# Nordlicht OS: T2-Treiber für Tastatur, Trackpad, Touch Bar & Kamera nur laden,
+# wenn wirklich ein T2-Chip (Apple 106b:1801) vorhanden ist.
+# Auf Macs ohne T2 würde das Laden fehlschlagen und eine Fehlermeldung beim Start erzeugen.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x106b", ATTR{device}=="0x1801", RUN+="/usr/sbin/modprobe t2bce_vhci"

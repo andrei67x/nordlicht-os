@@ -1,0 +1,5 @@
+# Nordlicht OS: GTK4-Renderer für die grafische Sitzung (siehe /usr/local/lib/nordlicht/gsk-renderer)
+if [ -z "$GSK_RENDERER" ] && [ -x /usr/local/lib/nordlicht/gsk-renderer ]; then
+  GSK_RENDERER="$(/usr/local/lib/nordlicht/gsk-renderer)"
+  export GSK_RENDERER
+fi

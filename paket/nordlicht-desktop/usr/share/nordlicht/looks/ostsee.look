@@ -1,0 +1,24 @@
+NAME=🏖️ Ostsee
+BESCHREIBUNG=Hell & luftig: Sand, Strandhafer und Ostsee-Türkis
+REIHENFOLGE=40
+GTK_THEME=Nordlicht-Ostsee
+WM_THEME=Nordlicht-Ostsee
+ICON_THEME=Papirus-Light
+CURSOR_THEME=Adwaita
+FONT=Inter 10
+WALLPAPER=/usr/share/backgrounds/nordlicht/ostsee.jpg
+PANEL_FARBE=#f4f1ea
+PANEL_DECKKRAFT=0.94
+PANEL_DUNKEL=false
+DOCK_THEME=Nordlicht-Ostsee
+DUNKEL=false
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/ostsee.png
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#f7f3ec
+WIDGET_DECKKRAFT=0.94
+WIDGET_TEXT=#23343b
+WIDGET_GEDAEMPFT=#6b7d84
+WIDGET_AKZENT=#1b7f8c
+WIDGET_LINIE=
+WIDGET_RAND=0
+WIDGET_RADIUS=16

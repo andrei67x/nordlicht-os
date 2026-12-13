@@ -1,0 +1,274 @@
+#!/usr/bin/env bash
+# nordlicht-look – Look-Wechsler für Nordlicht OS.
+#
+#   nordlicht-look                       Auswahlfenster
+#   nordlicht-look --liste               alle verfügbaren Looks
+#   nordlicht-look --anwenden ID         hanse, nacht, speicherstadt, ostsee, hafen, sorbet, polarnacht, klassik
+#   nordlicht-look --speichern "Name"    aktuellen Look als eigenes Preset sichern
+#   nordlicht-look --importieren DATEI   .look-Datei übernehmen
+#   nordlicht-look --exportieren ID ZIEL .look-Datei weitergeben
+#   (nordlicht-theme list/set ID geht auch – Befehle aus dem Paket „Nordlicht-Themes“)
+#
+# Format einer .look-Datei: /usr/share/nordlicht/looks/LIESMICH
+
+export LC_NUMERIC=C
+SYS_DIR=/usr/share/nordlicht/looks
+USER_DIR="$HOME/.local/share/nordlicht/looks"
+STATE="$HOME/.config/nordlicht/look"
+YAD=(yad --center --window-icon=preferences-desktop-theme --borders=14 --name=nordlicht-looks --class=NordlichtLooks)
+SCHLUESSEL="NAME BESCHREIBUNG REIHENFOLGE GTK_THEME WM_THEME ICON_THEME CURSOR_THEME FONT FONT_ERSATZ WALLPAPER PANEL_FARBE PANEL_DECKKRAFT PANEL_DUNKEL DOCK_THEME DUNKEL TERMINAL_VORDERGRUND TERMINAL_HINTERGRUND TERMINAL_CURSOR TERMINAL_PALETTE VORSCHAU WIDGET_KARTE WIDGET_DECKKRAFT WIDGET_TEXT WIDGET_GEDAEMPFT WIDGET_AKZENT WIDGET_LINIE WIDGET_RAND WIDGET_RADIUS WIDGET_SCHRIFT"
+TERM_MARKE="$HOME/.config/nordlicht/look-terminal"
+
+declare -A L
+
+fail() { echo "Fehler: $*" >&2; exit 1; }
+
+# .look-Datei einlesen – nur bekannte Schlüssel, kein Code wird ausgeführt
+lies_look() {
+  L=()
+  local k v
+  while IFS='=' read -r k v || [[ -n "$k" ]]; do
+    k="${k//[[:space:]]/}"
+    [[ -z "$k" || "$k" == \#* ]] && continue
+    [[ " $SCHLUESSEL " == *" $k "* ]] || continue
+    v="${v%$'\r'}"; v="${v#\"}"; v="${v%\"}"
+    L[$k]="$v"
+  done < "$1"
+}
+
+datei_fuer() {   # eigene Looks haben Vorrang
+  if [[ -f "$USER_DIR/$1.look" ]]; then echo "$USER_DIR/$1.look"
+  elif [[ -f "$SYS_DIR/$1.look" ]]; then echo "$SYS_DIR/$1.look"; fi
+}
+
+theme_da() {
+  local t="$1"
+  [[ -d "/usr/share/themes/$t" || -d "$HOME/.themes/$t" || -d "$HOME/.local/share/themes/$t" ]]
+}
+
+alle_ids() {   # sortiert nach REIHENFOLGE (ohne Angabe ans Ende), dann nach ID
+  local f id
+  for f in "$SYS_DIR"/*.look "$USER_DIR"/*.look; do
+    [[ -f "$f" ]] && basename "$f" .look
+  done | awk '!seen[$0]++' | while read -r id; do
+    lies_look "$(datei_fuer "$id")"
+    printf '%03d %s\n' "$(( 10#${L[REIHENFOLGE]:-500} ))" "$id"
+  done | sort | cut -d' ' -f2
+}
+
+schrift_da() {   # "IBM Plex Sans 10" -> ist die Schriftfamilie installiert?
+  local fam
+  fam="$(sed -E 's/ [0-9.]+$//; s/ (Bold|Semi-?Bold|Medium|Light|Regular)$//' <<<"$1")"
+  [[ -n "$(fc-list "$fam" 2>/dev/null)" ]]
+}
+
+terminal_farben() {
+  local ch=xfce4-terminal prop
+  if [[ -n "${L[TERMINAL_HINTERGRUND]}" ]]; then
+    xq -c $ch -p /color-use-theme -n -t bool -s false
+    xq -c $ch -p /color-foreground -n -t string -s "${L[TERMINAL_VORDERGRUND]}"
+    xq -c $ch -p /color-background -n -t string -s "${L[TERMINAL_HINTERGRUND]}"
+    if [[ -n "${L[TERMINAL_CURSOR]}" ]]; then
+      xq -c $ch -p /color-cursor -n -t string -s "${L[TERMINAL_CURSOR]}"
+      xq -c $ch -p /color-cursor-use-default -n -t bool -s false
+    fi
+    [[ -n "${L[TERMINAL_PALETTE]}" ]] && xq -c $ch -p /color-palette -n -t string -s "${L[TERMINAL_PALETTE]}"
+    touch "$TERM_MARKE"
+  elif [[ -f "$TERM_MARKE" ]]; then
+    # Der vorherige Look hatte Terminalfarben gesetzt -> zurück auf Standard
+    for prop in /color-use-theme /color-foreground /color-background /color-cursor /color-cursor-use-default /color-palette; do
+      xq -c $ch -p "$prop" -r
+    done
+    rm -f "$TERM_MARKE"
+  fi
+}
+
+verfuegbare_ids() {
+  local id
+  for id in $(alle_ids); do
+    lies_look "$(datei_fuer "$id")"
+    [[ -n "${L[NAME]}" && -n "${L[GTK_THEME]}" ]] && theme_da "${L[GTK_THEME]}" && echo "$id"
+  done
+}
+
+aktiv() { cat "$STATE" 2>/dev/null; }
+
+xq() { xfconf-query "$@" 2>/dev/null; }
+
+hex_rgb() {   # #rrggbb -> "r g b" als 0..1 (ohne bc, nur Bash + awk)
+  local h="${1#\#}"
+  awk -v r=$((16#${h:0:2})) -v g=$((16#${h:2:2})) -v b=$((16#${h:4:2})) \
+    'BEGIN { printf "%.3f %.3f %.3f", r/255, g/255, b/255 }'
+}
+
+anwenden() {
+  local id="$1" f
+  f="$(datei_fuer "$id")"; [[ -n "$f" ]] || fail "Look '$id' gibt es nicht (nordlicht-look --liste)"
+  lies_look "$f"
+  theme_da "${L[GTK_THEME]}" || fail "Theme '${L[GTK_THEME]}' ist nicht installiert"
+
+  xq -c xsettings -p /Net/ThemeName -n -t string -s "${L[GTK_THEME]}"
+  xq -c xfwm4 -p /general/theme -n -t string -s "${L[WM_THEME]:-${L[GTK_THEME]}}"
+  [[ -n "${L[ICON_THEME]}" ]]   && xq -c xsettings -p /Net/IconThemeName  -n -t string -s "${L[ICON_THEME]}"
+  [[ -n "${L[CURSOR_THEME]}" ]] && xq -c xsettings -p /Gtk/CursorThemeName -n -t string -s "${L[CURSOR_THEME]}"
+  local schrift=""
+  if [[ -n "${L[FONT]}" ]] && schrift_da "${L[FONT]}"; then schrift="${L[FONT]}"
+  elif [[ -n "${L[FONT_ERSATZ]}" ]]; then schrift="${L[FONT_ERSATZ]}"
+  elif [[ -n "${L[FONT]}" ]]; then schrift="${L[FONT]}"; fi
+  [[ -n "$schrift" ]] && xq -c xsettings -p /Gtk/FontName -n -t string -s "$schrift"
+
+  # Menüleiste oben
+  if [[ "${L[PANEL_FARBE]}" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+    local r g b
+    read -r r g b <<<"$(hex_rgb "${L[PANEL_FARBE]^^}")"
+    xq -c xfce4-panel -p /panels/panel-1/background-style -n -t uint -s 1
+    xq -c xfce4-panel -p /panels/panel-1/background-rgba -n -a \
+      -t double -s "$r" -t double -s "$g" -t double -s "$b" -t double -s "${L[PANEL_DECKKRAFT]:-1}"
+  else
+    xq -c xfce4-panel -p /panels/panel-1/background-style -n -t uint -s 0
+  fi
+  xq -c xfce4-panel -p /panels/dark-mode -n -t bool -s "${L[PANEL_DUNKEL]:-false}"
+
+  # Hintergrund auf allen Bildschirmen und Arbeitsflächen
+  if [[ -f "${L[WALLPAPER]}" ]]; then
+    local mon ws
+    for mon in $(xrandr --listmonitors 2>/dev/null | awk 'NR>1 {print $NF}'); do
+      for ws in 0 1 2 3; do
+        xq -c xfce4-desktop -p "/backdrop/screen0/monitor${mon}/workspace${ws}/last-image" -n -t string -s "${L[WALLPAPER]}"
+        xq -c xfce4-desktop -p "/backdrop/screen0/monitor${mon}/workspace${ws}/image-style" -n -t int -s 5
+      done
+      mkdir -p "$HOME/.config/nordlicht"; touch "$HOME/.config/nordlicht/wall-$mon"
+    done
+  fi
+
+  # Dock
+  if [[ -n "${L[DOCK_THEME]}" ]] && [[ -d "/usr/share/plank/themes/${L[DOCK_THEME]}" || -d "$HOME/.local/share/plank/themes/${L[DOCK_THEME]}" ]]; then
+    dconf write /net/launchpad/plank/docks/dock1/theme "'${L[DOCK_THEME]}'" 2>/dev/null
+  fi
+
+  # GTK4-/libadwaita-Apps (z.B. App-Store) hell oder dunkel
+  if gsettings list-schemas 2>/dev/null | grep -qx org.gnome.desktop.interface; then
+    gsettings set org.gnome.desktop.interface gtk-theme "${L[GTK_THEME]}"
+    gsettings set org.gnome.desktop.interface icon-theme "${L[ICON_THEME]:-Papirus}"
+    if [[ "${L[DUNKEL]}" == true ]]; then
+      gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+    else
+      gsettings set org.gnome.desktop.interface color-scheme default
+    fi
+  fi
+
+  mkdir -p "$(dirname "$STATE")"
+  terminal_farben
+  echo "$id" > "$STATE"
+  # Widgets im neuen Look neu zeichnen
+  command -v nordlicht-widgets >/dev/null && nordlicht-widgets --neu >/dev/null 2>&1
+  echo "Look aktiv: ${L[NAME]}"
+}
+
+slug() { echo "$1" | iconv -f utf-8 -t ascii//TRANSLIT 2>/dev/null | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//'; }
+
+speichern() {
+  local name="$1" id ziel farbe=""
+  [[ -n "$name" ]] || fail "Bitte einen Namen angeben"
+  id="$(slug "$name")"; [[ -n "$id" ]] || id="mein-look"
+  mkdir -p "$USER_DIR"; ziel="$USER_DIR/$id.look"
+  local style mon wall
+  local -a rgba=()
+  style="$(xq -c xfce4-panel -p /panels/panel-1/background-style)"
+  if [[ "$style" == 1 ]]; then
+    mapfile -t rgba < <(xq -c xfce4-panel -p /panels/panel-1/background-rgba | grep -E '^[0-9.]+$')
+    if [[ ${#rgba[@]} -ge 3 ]]; then
+      farbe="$(awk -v r="${rgba[0]}" -v g="${rgba[1]}" -v b="${rgba[2]}" 'BEGIN{printf "#%02x%02x%02x", r*255+0.5, g*255+0.5, b*255+0.5}')"
+    fi
+  fi
+  mon="$(xrandr --listmonitors 2>/dev/null | awk 'NR==2 {print $NF}')"
+  wall="$(xq -c xfce4-desktop -p "/backdrop/screen0/monitor${mon}/workspace0/last-image")"
+  cat > "$ziel" <<EOF
+# Eigener Nordlicht-Look, gespeichert am $(date +%d.%m.%Y)
+NAME=⭐ $name
+BESCHREIBUNG=Eigener Look
+GTK_THEME=$(xq -c xsettings -p /Net/ThemeName)
+WM_THEME=$(xq -c xfwm4 -p /general/theme)
+ICON_THEME=$(xq -c xsettings -p /Net/IconThemeName)
+CURSOR_THEME=$(xq -c xsettings -p /Gtk/CursorThemeName)
+FONT=$(xq -c xsettings -p /Gtk/FontName)
+WALLPAPER=$wall
+PANEL_FARBE=$farbe
+PANEL_DECKKRAFT=${rgba[3]:-1}
+PANEL_DUNKEL=$(xq -c xfce4-panel -p /panels/dark-mode || echo false)
+DOCK_THEME=$(dconf read /net/launchpad/plank/docks/dock1/theme 2>/dev/null | tr -d "'")
+DUNKEL=$([[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" == "'prefer-dark'" ]] && echo true || echo false)
+EOF
+  if [[ "$(xq -c xfce4-terminal -p /color-use-theme)" == false ]]; then
+    {
+      echo "TERMINAL_VORDERGRUND=$(xq -c xfce4-terminal -p /color-foreground)"
+      echo "TERMINAL_HINTERGRUND=$(xq -c xfce4-terminal -p /color-background)"
+      echo "TERMINAL_CURSOR=$(xq -c xfce4-terminal -p /color-cursor)"
+      echo "TERMINAL_PALETTE=$(xq -c xfce4-terminal -p /color-palette)"
+    } >> "$ziel"
+  fi
+  # Widget-Stil vom bisherigen Look mitnehmen
+  local alt; alt="$(datei_fuer "$(aktiv)")"
+  [[ -n "$alt" ]] && grep -E '^WIDGET_' "$alt" >> "$ziel"
+  echo "$id" > "$STATE"
+  echo "Gespeichert: $ziel"
+}
+
+importieren() {
+  local f="$1" id
+  [[ -f "$f" ]] || fail "Datei nicht gefunden: $f"
+  lies_look "$f"
+  [[ -n "${L[NAME]}" && -n "${L[GTK_THEME]}" ]] || fail "Keine gültige .look-Datei (NAME und GTK_THEME fehlen)"
+  id="$(basename "$f" .look)"; id="$(slug "$id")"
+  mkdir -p "$USER_DIR"; cp "$f" "$USER_DIR/$id.look"
+  echo "Importiert als '$id'."
+  theme_da "${L[GTK_THEME]}" || echo "Hinweis: Theme '${L[GTK_THEME]}' fehlt noch – installiere es, dann erscheint der Look in der Auswahl."
+}
+
+gui() {
+  while true; do
+    local ROWS=() id akt status bild
+    akt="$(aktiv)"
+    for id in $(verfuegbare_ids); do
+      lies_look "$(datei_fuer "$id")"
+      status=""; [[ "$id" == "$akt" ]] && status="✓ aktiv"
+      [[ -f "$USER_DIR/$id.look" ]] && [[ -z "$status" ]] && status="eigener"
+      bild="${L[VORSCHAU]}"; [[ -f "$bild" ]] || bild="preferences-desktop-theme"
+      ROWS+=("$bild" "<b>${L[NAME]//&/&amp;}</b>"$'\n'"<small>${L[BESCHREIBUNG]//&/&amp;}</small>" "$status" "$id")
+    done
+    local WAHL rc
+    WAHL="$("${YAD[@]}" --list --title="Nordlicht Looks" \
+      --text="<big><b>Welcher Look darf's sein? 🎨</b></big>\nDoppelklick oder „Anwenden“. Eigene Looks lassen sich speichern und teilen." \
+      --width=820 --height=700 --column=Vorschau:IMG --column=Look --column=Status --column=id:HD \
+      --print-column=4 --separator="" \
+      --button="Schließen:1" --button="Importieren …:3" --button="Aktuellen speichern …:2" --button="Anwenden:0" \
+      "${ROWS[@]}" 2>/dev/null)"; rc=$?
+    case $rc in
+      0) [[ -n "$WAHL" ]] && anwenden "$WAHL" >/dev/null ;;
+      2) local NAME
+         NAME="$("${YAD[@]}" --entry --title="Look speichern" --width=420 \
+           --text="Wie soll dein Look heißen?" --entry-text="Mein Look" 2>/dev/null)" || continue
+         speichern "$NAME" >/dev/null ;;
+      3) local DATEI
+         DATEI="$("${YAD[@]}" --file --title="Look importieren" --width=700 --height=480 \
+           --file-filter="Nordlicht-Looks | *.look" 2>/dev/null)" || continue
+         local MSG; MSG="$(importieren "$DATEI" 2>&1)"
+         "${YAD[@]}" --title="Look importieren" --width=420 --fixed --text="$MSG" --button=OK:0 ;;
+      *) exit 0 ;;
+    esac
+  done
+}
+
+case "${1:-}" in
+  "")              gui ;;
+  --liste)         for id in $(alle_ids); do lies_look "$(datei_fuer "$id")"
+                     s="ok"; theme_da "${L[GTK_THEME]}" || s="Theme fehlt"; [[ "$id" == "$(aktiv)" ]] && s="aktiv"
+                     printf '%-16s %-26s %s\n' "$id" "${L[NAME]}" "$s"; done ;;
+  --anwenden)      anwenden "${2:-}" ;;
+  --speichern)     speichern "${2:-}" ;;
+  --importieren)   importieren "${2:-}" ;;
+  --exportieren)   f="$(datei_fuer "${2:-}")"; [[ -n "$f" && -n "${3:-}" ]] || fail "Aufruf: --exportieren ID ZIEL"
+                   cp "$f" "$3" && echo "Exportiert nach $3" ;;
+  -h|--help)       sed -n '2,13p' "$0" ;;
+  *)               fail "Unbekannte Option: $1 (siehe --help)" ;;
+esac

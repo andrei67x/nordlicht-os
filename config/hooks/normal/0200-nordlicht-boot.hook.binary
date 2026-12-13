@@ -1,0 +1,41 @@
+#!/bin/sh
+# Bootmenü: Nordlicht-Bild, 5 s Auto-Start, kein Piepton,
+# Zusatzeinträge "ohne Persistenz" und "Grafik-Notfallmodus".
+# Läuft im Ordner binary/ (Inhalt des ISOs).
+set -e
+G=boot/grub
+
+# Nur EIN "EFI Boot" im Mac-Bootmenü: Der Bootloader liegt sonst doppelt auf dem Stick
+# (im ISO-Dateisystem /EFI und in der EFI-Partition boot/grub/efi.img). Die EFI-Partition
+# ist eigenständig (findet das ISO über /.disk/info) – die Kopie im ISO-Dateisystem kann weg.
+if [ -f "$G/efi.img" ]; then
+  rm -rf EFI
+fi
+
+[ -f ../config/nordlicht-splash.png ] && cp ../config/nordlicht-splash.png "$G/splash.png"
+
+sed -i '/^insmod play/d; /^play /d' "$G/config.cfg"
+grep -q '^set timeout=' "$G/config.cfg" || echo 'set timeout=5' >> "$G/config.cfg"
+
+sed -i 's/menuentry "Live system ([^"]*fail-safe mode)"/menuentry "Nordlicht OS – abgesicherter Modus"/; s/menuentry "Live system ([^"]*)"/menuentry "Nordlicht OS starten"/' "$G/grub.cfg"
+
+# Ersten Eintrag zweimal abgewandelt kopieren
+awk '
+  /^menuentry "Nordlicht OS starten"/ { inblk = 1; blk = "" }
+  { print }
+  inblk {
+    blk = blk $0 "\n"
+    if ($0 ~ /^}/) {
+      inblk = 0
+      a = blk; sub(/Nordlicht OS starten/, "Nordlicht OS – ohne Persistenz (Gastmodus)", a); sub(/ persistence /, " ", a); sub(/ --hotkey=l/, "", a)
+      b = blk; sub(/Nordlicht OS starten/, "Nordlicht OS – Grafik-Notfallmodus (nomodeset)", b); sub(/ quiet /, " quiet nomodeset ", b); sub(/ --hotkey=l/, "", b)
+      printf "%s%s", a, b
+    }
+  }' "$G/grub.cfg" > "$G/grub.cfg.neu"
+mv "$G/grub.cfg.neu" "$G/grub.cfg"
+
+# BIOS-Menü (nur für VMs/PCs relevant, Macs booten per EFI)
+if [ -d isolinux ]; then
+  sed -i 's/^timeout 0/timeout 50/' isolinux/isolinux.cfg
+  sed -i 's/menu label Live system ([^)]*fail-safe mode)/menu label Nordlicht OS – abgesicherter Modus/; s/menu label ^Live system ([^)]*)/menu label ^Nordlicht OS starten/' isolinux/live.cfg
+fi

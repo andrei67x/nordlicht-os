@@ -1,0 +1,30 @@
+# Aus dem Paket „Nordlicht-Themes“ – Theme wird beim Build aus preset.json erzeugt
+NAME=🌠 Polarnacht
+BESCHREIBUNG=Dunkel: Nachthimmel, Polarlicht in Grün, Türkis und Violett
+REIHENFOLGE=70
+GTK_THEME=Nordlicht-Polarnacht
+WM_THEME=Nordlicht-Polarnacht
+ICON_THEME=Papirus-Dark
+CURSOR_THEME=Adwaita
+FONT=Inter 10
+FONT_ERSATZ=Inter 10
+WALLPAPER=/usr/share/nordlicht/themes/polarnacht/wallpaper.png
+# Menüleiste: Farbe kommt aus dem GTK-Theme (extra_css im Preset)
+PANEL_FARBE=
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Polarnacht
+DUNKEL=true
+TERMINAL_VORDERGRUND=#e6f0ff
+TERMINAL_HINTERGRUND=#070b14
+TERMINAL_CURSOR=#7dffc9
+TERMINAL_PALETTE=#0e1422;#ff7a9c;#7dffc9;#ffd36e;#6fa8ff;#b8a6ff;#33c3e0;#c9d6ea;#33405a;#ff9db5;#b9ffe3;#ffe29a;#9cc4ff;#d3c8ff;#7fdcef;#ffffff
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/polarnacht.png
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#0e1422
+WIDGET_DECKKRAFT=0.58
+WIDGET_TEXT=#e6f0ff
+WIDGET_GEDAEMPFT=#8da2c0
+WIDGET_AKZENT=#8f7bff
+WIDGET_LINIE=
+WIDGET_RAND=0.14
+WIDGET_RADIUS=16

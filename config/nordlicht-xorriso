@@ -1,0 +1,10 @@
+#!/bin/bash
+# Nordlicht OS: xorriso ohne Apple Partition Map (APM).
+# live-build legt bei EFI-Builds GPT *und* APM an. Macs lesen beide Tabellen
+# und zeigen die EFI-Partition dann doppelt als "EFI Boot" an.
+# Dieser Wrapper lässt nur die APM-Option weg – GPT und MBR bleiben.
+args=()
+for a in "$@"; do
+  [ "$a" = "-isohybrid-apm-hfsplus" ] || args+=("$a")
+done
+exec /usr/bin/xorriso "${args[@]}"

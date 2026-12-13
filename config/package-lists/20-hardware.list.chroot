@@ -1,0 +1,21 @@
+# Firmware & Treiber für Intel-Macs (2012–2020)
+intel-microcode
+firmware-misc-nonfree
+firmware-amd-graphics
+firmware-brcm80211
+firmware-sof-signed
+firmware-realtek
+# Thunderbolt (z.B. eGPU) & Akku/Energie
+bolt
+upower
+tlp
+# Netzwerk & Bluetooth
+network-manager
+wpasupplicant
+bluez
+# Sound (PipeWire)
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+alsa-utils

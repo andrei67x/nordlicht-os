@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nordlicht Widgets
+Comment=Seitenleiste mit Uhr, Wetter, Kalender und Tide starten
+Exec=nordlicht-widgets --autostart
+Icon=nordlicht
+OnlyShowIn=XFCE;
+X-XFCE-Autostart-Override=true
+NoDisplay=true

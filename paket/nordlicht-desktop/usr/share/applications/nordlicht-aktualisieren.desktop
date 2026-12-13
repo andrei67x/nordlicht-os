@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Nordlicht aktualisieren
+GenericName=Updates
+Comment=Debian, Nordlicht (Looks, Widgets, Kontor) und Apps auf den neuesten Stand bringen
+Exec=nordlicht-aktualisieren
+Icon=system-software-update
+Terminal=false
+Categories=System;Settings;PackageManager;
+Keywords=Update;Aktualisieren;Upgrade;apt;Sicherheit;Pakete;
+StartupNotify=false

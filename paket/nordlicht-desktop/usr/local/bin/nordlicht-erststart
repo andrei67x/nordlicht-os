@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# nordlicht-erststart – läuft bei jedem XFCE-Login (Autostart).
+# Einmalig: Retina-Skalierung, Mac-Shortcuts, Willkommen-Fenster.
+# Immer: Hintergrundbild für neu angeschlossene Bildschirme setzen.
+
+STATE="$HOME/.config/nordlicht"
+WALL="/usr/share/backgrounds/nordlicht/elbnacht.jpg"
+mkdir -p "$STATE"
+[[ -s "$STATE/look" ]] || cat /etc/nordlicht/standard-look 2>/dev/null > "$STATE/look"
+[[ -s "$STATE/look" ]] || echo hanse > "$STATE/look"   # Standard-Look (siehe nordlicht-look)
+# Neue Bildschirme bekommen das Hintergrundbild des aktiven Looks
+LOOK="$(cat "$STATE/look")"
+for f in "$HOME/.local/share/nordlicht/looks/$LOOK.look" "/usr/share/nordlicht/looks/$LOOK.look"; do
+  if [[ -f "$f" ]]; then
+    w="$(sed -n 's/^WALLPAPER=//p' "$f" | head -n1)"
+    [[ -f "$w" ]] && WALL="$w"
+    break
+  fi
+done
+
+sleep 2   # xfdesktop & xfsettingsd hochkommen lassen
+
+# --- Hintergrund: für jeden Monitor, der noch keinen hat ------------------
+for mon in $(xrandr --listmonitors 2>/dev/null | awk 'NR>1 {print $NF}'); do
+  base="/backdrop/screen0/monitor${mon}"
+  if ! xfconf-query -c xfce4-desktop -p "${base}/workspace0/last-image" >/dev/null 2>&1 \
+     || [[ ! -f "$STATE/wall-$mon" ]]; then
+    for ws in 0 1 2 3; do
+      xfconf-query -c xfce4-desktop -p "${base}/workspace${ws}/last-image"  -n -t string -s "$WALL"
+      xfconf-query -c xfce4-desktop -p "${base}/workspace${ws}/image-style" -n -t int    -s 5
+    done
+    touch "$STATE/wall-$mon"
+  fi
+done
+
+[[ -f "$STATE/erststart-fertig" ]] && exit 0
+
+# --- Retina/HiDPI erkennen (z.B. 16" MacBook Pro: 3072 x 1920) ------------
+WIDTH="$(xrandr --listmonitors 2>/dev/null | awk 'NR==2 {split($3,a,"/"); print a[1]}')"
+if [[ "${WIDTH:-0}" -ge 2560 ]]; then
+  xfconf-query -c xsettings -p /Gdk/WindowScalingFactor -n -t int -s 2
+  xfconf-query -c xsettings -p /Gtk/CursorThemeSize     -n -t int -s 48
+  pkill -x plank; (sleep 1; plank >/dev/null 2>&1 &)
+fi
+
+# --- Mac-nahe Tastenkürzel (Super = Cmd-Taste) ----------------------------
+sc() { xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/$1" -n -t string -s "$2"; }
+sc '<Super>space'        'xfce4-popup-whiskermenu'
+sc '<Super>e'            'thunar'
+sc '<Super>t'            'xfce4-terminal'
+sc '<Shift><Super>3'     'xfce4-screenshooter -f'
+sc '<Shift><Super>4'     'xfce4-screenshooter -r'
+sc '<Primary><Alt>Delete' 'xfce4-taskmanager'
+
+touch "$STATE/erststart-fertig"
+notify-send -i nordlicht "Moin! ⚓" "Willkommen an Bord von Nordlicht OS." 2>/dev/null
+
+# Mit Persistenz: direkt ins Kontor (Apps auswählen). Ohne: erst das Willkommen-Fenster.
+if [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" && ! -f "$STATE/kontor-fertig" ]]; then
+  exec /usr/local/bin/nordlicht-kontor
+fi
+exec /usr/local/bin/nordlicht-willkommen

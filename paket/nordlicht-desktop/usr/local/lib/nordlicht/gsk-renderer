@@ -1,0 +1,12 @@
+#!/bin/sh
+# Nordlicht OS: passenden GTK4-Renderer wählen.
+#   echte GPU (Intel/AMD/NVIDIA)  -> "ngl"   (OpenGL, schnell)
+#   sonst (VM, Notfall-Grafik)    -> "cairo" (CPU, immer stabil)
+# Vulkan bleibt aus: auf älteren Intel-GPUs (Broadwell, z.B. MacBook Air 2015/2017) nicht ausgereift.
+for drv in /sys/class/drm/card[0-9]*/device/driver; do
+  [ -e "$drv" ] || continue
+  case "$(basename "$(readlink -f "$drv")")" in
+    i915|xe|amdgpu|radeon|nouveau) echo ngl; exit 0 ;;
+  esac
+done
+echo cairo

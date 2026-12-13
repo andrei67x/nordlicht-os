@@ -1,0 +1,30 @@
+# Aus dem Paket „Nordlicht-Themes“ – Theme wird beim Build aus preset.json erzeugt
+NAME=🏮 Hafen
+BESCHREIBUNG=Hanseatisch: Marineblau, Backstein, Kupfergrün und Messing
+REIHENFOLGE=50
+GTK_THEME=Nordlicht-Hafen
+WM_THEME=Nordlicht-Hafen
+ICON_THEME=Papirus
+CURSOR_THEME=Adwaita
+FONT=IBM Plex Sans 10
+FONT_ERSATZ=Inter 10
+WALLPAPER=/usr/share/nordlicht/themes/hafen/wallpaper.png
+# Menüleiste: Farbe kommt aus dem GTK-Theme (extra_css im Preset)
+PANEL_FARBE=
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Hafen
+DUNKEL=false
+TERMINAL_VORDERGRUND=#eef1f3
+TERMINAL_HINTERGRUND=#0f2a44
+TERMINAL_CURSOR=#c9a227
+TERMINAL_PALETTE=#0a1e31;#d0604c;#6fb3a4;#e9c46a;#7aa7d1;#c58fb0;#7cc4c4;#dfe5ea;#4a5866;#e8826f;#8fd0c1;#f2d68a;#9cc2e6;#dbaccb;#a0dcdc;#ffffff
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/hafen.png
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#0f2a44
+WIDGET_DECKKRAFT=0.92
+WIDGET_TEXT=#eef1f3
+WIDGET_GEDAEMPFT=#a9b6c2
+WIDGET_AKZENT=#c9a227
+WIDGET_LINIE=#c9a227
+WIDGET_RAND=0
+WIDGET_RADIUS=2

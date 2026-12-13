@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nordlicht: nach Updates sehen
+Comment=Einmal am Tag nach Updates sehen und Bescheid geben
+Exec=nordlicht-aktualisieren --pruefen
+Icon=system-software-update
+OnlyShowIn=XFCE;
+NoDisplay=true

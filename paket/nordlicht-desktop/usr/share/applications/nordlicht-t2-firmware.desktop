@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=T2 WLAN-Firmware
+Comment=WLAN- und Bluetooth-Firmware für T2-Macs aus macOS holen
+Exec=xfce4-terminal --title="T2-Firmware" --hold -x sudo /usr/local/sbin/nordlicht-t2-firmware
+Icon=network-wireless
+Categories=System;

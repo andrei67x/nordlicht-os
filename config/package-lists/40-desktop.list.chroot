@@ -1,0 +1,54 @@
+# Grafik
+xserver-xorg-core
+xserver-xorg-input-libinput
+xserver-xorg-video-amdgpu
+xserver-xorg-video-fbdev
+libgl1-mesa-dri
+mesa-vulkan-drivers
+x11-xserver-utils
+xdg-utils
+xdg-user-dirs
+# Login
+lightdm
+lightdm-gtk-greeter
+# XFCE (schlank zusammengestellt)
+xfce4-session
+xfwm4
+xfdesktop4
+xfce4-panel
+xfce4-settings
+xfconf
+thunar
+thunar-volman
+tumbler
+xfce4-terminal
+xfce4-whiskermenu-plugin
+# Widgets: Menüleiste (Wetter, Systemlast) und Seitenleiste (Conky mit Lua/Cairo)
+xfce4-weather-plugin
+xfce4-systemload-plugin
+conky-all
+xfce4-pulseaudio-plugin
+xfce4-power-manager
+xfce4-power-manager-plugins
+xfce4-notifyd
+xfce4-screenshooter
+xfce4-taskmanager
+xfce4-appfinder
+gvfs
+gvfs-backends
+udisks2
+dconf-cli
+dconf-gsettings-backend
+at-spi2-core
+# Mac-Look
+plank
+arc-theme
+papirus-icon-theme
+fonts-inter
+fonts-dejavu-core
+fonts-noto-color-emoji
+adwaita-icon-theme
+# Tray-Helfer
+network-manager-applet
+blueman
+pavucontrol

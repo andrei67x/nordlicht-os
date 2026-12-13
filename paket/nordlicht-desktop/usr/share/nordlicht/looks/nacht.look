@@ -1,0 +1,24 @@
+NAME=🌌 Nordlicht-Nacht
+BESCHREIBUNG=Dunkelmodus mit Nordlicht-Türkis – schont die Augen am Abend
+REIHENFOLGE=20
+GTK_THEME=Nordlicht-Nacht
+WM_THEME=Nordlicht-Nacht
+ICON_THEME=Papirus-Dark
+CURSOR_THEME=Adwaita
+FONT=Inter 10
+WALLPAPER=/usr/share/backgrounds/nordlicht/nordlicht.jpg
+PANEL_FARBE=#0d1b2a
+PANEL_DECKKRAFT=0.92
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Nacht
+DUNKEL=true
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/nacht.png
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#0d1b2a
+WIDGET_DECKKRAFT=0.74
+WIDGET_TEXT=#e6eef5
+WIDGET_GEDAEMPFT=#8aa0b4
+WIDGET_AKZENT=#2ccfb6
+WIDGET_LINIE=
+WIDGET_RAND=0.10
+WIDGET_RADIUS=14

@@ -1,0 +1,24 @@
+NAME=🧱 Speicherstadt
+BESCHREIBUNG=Backsteinrot & Abendrot über den Speichern
+REIHENFOLGE=30
+GTK_THEME=Nordlicht-Speicherstadt
+WM_THEME=Nordlicht-Speicherstadt
+ICON_THEME=Papirus
+CURSOR_THEME=Adwaita
+FONT=Inter 10
+WALLPAPER=/usr/share/backgrounds/nordlicht/speicherstadt.jpg
+PANEL_FARBE=#4a2620
+PANEL_DECKKRAFT=0.96
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Speicherstadt
+DUNKEL=false
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/speicherstadt.png
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#4a2620
+WIDGET_DECKKRAFT=0.84
+WIDGET_TEXT=#fbefe6
+WIDGET_GEDAEMPFT=#d9b8a6
+WIDGET_AKZENT=#f08a68
+WIDGET_LINIE=
+WIDGET_RAND=0.08
+WIDGET_RADIUS=10

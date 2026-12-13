@@ -1,0 +1,30 @@
+# Aus dem Paket „Nordlicht-Themes“ – Theme wird beim Build aus preset.json erzeugt
+NAME=🍧 Sorbet
+BESCHREIBUNG=Pastell: warmes Creme, weiche Formen, Clay als Akzent
+REIHENFOLGE=60
+GTK_THEME=Nordlicht-Sorbet
+WM_THEME=Nordlicht-Sorbet
+ICON_THEME=Papirus-Light
+CURSOR_THEME=Adwaita
+FONT=Inter 10
+FONT_ERSATZ=Inter 10
+WALLPAPER=/usr/share/nordlicht/themes/sorbet/wallpaper.png
+# Menüleiste: Farbe kommt aus dem GTK-Theme (extra_css im Preset)
+PANEL_FARBE=
+PANEL_DUNKEL=false
+DOCK_THEME=Nordlicht-Sorbet
+DUNKEL=false
+TERMINAL_VORDERGRUND=#2a2622
+TERMINAL_HINTERGRUND=#fbf8f3
+TERMINAL_CURSOR=#b04f2c
+TERMINAL_PALETTE=#2a2622;#a8344a;#2f6b4f;#8a6a10;#3d5f8f;#7a4f9c;#2f7380;#e9e3da;#6b635b;#c4485f;#3f8a66;#a8841c;#5277ad;#9566b8;#3e8f9e;#ffffff
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/sorbet.png
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#fbf8f3
+WIDGET_DECKKRAFT=0.93
+WIDGET_TEXT=#3b3430
+WIDGET_GEDAEMPFT=#8a7f77
+WIDGET_AKZENT=#b04f2c
+WIDGET_LINIE=
+WIDGET_RAND=0
+WIDGET_RADIUS=22

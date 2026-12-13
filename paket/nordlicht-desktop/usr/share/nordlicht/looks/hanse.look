@@ -1,0 +1,24 @@
+NAME=⚓ Hanse
+BESCHREIBUNG=Elbblau & Nachtblau über dem Hafen – der Nordlicht-Standard
+REIHENFOLGE=10
+GTK_THEME=Nordlicht-Hanse
+WM_THEME=Nordlicht-Hanse
+ICON_THEME=Papirus
+CURSOR_THEME=Adwaita
+FONT=Inter 10
+WALLPAPER=/usr/share/backgrounds/nordlicht/elbnacht.jpg
+PANEL_FARBE=#122b45
+PANEL_DECKKRAFT=0.96
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Hanse
+DUNKEL=false
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/hanse.png
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#122b45
+WIDGET_DECKKRAFT=0.82
+WIDGET_TEXT=#f5f6f7
+WIDGET_GEDAEMPFT=#9fb3c8
+WIDGET_AKZENT=#5aa6ea
+WIDGET_LINIE=
+WIDGET_RAND=0.08
+WIDGET_RADIUS=14

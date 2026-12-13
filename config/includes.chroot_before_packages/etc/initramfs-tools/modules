@@ -1,0 +1,2 @@
+# Nordlicht OS: keine T2-Module fest ins initramfs – sie laden sich auf T2-Macs
+# automatisch (PCI-Alias bzw. /etc/udev/rules.d/90-nordlicht-t2.rules).

@@ -1,0 +1,81 @@
+#!/bin/sh
+# Nordlicht OS – Systemeinstellungen im Image
+set -e
+echo "I: Nordlicht-Setup"
+
+# Nordlicht-Dateien (Skripte, Looks, Themes, Widgets) kommen aus dem Paket nordlicht-desktop
+
+# initramfs für den T2-Kernel erzeugen (dessen Paket legt selbst keins an)
+for d in /lib/modules/*; do
+  v="${d##*/}"
+  [ -e "/boot/initrd.img-$v" ] || mkinitramfs -o "/boot/initrd.img-$v" "$v"
+done
+
+# live-boot-Bug: Ohne Persistenz-Partition meckert /init über fehlende custom_mounts.list
+OV=/usr/lib/live/boot/9990-overlay.sh
+if [ -f "$OV" ] && ! grep -q 'touch ${custom_mounts}' "$OV"; then
+  sed -i 's|^\([[:space:]]*\)get_custom_mounts \${custom_mounts} \${overlay_devices}$|&\n\1touch ${custom_mounts}|' "$OV"
+  grep -q 'touch ${custom_mounts}' "$OV" && echo "I: live-boot custom_mounts gepatcht" || echo "W: live-boot-Patch nicht angewendet"
+fi
+
+# GTK4-Renderer wird beim Login automatisch gewählt (ngl mit echter GPU, sonst cairo):
+# /usr/local/lib/nordlicht/gsk-renderer, Xsession.d/90nordlicht-gsk, user-environment-generators/90-nordlicht-gsk
+chmod 0755 /usr/lib/systemd/user-environment-generators/90-nordlicht-gsk
+
+# Deutsche Locale vorbereiten
+sed -i 's/^# *\(de_DE.UTF-8 UTF-8\)/\1/; s/^# *\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+locale-gen
+
+# Systemweite dconf-Defaults (Plank-Dock)
+dconf update
+
+# XFCE als Standard-Sitzung
+update-alternatives --set x-session-manager /usr/bin/xfce4-session 2>/dev/null || true
+
+# Dienste
+for s in NetworkManager bluetooth tlp; do
+  systemctl enable "$s.service" 2>/dev/null || true
+done
+
+# T2-Lüfterdienst nur auf T2-Macs starten
+if [ -f /usr/lib/systemd/system/t2fanrd.service ]; then
+  mkdir -p /etc/systemd/system/t2fanrd.service.d
+  cat > /etc/systemd/system/t2fanrd.service.d/nur-t2.conf <<'UNIT'
+[Service]
+ExecCondition=/bin/sh -c 'lspci -n | grep -qiE "106b:180[12]"'
+UNIT
+  systemctl enable t2fanrd.service 2>/dev/null || true
+fi
+
+# --- Looks & Themes ------------------------------------------------------------
+# Die Nordlicht-Themes stecken fertig im Paket nordlicht-desktop (paket/build-deb.sh)
+
+# Kernel festhalten: Der Stick bootet immer den Kernel aus dem ISO-Teil,
+# neue Kernel kommen mit einem neuen ISO (der WLAN-Treiber passt genau zu diesem)
+for p in $(dpkg-query -W -f='${Package}\n' 'linux-image-*' 'linux-headers-*' 2>/dev/null); do
+  apt-mark hold "$p" >/dev/null && echo "I: festgehalten: $p"
+done
+
+# Papirus-Ordner in "nordic" (kühles Nordblau) statt Standardblau
+for d in /usr/share/icons/Papirus/*/places; do
+  find "$d" -maxdepth 1 -type l | while read -r l; do
+    t="$(readlink "$l")"
+    case "$t" in
+      folder-blue*|user-blue*)
+        n="$(echo "$t" | sed 's/-blue/-nordic/')"
+        [ -e "$d/$n" ] && ln -sf "$n" "$l" ;;
+    esac
+  done
+done
+gtk-update-icon-cache -f -q /usr/share/icons/Papirus 2>/dev/null || true
+gtk-update-icon-cache -f -q /usr/share/icons/hicolor 2>/dev/null || true
+
+# Ein norddeutscher Spruch in jedem neuen Terminal
+cat >> /etc/skel/.bashrc <<'BASHRC'
+
+# Nordlicht OS
+[ -x /usr/local/bin/nordlicht-schnack ] && nordlicht-schnack
+BASHRC
+
+# Etwas Platz sparen
+rm -rf /usr/share/doc/*/changelog* /var/cache/apt/*.bin

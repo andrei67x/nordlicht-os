@@ -1,0 +1,101 @@
+#!/bin/bash
+# nordlicht-aktualisieren-root – der Teil des Updaters, der root braucht.
+# Wird von nordlicht-aktualisieren (Fenster) aufgerufen, geht aber auch direkt:
+#
+#   sudo nordlicht-aktualisieren-root            alles aktualisieren
+#   sudo nordlicht-aktualisieren-root --liste    nur nachsehen: ANZAHL=… NORDLICHT=…
+#
+# Was passiert:
+#   1. Kernel des Sticks festhalten (er bootet ohnehin vom ISO-Teil, siehe README)
+#   2. Platz prüfen (Persistenz bzw. RAM)
+#   3. apt update + full-upgrade (Debian, Sicherheitsupdates, T2-Pakete, Claude, Nordlicht)
+#   4. Flatpak-Apps (systemweit) aktualisieren
+#   5. Paket-Cache leeren, damit die Persistenz nicht vollläuft
+set -o pipefail
+export DEBIAN_FRONTEND=noninteractive
+[[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten." >&2; exit 1; }
+
+exec 9>/run/nordlicht-aktualisieren.lock
+flock -n 9 || { echo "Es läuft schon ein Update." >&2; exit 4; }
+
+MIN_FREI_MB=700
+APT_OPT=(-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o APT::Color=0)
+
+schritt() { printf '\n▸ %s\n' "$*"; }
+
+quelle_sicherstellen() {   # Nordlicht-Paketquelle eintragen, falls sie fehlt
+  local v=/usr/share/nordlicht/apt/nordlicht.sources z=/etc/apt/sources.list.d/nordlicht.sources
+  if [[ -f "$v" && ! -e "$z" ]]; then
+    install -m 0644 "$v" "$z" && echo "  Nordlicht-Paketquelle eingetragen."
+  fi
+  return 0
+}
+
+kernel_festhalten() {
+  local k p
+  k="$(uname -r)"
+  for p in "linux-image-$k" "linux-headers-$k"; do
+    if dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed'; then
+      apt-mark showhold | grep -qx "$p" || apt-mark hold "$p" >/dev/null && echo "  festgehalten: $p"
+    fi
+  done
+}
+
+if [[ "${1:-}" == --liste ]]; then
+  quelle_sicherstellen >/dev/null
+  apt-get -qq update >/dev/null 2>&1 || getent hosts deb.debian.org >/dev/null 2>&1 || { echo "OFFLINE=1"; exit 2; }
+  kernel_festhalten >/dev/null
+  echo "ANZAHL=$(apt-get -s "${APT_OPT[@]}" full-upgrade 2>/dev/null | grep -c '^Inst ')"
+  echo "NORDLICHT=$(apt-get -s full-upgrade 2>/dev/null | awk '/^Inst nordlicht-desktop /{gsub(/[()]/,"",$4); print $4}')"
+  exit 0
+fi
+
+echo "Nordlicht OS – Aktualisierung, $(date '+%d.%m.%Y %H:%M')"
+if [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; then
+  echo "Persistenz: aktiv – Updates bleiben erhalten."
+else
+  echo "Persistenz: AUS – Updates gelten nur bis zum nächsten Neustart."
+fi
+
+schritt "Kernel festhalten"
+kernel_festhalten
+echo "  Der Stick startet immer den Kernel aus dem ISO ($(uname -r)). Neue Kernel kommen mit einem neuen ISO."
+
+schritt "Freien Platz prüfen"
+FREI="$(df --output=avail -m / | tail -n1 | tr -d ' ')"
+echo "  frei: ${FREI} MB"
+if (( FREI < MIN_FREI_MB )); then
+  echo "  ✗ Zu wenig Platz (mindestens ${MIN_FREI_MB} MB nötig)."
+  echo "    Tipp: Apps im Kontor entfernen, Downloads aufräumen oder einen größeren Stick nehmen."
+  exit 3
+fi
+
+schritt "Paketlisten laden"
+quelle_sicherstellen
+if ! apt-get "${APT_OPT[@]}" update; then
+  if getent hosts deb.debian.org >/dev/null 2>&1; then
+    echo "  ⚠ Nicht alle Paketquellen erreichbar (siehe oben) – mache mit den übrigen weiter."
+  else
+    echo "  ✗ Keine Internetverbindung – bitte WLAN prüfen."
+    exit 2
+  fi
+fi
+
+schritt "Pakete aktualisieren"
+apt-get -y "${APT_OPT[@]}" full-upgrade
+RC=$?
+apt-get clean
+
+if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --system 2>/dev/null)" ]]; then
+  schritt "Flatpak-Apps aktualisieren (systemweit)"
+  flatpak update -y --noninteractive --system || true
+fi
+
+if (( RC == 0 )); then
+  schritt "Fertig ✓"
+  dpkg-query -W -f='  Nordlicht-Paket: ${Version}\n' nordlicht-desktop 2>/dev/null || true
+  [[ -f /run/reboot-required ]] && echo "  Ein Neustart wird empfohlen."
+else
+  schritt "Mit Fehlern beendet (Code $RC) – Ausgabe oben prüfen."
+fi
+exit $RC

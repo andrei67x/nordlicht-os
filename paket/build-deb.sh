@@ -1,0 +1,132 @@
+#!/bin/bash
+# build-deb.sh – baut das Paket nordlicht-desktop (alles, was Nordlicht OS ausmacht:
+# Looks, Themes, Widgets, Kontor, Willkommen, Updater …) als .deb.
+#
+#   paket/build-deb.sh [ZIELORDNER]          Standard: ./out
+#   BUILD_NR=42 paket/build-deb.sh           Paketversion = VERSION-BUILD_NR
+#
+# Braucht (Debian 13): arc-theme python3 python3-pil libglib2.0-bin libglib2.0-dev-bin dpkg-dev
+set -euo pipefail
+HIER="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "$HIER")"
+ZIEL="${1:-$ROOT/out}"
+NR="${BUILD_NR:-0}"
+VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")-$NR"
+PAKET=nordlicht-desktop
+
+for t in python3 dpkg-deb glib-compile-resources gresource; do
+  command -v "$t" >/dev/null || { echo "Fehlt: $t (siehe Kopf von build-deb.sh)" >&2; exit 1; }
+done
+[[ -d /usr/share/themes/Arc ]] || { echo "Fehlt: arc-theme" >&2; exit 1; }
+
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+cp -a "$HIER/$PAKET/." "$STAGE/"
+
+echo "==> Themes erzeugen"
+python3 -I "$STAGE/usr/local/lib/nordlicht/hanse-theme.py" "$STAGE/usr/share/themes"
+python3 -I "$STAGE/usr/local/lib/nordlicht/themes/theme-gen.py" \
+  "$STAGE"/usr/share/nordlicht/themes/*/preset.json --dest "$STAGE/usr/share/themes"
+for p in "$STAGE"/usr/share/nordlicht/themes/*/preset.json; do
+  name="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["name"])' "$p")"
+  d="$(dirname "$p")"
+  [[ -f "$d/plank/dock.theme" ]] && install -Dm644 "$d/plank/dock.theme" "$STAGE/usr/share/plank/themes/$name/dock.theme"
+  id="$(basename "$d")"
+  ln -sf "/usr/share/nordlicht/themes/$id/wallpaper.png" "$STAGE/usr/share/backgrounds/nordlicht/$id.png"
+done
+
+echo "==> Paketquelle"
+if [[ -f "$HIER/paketquelle.conf" && -f "$HIER/nordlicht-archive-keyring.asc" ]]; then
+  # shellcheck disable=SC1091
+  . "$HIER/paketquelle.conf"
+  install -Dm644 "$HIER/nordlicht-archive-keyring.asc" "$STAGE/usr/share/keyrings/nordlicht-archive-keyring.asc"
+  # Nur als Vorlage – eingetragen wird die Quelle beim Systemstart (nordlicht-paketquelle.service)
+  # bzw. vom Updater. So stört sie keinen ISO-Build, solange die Quelle noch nicht online ist.
+  mkdir -p "$STAGE/usr/share/nordlicht/apt"
+  cat > "$STAGE/usr/share/nordlicht/apt/nordlicht.sources" <<EOF
+# Nordlicht OS – Updates für Looks, Widgets, Kontor & Co. (Paket nordlicht-desktop)
+Types: deb
+URIs: $URL
+Suites: ${SUITE:-stable}
+Components: ${KOMPONENTE:-main}
+Signed-By: /usr/share/keyrings/nordlicht-archive-keyring.asc
+EOF
+  echo "    $URL"
+else
+  echo "    (keine paketquelle.conf – Paket ohne Update-Quelle)"
+fi
+
+# Dienst, der die Quelle einträgt (fehlt sie, z.B. frisch vom ISO)
+mkdir -p "$STAGE/usr/lib/systemd/system" "$STAGE/etc/systemd/system/multi-user.target.wants"
+cat > "$STAGE/usr/lib/systemd/system/nordlicht-paketquelle.service" <<'EOF'
+[Unit]
+Description=Nordlicht OS: Update-Paketquelle eintragen
+ConditionPathExists=/usr/share/nordlicht/apt/nordlicht.sources
+ConditionPathExists=!/etc/apt/sources.list.d/nordlicht.sources
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/install -m 0644 /usr/share/nordlicht/apt/nordlicht.sources /etc/apt/sources.list.d/nordlicht.sources
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ln -sf /usr/lib/systemd/system/nordlicht-paketquelle.service \
+  "$STAGE/etc/systemd/system/multi-user.target.wants/nordlicht-paketquelle.service"
+
+# Aufräumen & Rechte
+find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
+find "$STAGE" -type d -exec chmod 0755 {} +
+find "$STAGE" -type f -exec chmod 0644 {} +
+chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* \
+  "$STAGE"/usr/local/lib/nordlicht/*.py "$STAGE"/usr/local/lib/nordlicht/gsk-renderer \
+  "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py
+
+# Lizenzhinweise
+mkdir -p "$STAGE/usr/share/doc/$PAKET"
+cat > "$STAGE/usr/share/doc/$PAKET/copyright" <<'EOF'
+Nordlicht OS – nordlicht-desktop
+
+Die Themes Nordlicht-* werden aus arc-theme (GPL-3.0-or-later,
+https://github.com/jnsh/arc-theme) erzeugt und stehen daher ebenfalls unter GPL-3.0.
+Wetterdaten: Open-Meteo.com (CC BY 4.0) bzw. MET Norway (CC BY 4.0).
+Pegeldaten: Wasserstraßen- und Schifffahrtsverwaltung des Bundes, PEGELONLINE (DL-DE->Zero-2.0).
+EOF
+
+echo "==> Steuerdateien"
+mkdir -p "$STAGE/DEBIAN"
+( cd "$STAGE" && find etc -type f 2>/dev/null | sed 's|^|/|' ) > "$STAGE/DEBIAN/conffiles"
+[[ -s "$STAGE/DEBIAN/conffiles" ]] || rm -f "$STAGE/DEBIAN/conffiles"
+GROESSE="$(du -sk --exclude=DEBIAN "$STAGE" | cut -f1)"
+cat > "$STAGE/DEBIAN/control" <<EOF
+Package: $PAKET
+Version: $VERSION
+Architecture: all
+Maintainer: Nordlicht OS <andrei67x@users.noreply.github.com>
+Section: x11
+Priority: optional
+Installed-Size: $GROESSE
+Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, conky-all, xfce4-weather-plugin, xfce4-systemload-plugin
+Recommends: network-manager, libnotify-bin, flatpak
+Homepage: https://github.com/andrei67x/nordlicht-os
+Description: Nordlicht OS – Desktop, Looks, Widgets und Werkzeuge
+ Alles, was Nordlicht OS ausmacht: hanseatische Looks und Themes,
+ Widget-Seitenleiste (Uhr, Wetter, Kalender, Tide St. Pauli),
+ Kontor (App-Auswahl), Willkommen-Fenster und der Updater.
+EOF
+cat > "$STAGE/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  gtk-update-icon-cache -f -q /usr/share/icons/hicolor 2>/dev/null || true
+  update-desktop-database -q /usr/share/applications 2>/dev/null || true
+  fc-cache -s >/dev/null 2>&1 || true
+fi
+exit 0
+EOF
+chmod 0755 "$STAGE/DEBIAN/postinst"
+
+mkdir -p "$ZIEL"
+DEB="$ZIEL/${PAKET}_${VERSION}_all.deb"
+dpkg-deb --root-owner-group -Zxz --build "$STAGE" "$DEB" >/dev/null
+echo "==> $DEB ($(du -h "$DEB" | cut -f1))"

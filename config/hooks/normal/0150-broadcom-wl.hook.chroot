@@ -1,0 +1,52 @@
+#!/bin/sh
+# WLAN-Treiber "wl" für Macs mit Broadcom BCM4360/4331/4322 & Co.
+# (z.B. MacBook Air 2013–2017, MacBook Pro 2012–2015).
+# Wird beim Build für den T2-Kernel kompiliert; Compiler & Header fliegen danach wieder raus.
+# T2-Macs (2018–2020) nutzen stattdessen brcmfmac – das bleibt unberührt.
+set -e
+echo "I: Broadcom-wl wird gebaut"
+
+K="$(ls /lib/modules | head -n1)"
+
+# Reparierte broadcom-sta-Version (Kernel >= 6.15) kommt aus Debian testing ("forky") – nur dieses eine Paket
+cat > /etc/apt/sources.list.d/nordlicht-forky.sources <<'EOF'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: forky
+Components: non-free
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+printf 'Package: *\nPin: release n=forky\nPin-Priority: 100\n' > /etc/apt/preferences.d/nordlicht-forky
+apt-get update
+
+# Nur temporär installieren, was vorher nicht da war
+TEMP=""
+for p in "linux-headers-$K" gcc make libc6-dev libelf1t64 binutils dkms broadcom-sta-dkms; do
+  dpkg -s "$p" >/dev/null 2>&1 || TEMP="$TEMP $p"
+done
+# shellcheck disable=SC2086
+apt-get install -y --no-install-recommends "linux-headers-$K" gcc make libc6-dev libelf1t64 binutils dkms broadcom-sta-dkms/forky
+
+KO="$(find "/lib/modules/$K/updates" -name 'wl.ko*' | head -n1)"
+if [ -z "$KO" ]; then
+  echo "E: wl-Treiber konnte nicht gebaut werden" >&2
+  cat /var/lib/dkms/broadcom-sta/*/build/make.log >&2 || true
+  exit 1
+fi
+
+# Fertiges Modul außerhalb von DKMS ablegen, verschlanken, Blacklist übernehmen
+install -d "/lib/modules/$K/updates/nordlicht"
+cp "$KO" "/lib/modules/$K/updates/nordlicht/"
+strip --strip-debug "/lib/modules/$K/updates/nordlicht/$(basename "$KO")" 2>/dev/null || true
+cp /etc/modprobe.d/broadcom-sta-dkms.conf /etc/modprobe.d/nordlicht-broadcom-wl.conf
+
+# Aufräumen: Build-Werkzeuge & forky-Quelle wieder entfernen
+# shellcheck disable=SC2086
+apt-get purge -y $TEMP
+apt-get autoremove --purge -y
+rm -f /etc/apt/sources.list.d/nordlicht-forky.sources /etc/apt/preferences.d/nordlicht-forky
+apt-get update
+depmod -a "$K"
+
+ls -la "/lib/modules/$K/updates/nordlicht/"
+echo "I: Broadcom-wl fertig"
