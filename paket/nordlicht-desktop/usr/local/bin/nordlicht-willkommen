@@ -67,6 +67,9 @@ while true; do
       MODEL="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
       # shellcheck disable=SC1091
       . /etc/nordlicht-release 2>/dev/null
-      info "<b>Nordlicht OS ${VERSION:-}</b>  (Debian ${DEBIAN:-})\n\nMac-Modell: ${MODEL:-unbekannt}\nKernel: $(uname -r)\nT2-Chip: $(is_t2 && echo ja || echo nein)\nPersistenz: $(persist_status)\nExtras: ${EXTRAS:-keine}\nGebaut: ${BUILD_DATE:-}" "Systeminfo" ;;
+      # Version kommt aus dem installierten Paket (Updates), das ISO nennt nur den Stand beim Bauen
+      PAKET="$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"
+      AKTUELL="${PAKET%%-*}"; AKTUELL="${AKTUELL:-${VERSION:-}}"
+      info "<b>Nordlicht OS ${AKTUELL}</b>  (Debian ${DEBIAN:-})\n\nPaket: ${PAKET:-–} · ISO: ${VERSION:-–}\nMac-Modell: ${MODEL:-unbekannt}\nKernel: $(uname -r)\nT2-Chip: $(is_t2 && echo ja || echo nein)\nPersistenz: $(persist_status)\nExtras: ${EXTRAS:-keine}\nISO gebaut: ${BUILD_DATE:-}" "Systeminfo" ;;
   esac
 done
