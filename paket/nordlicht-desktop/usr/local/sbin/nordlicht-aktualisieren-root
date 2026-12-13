@@ -6,6 +6,7 @@
 #   sudo nordlicht-aktualisieren-root --liste    nur nachsehen: ANZAHL=… NORDLICHT=…
 #
 # Was passiert:
+#   0. Uhr prüfen/stellen (sonst schlägt die Signaturprüfung fehl)
 #   1. Kernel des Sticks festhalten (er bootet ohnehin vom ISO-Teil, siehe README)
 #   2. Platz prüfen (Persistenz bzw. RAM)
 #   3. apt update + full-upgrade (Debian, Sicherheitsupdates, T2-Pakete, Claude, Nordlicht)
@@ -31,6 +32,35 @@ quelle_sicherstellen() {   # Nordlicht-Paketquelle eintragen, falls sie fehlt
   return 0
 }
 
+uhr_stellen() {   # Mit falscher Uhr lehnt apt jede Signatur ab („Not live until …“)
+  # Typisch nach Mac-Ruhezustand oder pausierter VM: die Uhr steht still und
+  # holt erst beim nächsten Zeitabgleich auf – der kann eine halbe Stunde dauern.
+  if systemctl cat systemd-timesyncd.service >/dev/null 2>&1; then
+    timedatectl set-ntp true >/dev/null 2>&1
+    systemctl restart systemd-timesyncd >/dev/null 2>&1
+    local i
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      [[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" == yes ]] && break
+      sleep 1
+    done
+  fi
+  # Gegenprobe über das Datum eines HTTPS-Servers (hilft, wenn NTP gesperrt ist)
+  local kopf web jetzt abw
+  kopf="$(curl -sfI --max-time 8 https://deb.debian.org/ 2>/dev/null | tr -d '\r' | sed -n 's/^[Dd]ate: //p' | head -n1)"
+  [[ -n "$kopf" ]] || return 0
+  web="$(date -d "$kopf" +%s 2>/dev/null)" || return 0
+  jetzt="$(date +%s)"; abw=$(( web - jetzt )); (( abw < 0 )) && abw=$(( -abw ))
+  if (( abw > 120 )); then
+    if date -s "@$web" >/dev/null 2>&1; then
+      echo "  Uhr ging um $(( abw / 60 )) min falsch – jetzt $(date '+%d.%m.%Y %H:%M')."
+    else
+      echo "  ⚠ Die Uhr geht um $(( abw / 60 )) min falsch und ließ sich nicht stellen."
+    fi
+  else
+    echo "  Uhr stimmt ($(date '+%H:%M'))."
+  fi
+}
+
 kernel_festhalten() {
   local k p
   k="$(uname -r)"
@@ -43,6 +73,7 @@ kernel_festhalten() {
 
 if [[ "${1:-}" == --liste ]]; then
   quelle_sicherstellen >/dev/null
+  uhr_stellen >/dev/null
   apt-get -qq update >/dev/null 2>&1 || getent hosts deb.debian.org >/dev/null 2>&1 || { echo "OFFLINE=1"; exit 2; }
   kernel_festhalten >/dev/null
   echo "ANZAHL=$(apt-get -s "${APT_OPT[@]}" full-upgrade 2>/dev/null | grep -c '^Inst ')"
@@ -69,6 +100,9 @@ if (( FREI < MIN_FREI_MB )); then
   echo "    Tipp: Apps im Kontor entfernen, Downloads aufräumen oder einen größeren Stick nehmen."
   exit 3
 fi
+
+schritt "Uhrzeit prüfen"
+uhr_stellen
 
 schritt "Paketlisten laden"
 quelle_sicherstellen
