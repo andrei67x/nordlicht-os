@@ -1,0 +1,278 @@
+#!/usr/bin/env bash
+# nordlicht-anzeige – passt Nordlicht OS an Auflösung und Bildschirm an.
+#
+#   nordlicht-anzeige              Einstellungsfenster (Skalierung, VM-Fenstergröße)
+#   nordlicht-anzeige --wache      Hintergrunddienst (Autostart): reagiert auf jede
+#                                  Änderung von Auflösung, Bildschirmen und VM-Fenster
+#   nordlicht-anzeige --anpassen   einmal jetzt anpassen
+#   nordlicht-anzeige --skalierung auto|100|125|150|175|200
+#   nordlicht-anzeige --status
+#
+# Angepasst werden: HiDPI-Faktor (Retina), Textgröße (Xft-DPI), Mauszeiger,
+# Menüleiste, Dock (Plank), Widgets und das Hintergrundbild neuer Bildschirme.
+# In virtuellen Maschinen folgt die Auflösung außerdem der Fenstergröße.
+# Einstellungen: ~/.config/nordlicht/anzeige.conf
+
+export LC_ALL=C.UTF-8 LC_NUMERIC=C
+CONF="$HOME/.config/nordlicht/anzeige.conf"
+ZUSTAND="${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht/anzeige"
+YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-anzeige --class=NordlichtAnzeige)
+mkdir -p "$ZUSTAND"
+
+log() { [[ -n "${NL_ANZEIGE_LOG:-}" ]] && echo "anzeige: $*" >&2; return 0; }
+
+# --------------------------------------------------------- Einstellungen ---
+SKALIERUNG=auto
+VM_FENSTER=true
+conf_lesen() {
+  local k v
+  [[ -f "$CONF" ]] || return 0
+  while IFS='=' read -r k v; do
+    k="${k//[[:space:]]/}"; v="${v%$'\r'}"; v="${v#\"}"; v="${v%\"}"
+    case "$k" in
+      SKALIERUNG) [[ "$v" =~ ^(auto|100|125|150|175|200)$ ]] && SKALIERUNG="$v" ;;
+      VM_FENSTER) [[ "$v" == false ]] && VM_FENSTER=false || VM_FENSTER=true ;;
+    esac
+  done < "$CONF"
+}
+conf_schreiben() {
+  mkdir -p "$(dirname "$CONF")"
+  printf '# Nordlicht Anzeige – wird von nordlicht-anzeige verwaltet\nSKALIERUNG="%s"\nVM_FENSTER="%s"\n' \
+    "$SKALIERUNG" "$VM_FENSTER" > "$CONF"
+}
+
+# ------------------------------------------------------------ Erkennung ---
+# Hauptbildschirm (mit *), sonst der erste. Ausgabe: "BREITE HÖHE BREITE_MM HÖHE_MM NAME"
+bildschirm() {
+  xrandr --current --listmonitors 2>/dev/null | awk '
+    NR > 1 {
+      split($3, g, /[\/x+]/)   # 1920/301x1200/188+0+0 -> 1920 301 1200 188 0 0
+      z = g[1] " " g[3] " " g[2] " " g[4] " " $NF
+      if ($2 ~ /\*/) { print z; f = 1; exit }
+      if (e == "") e = z
+    }
+    END { if (!f && e != "") print e }'
+}
+
+# Ausgabe: "HIDPI XFT_DPI GRUND"
+berechnen() {
+  local bw bh mw mh name
+  read -r bw bh mw mh name <<<"$(bildschirm)"
+  [[ "$bw" =~ ^[0-9]+$ && "$bh" =~ ^[0-9]+$ ]] || { echo "1 96 kein-bildschirm"; return; }
+  case "$SKALIERUNG" in
+    100) echo "1 96 manuell"; return ;;
+    125) echo "1 120 manuell"; return ;;
+    150) echo "1 144 manuell"; return ;;
+    175) echo "1 168 manuell"; return ;;
+    200) echo "2 96 manuell"; return ;;
+  esac
+  awk -v bw="$bw" -v bh="$bh" -v mw="${mw:-0}" -v mh="${mh:-0}" 'BEGIN {
+    dpi = 0
+    # nur plausible Maße verwenden (manche VMs/Beamer melden 0 oder Unsinn)
+    if (mw >= 150 && mw <= 1500) { dpi = bw * 25.4 / mw; if (dpi < 60 || dpi > 400) dpi = 0 }
+    if (dpi > 0) {
+      hidpi = (dpi >= 180 && bw >= 2560) ? 2 : 1
+      t = (dpi / hidpi) / 125; if (t < 1) t = 1; if (t > 1.5) t = 1.5
+      grund = sprintf("%.0f-dpi", dpi)
+    } else {
+      hidpi = (bw >= 2880) ? 2 : 1
+      t = 1
+      grund = "ohne-masse"
+    }
+    x = int(96 * t / 12 + 0.5) * 12
+    printf "%d %d %s\n", hidpi, x, grund }'
+}
+
+# Signatur aller Bildschirme (Position, Größe) – ändert sie sich, wird angepasst
+signatur() { xrandr --current --listmonitors 2>/dev/null | awk 'NR>1 {print $3, $NF}' | sort | tr '\n' ';'; }
+
+# ------------------------------------------------------------ Anwenden ---
+xq() { xfconf-query "$@" 2>/dev/null; }
+setzen() {   # setzen KANAL PFAD TYP WERT  – nur schreiben, wenn sich etwas ändert
+  local alt; alt="$(xq -c "$1" -p "$2")"
+  [[ "$alt" == "$4" ]] && return 1
+  xq -c "$1" -p "$2" -n -t "$3" -s "$4"
+  log "$1 $2: ${alt:-–} -> $4"
+  return 0
+}
+
+look_wallpaper() {
+  local id f w
+  id="$(cat "$HOME/.config/nordlicht/look" 2>/dev/null)"; id="${id:-hanse}"
+  for f in "$HOME/.local/share/nordlicht/looks/$id.look" "/usr/share/nordlicht/looks/$id.look"; do
+    if [[ -f "$f" ]]; then
+      w="$(sed -n 's/^WALLPAPER=//p' "$f" | head -n1)"
+      [[ -f "$w" ]] && { echo "$w"; return; }
+    fi
+  done
+  echo /usr/share/backgrounds/nordlicht/elbnacht.jpg
+}
+
+hintergrund_neue_bildschirme() {
+  local mon ws base wall=""
+  for mon in $(xrandr --current --listmonitors 2>/dev/null | awk 'NR>1 {print $NF}'); do
+    base="/backdrop/screen0/monitor${mon}"
+    xq -c xfce4-desktop -p "${base}/workspace0/last-image" >/dev/null && continue
+    [[ -n "$wall" ]] || wall="$(look_wallpaper)"
+    for ws in 0 1 2 3; do
+      xq -c xfce4-desktop -p "${base}/workspace${ws}/last-image"  -n -t string -s "$wall"
+      xq -c xfce4-desktop -p "${base}/workspace${ws}/image-style" -n -t int    -s 5
+    done
+    touch "$HOME/.config/nordlicht/wall-$mon" 2>/dev/null
+    log "Hintergrund für neuen Bildschirm $mon"
+  done
+}
+
+# VMs: wenn das Fenster der VM seine Größe ändert, meldet die Grafikkarte eine neue
+# bevorzugte Auflösung. Nur dann umschalten – eine selbst gewählte Auflösung bleibt.
+vm_fenster_folgen() {
+  [[ "$VM_FENSTER" == true ]] || return 0
+  systemd-detect-virt -q -v 2>/dev/null || return 0
+  pgrep -x spice-vdagent >/dev/null && return 0   # der SPICE-Agent macht das schon selbst
+  local out modus datei alt
+  while read -r out modus; do
+    [[ -n "$out" && -n "$modus" ]] || continue
+    datei="$ZUSTAND/bevorzugt-$out"
+    alt="$(cat "$datei" 2>/dev/null)"
+    echo "$modus" > "$datei"
+    if [[ -n "$alt" && "$alt" != "$modus" ]]; then
+      log "VM-Fenster: $out bevorzugt jetzt $modus (vorher $alt)"
+      xrandr --output "$out" --auto 2>/dev/null 9>&-
+    fi
+  done < <(xrandr --current 2>/dev/null | awk '
+    /^[^ ]+ connected/ { out = $1; next }
+    /^[^ ]/ { out = "" }
+    out != "" && $0 ~ /^   / { for (i = 2; i <= NF; i++) if ($i ~ /\+/) { print out, $1; out = ""; break } }')
+}
+
+anpassen() {   # anpassen [erzwingen]
+  conf_lesen
+  local hidpi xft grund bw bh mw mh name lh geaendert=0 plank_neu=0
+  read -r hidpi xft grund <<<"$(berechnen)"
+  read -r bw bh mw mh name <<<"$(bildschirm)"
+  [[ "$bh" =~ ^[0-9]+$ ]] || { log "kein Bildschirm erkannt"; return 0; }
+  lh=$(( bh / hidpi ))
+  log "Bildschirm ${bw}x${bh} (${mw}x${mh} mm) -> HiDPI $hidpi, Text-DPI $xft ($grund)"
+
+  # Retina-Faktor und Textgröße (GTK-Apps übernehmen das sofort)
+  setzen xsettings /Gdk/WindowScalingFactor int "$hidpi" && { geaendert=1; plank_neu=1; }
+  setzen xsettings /Xft/DPI int "$xft" && geaendert=1
+  setzen xsettings /Gtk/CursorThemeSize int "$(( (24 * xft / 96 + 1) / 2 * 2 * hidpi ))" && geaendert=1
+
+  # Menüleiste oben: wächst mit der Textgröße
+  local panel icons
+  panel=$(( (28 * xft + 48) / 96 )); icons=$(( (16 * xft + 48) / 96 ))
+  setzen xfce4-panel /panels/panel-1/size uint "$panel" && geaendert=1
+  setzen xfce4-panel /panels/panel-1/icon-size uint "$icons" && geaendert=1
+
+  # Dock: rund 4,5 % der (logischen) Bildschirmhöhe, 36–72 px
+  local dock alt
+  dock=$(( lh * 45 / 1000 )); (( dock < 36 )) && dock=36; (( dock > 72 )) && dock=72
+  alt="$(dconf read /net/launchpad/plank/docks/dock1/icon-size 2>/dev/null)"
+  if [[ "$alt" != "$dock" ]]; then
+    dconf write /net/launchpad/plank/docks/dock1/icon-size "$dock" 2>/dev/null && geaendert=1
+    log "Dock: ${alt:-–} -> $dock px"
+  fi
+  if (( plank_neu )) && pgrep -x plank >/dev/null; then
+    pkill -x plank; (sleep 1; setsid plank >/dev/null 2>&1 &) 9>&-
+  fi
+
+  hintergrund_neue_bildschirme
+
+  # Widgets neu einpassen, wenn sich Bildschirm oder Skalierung geändert haben
+  local sig; sig="$(signatur)|$hidpi|$xft"
+  if [[ "${1:-}" == erzwingen || "$sig" != "$(cat "$ZUSTAND/signatur" 2>/dev/null)" || $geaendert == 1 ]]; then
+    echo "$sig" > "$ZUSTAND/signatur"
+    if command -v nordlicht-widgets >/dev/null && \
+       [[ -f "${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht/widgets/conky.pid" ]]; then
+      (sleep 1; nordlicht-widgets --neu >/dev/null 2>&1) 9>&- &
+      log "Widgets neu eingepasst"
+    fi
+  fi
+  return 0
+}
+
+# --------------------------------------------------------------- Wache ---
+wache() {
+  exec 9>"$ZUSTAND/wache.lock"
+  flock -n 9 || { log "läuft schon"; exit 0; }
+  sleep "${NL_ANZEIGE_START:-3}"   # Panel, Dock & xfsettingsd hochkommen lassen
+  vm_fenster_folgen
+  anpassen
+  local letzte; letzte="$(signatur)"
+  if command -v xev >/dev/null; then
+    while xset q >/dev/null 2>&1; do
+      # xev meldet jede RandR-Änderung; Schübe von Ereignissen werden gebündelt
+      while read -r zeile; do
+        [[ "$zeile" == RR* ]] || continue
+        while read -r -t 1.2 _; do :; done
+        vm_fenster_folgen
+        sleep 0.5
+        anpassen
+      done < <(xev -root -event randr 2>/dev/null 9>&-)
+      sleep 3
+    done
+  else
+    # Ersatz ohne xev: alle 3 s nachsehen
+    local jetzt
+    while xset q >/dev/null 2>&1; do
+      sleep 3
+      vm_fenster_folgen
+      jetzt="$(signatur)"
+      [[ "$jetzt" != "$letzte" ]] && { letzte="$jetzt"; sleep 1; anpassen; }
+    done
+  fi
+}
+
+# ----------------------------------------------------------------- GUI ---
+status_text() {
+  local hidpi xft grund bw bh mw mh name prozent zoll=""
+  read -r hidpi xft grund <<<"$(berechnen)"
+  read -r bw bh mw mh name <<<"$(bildschirm)"
+  prozent=$(( hidpi * xft * 100 / 96 ))
+  if [[ "$mw" =~ ^[0-9]+$ && "$mh" =~ ^[0-9]+$ ]] && (( mw >= 150 )); then
+    zoll="$(awk -v a="$mw" -v b="$mh" 'BEGIN{printf " · %.1f″", sqrt(a*a+b*b)/25.4}' | tr . ,)"
+  fi
+  echo "${name:-?}: ${bw:-?} × ${bh:-?}${zoll} → ${prozent} %"
+}
+
+gui() {
+  conf_lesen
+  local wahl auswahl="" opt aus rc vm
+  for opt in auto 100 125 150 175 200; do
+    case $opt in auto) wahl="Automatisch (empfohlen)" ;; 200) wahl="200 % (Retina)" ;; *) wahl="$opt %" ;; esac
+    [[ "$opt" == "$SKALIERUNG" ]] && wahl="^$wahl"
+    auswahl+="${auswahl:+!}$wahl"
+  done
+  [[ "$VM_FENSTER" == true ]] && vm=TRUE || vm=FALSE
+  aus="$("${YAD[@]}" --form --title="Bildschirm & Skalierung" --width=480 \
+    --text="<big><b>Bildschirm &amp; Skalierung 🖥️</b></big>\n$(status_text | sed 's/&/\&amp;/g')\n\nNordlicht passt Text, Menüleiste, Dock und Widgets automatisch an,\nsobald sich die Auflösung ändert." \
+    --field="Skalierung:CB" "$auswahl" \
+    --field="In einer VM der Fenstergröße folgen:CHK" "$vm" \
+    --button="Auflösung &amp; Bildschirme …:2" --button="Abbrechen:1" --button="Übernehmen:0" 2>/dev/null)"; rc=$?
+  case $rc in
+    2) xfce4-display-settings >/dev/null 2>&1 & return 0 ;;
+    0) ;;
+    *) return 0 ;;
+  esac
+  local s v
+  IFS='|' read -r s v _ <<<"$aus"
+  case "$s" in Automatisch*) SKALIERUNG=auto ;; *) SKALIERUNG="${s%% *}" ;; esac
+  [[ "$v" == TRUE ]] && VM_FENSTER=true || VM_FENSTER=false
+  conf_schreiben
+  anpassen erzwingen
+  notify-send -i nordlicht "Anzeige angepasst" "$(status_text)" 2>/dev/null
+}
+
+# --------------------------------------------------------------- Start ---
+conf_lesen
+case "${1:-}" in
+  "")            gui ;;
+  --wache)       wache ;;
+  --anpassen)    anpassen erzwingen ;;
+  --skalierung)  [[ "${2:-}" =~ ^(auto|100|125|150|175|200)$ ]] || { echo "Aufruf: --skalierung auto|100|125|150|175|200" >&2; exit 2; }
+                 SKALIERUNG="$2"; conf_schreiben; anpassen erzwingen ;;
+  --status)      status_text; echo "SKALIERUNG=$SKALIERUNG VM_FENSTER=$VM_FENSTER" ;;
+  -h|--help)     sed -n '2,15p' "$0" ;;
+  *)             echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 2 ;;
+esac

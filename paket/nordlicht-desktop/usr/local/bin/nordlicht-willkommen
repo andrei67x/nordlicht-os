@@ -62,7 +62,7 @@ while true; do
     update)
       /usr/local/bin/nordlicht-aktualisieren ;;
     display)
-      xfce4-display-settings & ;;
+      nordlicht-anzeige & ;;
     info)
       MODEL="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
       # shellcheck disable=SC1091

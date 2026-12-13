@@ -6,6 +6,9 @@ xserver-xorg-video-fbdev
 libgl1-mesa-dri
 mesa-vulkan-drivers
 x11-xserver-utils
+x11-utils
+# VMs (UTM/QEMU): Auflösung folgt der Fenstergröße, Zwischenablage
+spice-vdagent
 xdg-utils
 xdg-user-dirs
 # Login

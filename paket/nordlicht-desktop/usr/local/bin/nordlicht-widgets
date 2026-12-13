@@ -98,22 +98,47 @@ LINIE=$(look_wert "$lf" WIDGET_LINIE)
 RAND=$(look_wert "$lf" WIDGET_RAND)
 RADIUS=$(look_wert "$lf" WIDGET_RADIUS)
 EOF
-  # Fenstergröße – passt sich an, wenn der Bildschirm zu niedrig ist (z.B. 13" mit 900 px)
-  local w h=0 n=0 x bh oben ausr
+  # Fenstergröße – richtet sich nach dem Bildschirm, auf dem die Widgets stehen:
+  # Auflösung (logische Höhe), Textgröße (Xft-DPI) und Platz zwischen Menüleiste und Dock.
+  local w h=0 n=0 x oben ausr mon bw bh kopf=0 dpi panel dock
   for x in ${C[WIDGETS]}; do
     [[ -n "${HOEHE[$x]:-}" ]] || continue
     h=$(( h + HOEHE[$x] )); n=$(( n + 1 ))
   done
-  oben="$(awk -v a="$hidpi" 'BEGIN{printf "%d", 36*a}')"
-  bh="$(xrandr --listmonitors 2>/dev/null | awk 'NR==2 {split($3,a,"/"); split(a[2],b,"x"); print b[2]}')"
-  bh="${bh:-0}"
-  s="$(awk -v s="$s" -v h="$h" -v n="$n" -v bh="$bh" -v o="$oben" -v a="$hidpi" 'BEGIN{
-        roh=(h + (n>0?n-1:0)*12 + 14); frei=bh - o - 96*a
-        if (bh>0 && roh*s > frei) { t=frei/roh; if (t < 0.7*a) t=0.7*a; s=t }
+  # Hauptbildschirm (mit *), sonst der erste:  "0: +*Virtual-1 1920/301x1200/188+0+0  Virtual-1"
+  mon="$(xrandr --listmonitors 2>/dev/null | awk 'NR>1 { gsub(":","",$1); if ($2 ~ /\*/) { print $1, $3; f=1; exit } if (!e) e=$1" "$3 } END { if (!f && e) print e }')"
+  kopf="${mon%% *}"; mon="${mon#* }"
+  bw="$(sed -E 's#^([0-9]+)/.*#\1#' <<<"$mon")"
+  bh="$(sed -E 's#^[0-9]+/[0-9]+x([0-9]+)/.*#\1#' <<<"$mon")"
+  [[ "$bw" =~ ^[0-9]+$ ]] || bw=0
+  [[ "$bh" =~ ^[0-9]+$ ]] || bh=0
+  [[ "$kopf" =~ ^[0-9]+$ ]] || kopf=0
+  dpi="$(xfconf-query -c xsettings -p /Xft/DPI 2>/dev/null)"
+  [[ "$dpi" =~ ^[0-9]+$ ]] && (( dpi >= 48 )) || dpi=96
+  panel="$(xfconf-query -c xfce4-panel -p /panels/panel-1/size 2>/dev/null)"
+  [[ "$panel" =~ ^[0-9]+$ ]] || panel=28
+  dock="$(dconf read /net/launchpad/plank/docks/dock1/icon-size 2>/dev/null)"
+  [[ "$dock" =~ ^[0-9]+$ ]] || dock=44
+  oben=$(( (panel + 8) * hidpi ))
+  s="$(awk -v a="$hidpi" -v g="$groesse" -v bw="$bw" -v bh="$bh" -v dpi="$dpi" \
+          -v h="$h" -v n="$n" -v o="$oben" -v dock="$dock" 'BEGIN{
+        # Grundgröße: wächst mit der Auflösung (1000 px Höhe = 1) und mit der Textgröße
+        f = 1
+        if (bh > 0) { f = (bh / a) / 1000; if (f < 0.85) f = 0.85; if (f > 1.5) f = 1.5 }
+        t = dpi / 96; if (t > f) f = t
+        s = a * g * f
+        # nicht breiter als ein gutes Viertel des Bildschirms
+        if (bw > 0 && 312 * s > 0.27 * bw) s = 0.27 * bw / 312
+        # Höhe: zwischen Menüleiste und Dock passen
+        roh = h + (n > 0 ? n - 1 : 0) * 12 + 14
+        frei = bh - o - (dock * 1.4 + 24) * a
+        if (bh > 0 && roh * s > frei) s = frei / roh
+        if (s < 0.65 * a) s = 0.65 * a
         printf "%.3f", s }')"
   sed -i "s/^SKALA=.*/SKALA=$s/" "$CACHE/laufzeit.conf"
-  w="$(awk -v s="$s" 'BEGIN{printf "%d", 300*s + 12*s}')"
+  w="$(awk -v s="$s" 'BEGIN{printf "%d", 312*s}')"
   h="$(awk -v h="$h" -v n="$n" -v s="$s" 'BEGIN{printf "%d", (h + (n>0?n-1:0)*12 + 14)*s}')"
+  echo "BILDSCHIRM=${bw}x${bh}" >> "$CACHE/laufzeit.conf"
   [[ "${C[SEITE]}" == links ]] && ausr=top_left || ausr=top_right
   cat > "$CACHE/conky.conf" <<EOF
 -- automatisch erzeugt von nordlicht-widgets – Änderungen gehen verloren
@@ -137,6 +162,7 @@ conky.config = {
   draw_outline = false,
   draw_borders = false,
   alignment = '$ausr',
+  xinerama_head = $kopf,
   gap_x = $(( 8 * hidpi )),
   gap_y = $oben,
   minimum_width = $w, maximum_width = $w,
@@ -155,12 +181,16 @@ stoppen() {
 }
 
 starten() {
+  mkdir -p "$CACHE"
+  exec 8>"$CACHE/start.lock"; flock -w 15 8   # nie zwei Seitenleisten gleichzeitig
   stoppen
+  pkill -u "$(id -u)" -f -- "conky -q -c $CACHE/conky.conf" 2>/dev/null
   [[ "${C[AN]}" == true && -n "${C[WIDGETS]// /}" ]] || return 0
   command -v conky >/dev/null || { echo "conky fehlt" >&2; return 1; }
   laufzeit_schreiben
-  setsid conky -q -c "$CACHE/conky.conf" >/dev/null 2>&1 &
+  setsid conky -q -c "$CACHE/conky.conf" >/dev/null 2>&1 8>&- &
   echo $! > "$PIDF"
+  flock -u 8; exec 8>&-
 }
 
 # -------------------------------------------------------------- Menüleiste ---

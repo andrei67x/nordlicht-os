@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # nordlicht-erststart – läuft bei jedem XFCE-Login (Autostart).
-# Einmalig: Retina-Skalierung, Mac-Shortcuts, Willkommen-Fenster.
+# Einmalig: Mac-Shortcuts, Willkommen-Fenster (Skalierung: nordlicht-anzeige).
 # Immer: Hintergrundbild für neu angeschlossene Bildschirme setzen.
 
 STATE="$HOME/.config/nordlicht"
@@ -35,13 +35,8 @@ done
 
 [[ -f "$STATE/erststart-fertig" ]] && exit 0
 
-# --- Retina/HiDPI erkennen (z.B. 16" MacBook Pro: 3072 x 1920) ------------
-WIDTH="$(xrandr --listmonitors 2>/dev/null | awk 'NR==2 {split($3,a,"/"); print a[1]}')"
-if [[ "${WIDTH:-0}" -ge 2560 ]]; then
-  xfconf-query -c xsettings -p /Gdk/WindowScalingFactor -n -t int -s 2
-  xfconf-query -c xsettings -p /Gtk/CursorThemeSize     -n -t int -s 48
-  pkill -x plank; (sleep 1; plank >/dev/null 2>&1 &)
-fi
+# --- Retina/HiDPI, Textgröße, Dock & Widgets passt nordlicht-anzeige an ---
+# (läuft als eigener Autostart-Dienst und reagiert auch auf spätere Auflösungswechsel)
 
 # --- Mac-nahe Tastenkürzel (Super = Cmd-Taste) ----------------------------
 sc() { xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/$1" -n -t string -s "$2"; }

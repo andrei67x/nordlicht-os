@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nordlicht Anzeige
+Comment=Passt Text, Menüleiste, Dock und Widgets an die Bildschirmauflösung an
+Exec=nordlicht-anzeige --wache
+Icon=nordlicht
+OnlyShowIn=XFCE;
+X-XFCE-Autostart-Override=true
+NoDisplay=true
