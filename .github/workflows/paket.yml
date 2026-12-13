@@ -25,6 +25,7 @@ jobs:
   bauen:
     runs-on: ubuntu-24.04
     container: debian:trixie
+    timeout-minutes: 20
     steps:
       - name: Werkzeuge installieren
         run: |
@@ -69,6 +70,7 @@ jobs:
   veroeffentlichen:
     needs: bauen
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
