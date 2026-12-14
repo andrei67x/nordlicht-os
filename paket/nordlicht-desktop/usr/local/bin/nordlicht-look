@@ -3,7 +3,9 @@
 #
 #   nordlicht-look                       Auswahlfenster
 #   nordlicht-look --liste               alle verfügbaren Looks
-#   nordlicht-look --anwenden ID         hanse, nacht, speicherstadt, ostsee, hafen, sorbet, polarnacht, klassik
+#   nordlicht-look --anwenden ID         hanse, speicherstadt, ostsee, hafen, sorbet, polarnacht, klassik
+#   nordlicht-look --modus hell|dunkel|auto   Fenster-Modus für Looks mit dunkler Variante (Hanse);
+#                                        auto: abends dunkel, morgens hell (Sonnenzeiten)
 #   nordlicht-look --speichern "Name"    aktuellen Look als eigenes Preset sichern
 #   nordlicht-look --stil                Lesbarkeit (Menüleiste, Kästchen, Desktop-Schrift) auffrischen
 #   nordlicht-look --importieren DATEI   .look-Datei übernehmen
@@ -19,8 +21,10 @@ SYS_DIR=/usr/share/nordlicht/looks
 USER_DIR="$HOME/.local/share/nordlicht/looks"
 STATE="$HOME/.config/nordlicht/look"
 YAD=(yad --center --window-icon=preferences-desktop-theme --borders=14 --name=nordlicht-looks --class=NordlichtLooks)
-SCHLUESSEL="NAME BESCHREIBUNG REIHENFOLGE GTK_THEME WM_THEME ICON_THEME CURSOR_THEME FONT FONT_ERSATZ WALLPAPER PANEL_FARBE PANEL_DECKKRAFT PANEL_DUNKEL DOCK_THEME DUNKEL TERMINAL_VORDERGRUND TERMINAL_HINTERGRUND TERMINAL_CURSOR TERMINAL_PALETTE VORSCHAU WIDGET_KARTE WIDGET_DECKKRAFT WIDGET_TEXT WIDGET_GEDAEMPFT WIDGET_AKZENT WIDGET_LINIE WIDGET_RAND WIDGET_RADIUS WIDGET_SCHRIFT DESKTOP_TEXT"
+SCHLUESSEL="NAME BESCHREIBUNG REIHENFOLGE GTK_THEME WM_THEME ICON_THEME CURSOR_THEME FONT FONT_ERSATZ WALLPAPER PANEL_FARBE PANEL_DECKKRAFT PANEL_DUNKEL DOCK_THEME DUNKEL TERMINAL_VORDERGRUND TERMINAL_HINTERGRUND TERMINAL_CURSOR TERMINAL_PALETTE VORSCHAU WIDGET_KARTE WIDGET_DECKKRAFT WIDGET_TEXT WIDGET_GEDAEMPFT WIDGET_AKZENT WIDGET_LINIE WIDGET_RAND WIDGET_RADIUS WIDGET_SCHRIFT DESKTOP_TEXT DUNKEL_VARIANTE VERSTECKT"
 TERM_MARKE="$HOME/.config/nordlicht/look-terminal"
+MODUS_DATEI="$HOME/.config/nordlicht/look-modus"
+PHASE_DATEI="${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht/look-phase"
 
 declare -A L
 
@@ -55,6 +59,7 @@ alle_ids() {   # sortiert nach REIHENFOLGE (ohne Angabe ans Ende), dann nach ID
     [[ -f "$f" ]] && basename "$f" .look
   done | awk '!seen[$0]++' | while read -r id; do
     lies_look "$(datei_fuer "$id")"
+    [[ "${L[VERSTECKT]}" == true ]] && continue
     printf '%03d %s\n' "$(( 10#${L[REIHENFOLGE]:-500} ))" "$id"
   done | sort | cut -d' ' -f2
 }
@@ -140,10 +145,46 @@ desktop_schrift() {
   fi
 }
 
+# ----------------------------------------------- Hell / Dunkel / Automatisch ---
+modus() { local m; m="$(cat "$MODUS_DATEI" 2>/dev/null)"; [[ "$m" =~ ^(hell|dunkel|auto)$ ]] && echo "$m" || echo hell; }
+modus_text() { case "$(modus)" in dunkel) echo dunkel ;; auto) echo "automatisch" ;; *) echo hell ;; esac; }
+
+ist_nacht() {   # Sonnenzeiten aus dem Wetter-Widget, sonst Hamburger Mittelwerte je Monat
+  local w auf unter m jetzt
+  w="${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht/widgets/wetter.txt"
+  auf="$(sed -n 's/^aufgang=//p' "$w" 2>/dev/null | head -n1)"
+  unter="$(sed -n 's/^untergang=//p' "$w" 2>/dev/null | head -n1)"
+  if [[ ! "$auf" =~ ^[0-9]{1,2}:[0-9]{2}$ || ! "$unter" =~ ^[0-9]{1,2}:[0-9]{2}$ ]]; then
+    m=$(( 10#$(date +%m) ))
+    auf="$(cut -d' ' -f"$m" <<<"08:30 07:50 06:55 06:40 05:40 05:00 05:15 06:00 06:55 07:45 07:45 08:25")"
+    unter="$(cut -d' ' -f"$m" <<<"16:25 17:15 18:10 20:05 20:55 21:50 21:40 20:50 19:40 18:30 16:35 16:00")"
+  fi
+  min() { echo $(( 10#${1%%:*} * 60 + 10#${1##*:} )); }
+  jetzt="$(min "$(date +%H:%M)")"
+  (( jetzt < $(min "$auf") || jetzt >= $(min "$unter") ))
+}
+
+phase() { case "$(modus)" in dunkel) echo dunkel ;; auto) ist_nacht && echo dunkel || echo hell ;; *) echo hell ;; esac; }
+
+auto_wache_starten() {   # läuft nur bei Modus „auto“ und Looks mit dunkler Variante
+  [[ "$(modus)" == auto ]] || return 0
+  (setsid "$0" --auto-wache >/dev/null 2>&1 &)
+}
+
 anwenden() {
   local id="$1" f
+  # Der frühere Look „Nordlicht-Nacht“ ist jetzt Hanse im Dunkel-Modus
+  if [[ "$id" == nacht || "$id" == hanse-dunkel ]]; then id=hanse; mkdir -p "$(dirname "$MODUS_DATEI")"; echo dunkel > "$MODUS_DATEI"; fi
   f="$(datei_fuer "$id")"; [[ -n "$f" ]] || fail "Look '$id' gibt es nicht (nordlicht-look --liste)"
   lies_look "$f"
+  [[ "${L[VERSTECKT]}" == true ]] && fail "'$id' ist eine Variante – bitte den Haupt-Look anwenden"
+  local variante="${L[DUNKEL_VARIANTE]}" ph=hell
+  if [[ -n "$variante" ]]; then
+    ph="$(phase)"
+    if [[ "$ph" == dunkel ]] && [[ -n "$(datei_fuer "$variante")" ]]; then
+      f="$(datei_fuer "$variante")"; lies_look "$f"
+    fi
+  fi
   theme_da "${L[GTK_THEME]}" || fail "Theme '${L[GTK_THEME]}' ist nicht installiert"
 
   xq -c xsettings -p /Net/ThemeName -n -t string -s "${L[GTK_THEME]}"
@@ -203,6 +244,8 @@ anwenden() {
   mkdir -p "$(dirname "$STATE")"
   terminal_farben
   echo "$id" > "$STATE"
+  mkdir -p "$(dirname "$PHASE_DATEI")"; echo "$id:$ph" > "$PHASE_DATEI"
+  [[ -n "$variante" ]] && auto_wache_starten
   # Widgets im neuen Look neu zeichnen
   command -v nordlicht-widgets >/dev/null && nordlicht-widgets --neu >/dev/null 2>&1
   echo "Look aktiv: ${L[NAME]}"
@@ -277,6 +320,7 @@ gui() {
     for id in $(verfuegbare_ids); do
       lies_look "$(datei_fuer "$id")"
       status=""; [[ "$id" == "$akt" ]] && status="✓ aktiv"
+      [[ -n "${L[DUNKEL_VARIANTE]}" && "$id" == "$akt" ]] && status+=" · $(modus_text)"
       [[ -f "$USER_DIR/$id.look" ]] && [[ -z "$status" ]] && status="eigener"
       bild="${L[VORSCHAU]}"; [[ -f "$bild" ]] || bild="preferences-desktop-theme"
       ROWS+=("$bild" "<b>${L[NAME]//&/&amp;}</b>"$'\n'"<small>${L[BESCHREIBUNG]//&/&amp;}</small>" "$status" "$id")
@@ -289,7 +333,22 @@ gui() {
       --button="Schließen:1" --button="Importieren …:3" --button="Aktuellen speichern …:2" --button="Anwenden:0" \
       "${ROWS[@]}" 2>/dev/null)"; rc=$?
     case $rc in
-      0) [[ -n "$WAHL" ]] && anwenden "$WAHL" >/dev/null ;;
+      0) [[ -n "$WAHL" ]] || continue
+         lies_look "$(datei_fuer "$WAHL")"
+         if [[ -n "${L[DUNKEL_VARIANTE]}" ]]; then
+           local auswahl="" o t M
+           for o in hell dunkel auto; do
+             case $o in hell) t="☀️ Hell" ;; dunkel) t="🌙 Dunkel" ;; auto) t="🌗 Automatisch – abends dunkel, morgens hell" ;; esac
+             [[ "$o" == "$(modus)" ]] && t="^$t"
+             auswahl+="${auswahl:+!}$t"
+           done
+           M="$("${YAD[@]}" --form --title="${L[NAME]}" --width=440 \
+             --text="<b>${L[NAME]//&/&amp;}</b> gibt es hell und dunkel.\nWie sollen die Fenster aussehen?" \
+             --field="Fenster:CB" "$auswahl" --button="Abbrechen:1" --button="Anwenden:0" 2>/dev/null)" || continue
+           case "$M" in *Dunkel*) M=dunkel ;; *Automatisch*) M=auto ;; *) M=hell ;; esac
+           mkdir -p "$(dirname "$MODUS_DATEI")"; echo "$M" > "$MODUS_DATEI"
+         fi
+         anwenden "$WAHL" >/dev/null ;;
       2) local NAME
          NAME="$("${YAD[@]}" --entry --title="Look speichern" --width=420 \
            --text="Wie soll dein Look heißen?" --entry-text="Mein Look" 2>/dev/null)" || continue
@@ -310,9 +369,31 @@ case "${1:-}" in
                      s="ok"; theme_da "${L[GTK_THEME]}" || s="Theme fehlt"; [[ "$id" == "$(aktiv)" ]] && s="aktiv"
                      printf '%-16s %-26s %s\n' "$id" "${L[NAME]}" "$s"; done ;;
   --anwenden)      anwenden "${2:-}" ;;
-  --stil)          f="$(datei_fuer "$(aktiv)")"   # Lesbarkeits-Regeln des aktiven Looks auffrischen (Login)
-                   [[ -n "$f" ]] || exit 0
+  --modus)         case "${2:-}" in hell|dunkel|auto) ;; automatisch) set -- "$1" auto ;; *) fail "Aufruf: --modus hell|dunkel|auto" ;; esac
+                   mkdir -p "$(dirname "$MODUS_DATEI")"; echo "$2" > "$MODUS_DATEI"
+                   a="$(aktiv)"; f="$(datei_fuer "${a:-hanse}")"
+                   if [[ -n "$f" ]]; then lies_look "$f"; fi
+                   if [[ -n "${L[DUNKEL_VARIANTE]}" ]]; then anwenden "$a"
+                   else echo "Modus: $2 (gilt für Looks mit dunkler Variante, z.B. Hanse)"; fi ;;
+  --auto-wache)    # Hintergrund: wechselt bei Modus „auto“ morgens/abends zwischen hell und dunkel
+                   mkdir -p "$(dirname "$PHASE_DATEI")"
+                   exec 9>"$(dirname "$PHASE_DATEI")/look-auto.lock"; flock -n 9 || exit 0
+                   while true; do
+                     [[ "$(modus)" == auto ]] || exit 0
+                     a="$(aktiv)"; f="$(datei_fuer "$a")"; [[ -n "$f" ]] || exit 0
+                     lies_look "$f"; [[ -n "${L[DUNKEL_VARIANTE]}" ]] || exit 0
+                     [[ "$(cat "$PHASE_DATEI" 2>/dev/null)" == "$a:$(phase)" ]] || anwenden "$a" >/dev/null 2>&1
+                     sleep 120
+                   done ;;
+  --stil)          a="$(aktiv)"                    # beim Login: Lesbarkeit auffrischen
+                   # früherer Look „Nordlicht-Nacht“ -> Hanse dunkel; bei „auto“ die Tageszeit nachziehen
+                   if [[ "$a" == nacht ]]; then anwenden nacht >/dev/null; exit 0; fi
+                   f="$(datei_fuer "$a")"; [[ -n "$f" ]] || exit 0
                    lies_look "$f"
+                   if [[ -n "${L[DUNKEL_VARIANTE]}" && "$(modus)" == auto ]]; then
+                     [[ "$(cat "$PHASE_DATEI" 2>/dev/null)" == "$a:$(phase)" ]] || anwenden "$a" >/dev/null
+                     auto_wache_starten
+                   fi
                    if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then (xfce4-panel -r >/dev/null 2>&1 &); fi
                    desktop_schrift
                    # Terminalfarben des Looks, falls noch nie gesetzt (frischer Stick, Standard-Look)
@@ -321,6 +402,6 @@ case "${1:-}" in
   --importieren)   importieren "${2:-}" ;;
   --exportieren)   f="$(datei_fuer "${2:-}")"; [[ -n "$f" && -n "${3:-}" ]] || fail "Aufruf: --exportieren ID ZIEL"
                    cp "$f" "$3" && echo "Exportiert nach $3" ;;
-  -h|--help)       sed -n '2,14p' "$0" ;;
+  -h|--help)       sed -n '2,16p' "$0" ;;
   *)               fail "Unbekannte Option: $1 (siehe --help)" ;;
 esac

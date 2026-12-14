@@ -1,5 +1,5 @@
 NAME=⚓ Hanse
-BESCHREIBUNG=Elbblau & Nachtblau über dem Hafen – der Nordlicht-Standard
+BESCHREIBUNG=Elbblau & Nachtblau über dem Hafen – hell, dunkel oder automatisch
 REIHENFOLGE=10
 GTK_THEME=Nordlicht-Hanse
 WM_THEME=Nordlicht-Hanse
@@ -13,6 +13,8 @@ PANEL_DUNKEL=true
 DOCK_THEME=Nordlicht-Hanse
 DUNKEL=false
 VORSCHAU=/usr/share/nordlicht/looks/vorschau/hanse.png
+# Dunkler Fenster-Modus (nordlicht-look --modus hell|dunkel|auto)
+DUNKEL_VARIANTE=hanse-dunkel
 # Widgets (Seitenleiste)
 WIDGET_KARTE=#122b45
 WIDGET_DECKKRAFT=0.82

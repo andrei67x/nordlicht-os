@@ -23,7 +23,7 @@ def mix(c, w, t):  # c -> w um Anteil t
 # Name, GTK-Basis, xfwm4-Basis, Akzent, Fensterleisten (None = Basis unverändert), Kommentar
 VARIANTEN = [
     ("Nordlicht-Hanse",         "Arc",      "Arc-Darker", h("1f5f99"), h("122b45"), "Hanseatisch: Elbblau & Nachtblau"),
-    ("Nordlicht-Nacht",         "Arc-Dark", "Arc-Dark",   h("1f8f7f"), h("0d1b2a"), "Dunkel: Nordlicht-Türkis auf Tiefnachtblau"),
+    ("Nordlicht-Hanse-Dunkel",  "Arc-Dark", "Arc-Dark",   h("3a86c8"), h("122b45"), "Hanseatisch dunkel: Elbblau auf Nachtblau"),
     ("Nordlicht-Speicherstadt", "Arc",      "Arc-Darker", h("a63a2b"), h("4a2620"), "Warm: Backsteinrot wie die Speicherstadt"),
     ("Nordlicht-Ostsee",        "Arc",      "Arc",        h("1b7f8c"), None,        "Hell: Ostsee-Türkis & Sand"),
 ]

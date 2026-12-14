@@ -158,8 +158,7 @@ Ein **Look** schaltet mit einem Klick alles zusammen um: Fenster-Theme, Fensterl
 
 | Look | Stil |
 |---|---|
-| ⚓ **Hanse** *(Standard)* | Elbblau & Nachtblau, „Elbnacht“-Hintergrund |
-| 🌌 **Nordlicht-Nacht** | Dunkelmodus mit Nordlicht-Türkis |
+| ⚓ **Hanse** *(Standard)* | Elbblau & Nachtblau, „Elbnacht“-Hintergrund – Fenster hell, dunkel oder automatisch (abends dunkel) |
 | 🧱 **Speicherstadt** | Backsteinrot, Abendrot über den Speichern |
 | 🏖️ **Ostsee** | Hell: Sand, Strandhafer, Ostsee-Türkis |
 | 🏮 **Hafen** | Marineblau, Backstein, Kupfergrün & Messing, IBM Plex Sans, eckige Formen |
@@ -177,16 +176,16 @@ Ein Look ist eine simple Textdatei (wird nur gelesen, nicht ausgeführt):
 
 ```ini
 NAME=⭐ Mein Look
-GTK_THEME=Nordlicht-Nacht
+GTK_THEME=Nordlicht-Ostsee
 ICON_THEME=Papirus-Dark
 WALLPAPER=/usr/share/backgrounds/nordlicht/ostsee.jpg
 PANEL_FARBE=#0d1b2a
 PANEL_DUNKEL=true
-DOCK_THEME=Nordlicht-Nacht
+DOCK_THEME=Nordlicht-Ostsee
 DUNKEL=true
 ```
 
-Im Terminal: `nordlicht-look --liste`, `--anwenden nacht`, `--speichern "Mein Look"`, `--importieren datei.look`, `--exportieren nacht ~/nacht.look`.
+Im Terminal: `nordlicht-look --liste`, `--anwenden ostsee`, `--modus hell|dunkel|auto`, `--speichern "Mein Look"`, `--importieren datei.look`, `--exportieren ostsee ~/ostsee.look`.
 Die Befehle aus dem Paket „Nordlicht-Themes“ gehen weiterhin: `nordlicht-theme list`, `nordlicht-theme set hafen`, `nordlicht-theme set standard`.
 
 **Eigenes Theme aus Arc erzeugen** (so sind Hafen, Sorbet und Polarnacht gebaut): Einen Ordner mit `preset.json` unter `paket/nordlicht-desktop/usr/share/nordlicht/themes/<id>/` anlegen, mit Akzentfarbe, Grautönen, Extra-CSS, Terminalpalette und Dock. Dazu eine `.look`-Datei, die auf das Theme zeigt. Der Generator `theme-gen.py` erzeugt beim Paketbau GTK 2/3/4 und xfwm4. Auf einem laufenden System geht das mit `sudo /usr/local/lib/nordlicht/themes/install-themes.sh`.

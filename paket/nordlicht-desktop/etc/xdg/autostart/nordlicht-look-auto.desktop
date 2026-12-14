@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nordlicht Look (hell/dunkel)
+Comment=Wechselt Looks mit Modus „Automatisch“ abends auf dunkel und morgens auf hell
+Exec=nordlicht-look --auto-wache
+Icon=preferences-desktop-theme
+OnlyShowIn=XFCE;
+X-XFCE-Autostart-Override=true
+NoDisplay=true

@@ -13,7 +13,14 @@ nordlicht_look_name() {
   local id f
   id="$(cat "$HOME/.config/nordlicht/look" 2>/dev/null)"; id="${id:-hanse}"
   for f in "$HOME/.local/share/nordlicht/looks/$id.look" "/usr/share/nordlicht/looks/$id.look"; do
-    [[ -f "$f" ]] && { sed -n 's/^NAME=//p' "$f" | head -n1; return; }
+    if [[ -f "$f" ]]; then
+      local name m; name="$(sed -n 's/^NAME=//p' "$f" | head -n1)"
+      if grep -q '^DUNKEL_VARIANTE=' "$f"; then
+        m="$(cat "$HOME/.config/nordlicht/look-modus" 2>/dev/null)"
+        case "$m" in dunkel) name+=" · dunkel" ;; auto) name+=" · automatisch" ;; *) name+=" · hell" ;; esac
+      fi
+      echo "$name"; return
+    fi
   done
 }
 
