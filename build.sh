@@ -65,7 +65,7 @@ if [[ -d config ]]; then
   rm -rf config
 fi
 
-BOOTAPPEND="boot=live components persistence quiet \
+BOOTAPPEND="boot=live components persistence persistence-encryption=none,luks quiet \
 locales=de_DE.UTF-8 keyboard-layouts=de keyboard-variants=mac timezone=Europe/Berlin \
 hostname=nordlicht username=nordlicht user-fullname=Nordlicht \
 intel_iommu=on iommu=pt pm_async=off"

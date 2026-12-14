@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# nordlicht-update-pruefen-root – NUR nachsehen, ob Updates da sind (keine Installation).
+# Darf ohne Passwort laufen (polkit: org.nordlicht.update-pruefen), damit die tägliche
+# Update-Erinnerung auch nach dem Absichern funktioniert. Argumente werden ignoriert.
+exec /usr/local/sbin/nordlicht-aktualisieren-root --liste

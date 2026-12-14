@@ -307,6 +307,29 @@ Ein Modul kann außerdem ein `hook.chroot`-Skript (läuft beim Build im System) 
 
 > Alles unter `paket/nordlicht-desktop/` wird zum Paket **nordlicht-desktop** und kommt per Update auf die Sticks (siehe [Updates](#-updates)). Was unter `config/` liegt (Paketliste, Boot, Kernel, Vorgaben für neue Benutzer), ändert sich nur mit einem neuen ISO.
 
+## 🔒 Sicherheit
+
+**Ohne Persistenz** ist Nordlicht ein offenes Live-System: Anmeldung ohne Passwort, `sudo`
+ohne Rückfrage – praktisch zum Ausprobieren, nach dem Neustart ist alles wieder frisch.
+
+**Mit Persistenz** wird Nordlicht dein Alltagssystem – und abgesichert:
+
+| Schutz | Was passiert |
+|---|---|
+| 🔐 **Verschlüsselte Persistenz** | „Persistenz einrichten“ legt die Partition mit **LUKS2** an. Beim Start fragt Nordlicht nach der Passphrase (deutsche Mac-Tastatur, auch die interne T2-Tastatur). Ohne sie ist ein verlorener Stick nicht lesbar. **Vergessen = Daten weg.** |
+| 🔑 **Passwort** | Beim ersten Start mit Persistenz erscheint *Passwort & Bildschirmsperre*: danach fragen Anmeldung, `sudo`, Updates und Kontor nach dem Passwort. |
+| 🖥️ **Bildschirmsperre** | sperrt beim Zuklappen, im Ruhezustand und nach 5–30 Minuten Inaktivität. |
+| 🧱 **Firewall** | eingehend zu, ausgehend offen; LocalSend & Syncthing nur aus dem Heimnetz. Eigene Freigaben: `/etc/nordlicht/firewall.d/*.nft` |
+| 📦 **Paketquellen** | Nordlicht-Updates signiert; die T2-Quelle darf nur T2-Pakete liefern (Signed-By + Pinning); Debian über HTTPS. |
+| 📡 **Datenschutz** | eigene Zufalls-MAC pro WLAN; Bluetooth startet aus. |
+
+Nachträglich: *Willkommen → 🔒 Passwort & Bildschirmsperre* bzw. `nordlicht-sicherheit`.
+Status der Grundeinstellungen: `nordlicht-haerten --pruefen`.
+
+> **Grenzen (ehrlich):** Auf T2-Macs muss Secure Boot aus sein (der T2-Kernel ist nicht signiert) –
+> den Stick also nicht unbeaufsichtigt liegen lassen. AppArmor-Profile schaltet Debian auf
+> Live-Systemen bewusst ab. Neue Kernel (Sicherheitsupdates) kommen nur mit einem neuen ISO.
+
 ## 🔄 Updates
 
 Nordlicht OS aktualisiert sich über **eine** Stelle: Startmenü → **Nordlicht aktualisieren**

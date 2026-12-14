@@ -6,7 +6,16 @@
 YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-willkommen --class=NordlichtWillkommen)
 
 persist_status() {
-  if [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; then echo "aktiv ✅"; else echo "aus"; fi
+  if [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; then
+    if lsblk -rno FSTYPE 2>/dev/null | grep -qx crypto_LUKS; then echo "aktiv, verschlüsselt 🔐"; else echo "aktiv ✅"; fi
+  else echo "aus"; fi
+}
+sicherheit_status() {
+  case "$(nordlicht-sicherheit --status 2>/dev/null)" in
+    eingerichtet) echo "eingerichtet ✅" ;;
+    offen) echo "offen – bitte einrichten" ;;
+    *) echo "braucht Persistenz" ;;
+  esac
 }
 is_t2() { lspci -n 2>/dev/null | grep -qiE '106b:180[12]'; }
 nordlicht_look_name() {
@@ -29,7 +38,8 @@ info() { "${YAD[@]}" --title="${2:-Nordlicht OS}" --image=dialog-information --w
 # Einmal anzeigen: die gewählte Aktion öffnet sich, das Willkommen-Fenster kommt
 # danach nicht von selbst zurück (wieder öffnen: ⓘ im Dock oder Menü).
   ROWS=(kontor "⚓  Kontor – Apps auswählen &amp; installieren" "Open Source + Claude"
-        persist "💾  Persistenz einrichten – Daten auf dem Stick behalten" "$(persist_status)")
+        persist "💾  Persistenz einrichten – Daten auf dem Stick behalten" "$(persist_status)"
+        sicher  "🔒  Passwort &amp; Bildschirmsperre" "$(sicherheit_status)")
   if is_t2; then
     ROWS+=(wifi "📶  WLAN- &amp; Bluetooth-Firmware holen (T2-Mac)" "einmalig nötig")
   fi
@@ -53,7 +63,7 @@ info() { "${YAD[@]}" --title="${2:-Nordlicht OS}" --image=dialog-information --w
     persist)
       if [[ "$(persist_status)" == aus* ]]; then
         "${YAD[@]}" --title="Persistenz" --image=drive-removable-media --width=460 \
-          --text="Auf dem freien Platz des USB-Sticks wird eine Speicher-Partition angelegt.\nDanach bleiben Dateien, Einstellungen und Programme nach einem Neustart erhalten.\n\nDas Live-System selbst wird nicht verändert." \
+          --text="Auf dem freien Platz des USB-Sticks wird eine Speicher-Partition angelegt.\nDanach bleiben Dateien, Einstellungen und Programme nach einem Neustart erhalten.\n\n🔐 Sie wird <b>verschlüsselt</b>: Du legst gleich eine Passphrase fest, nach der\nNordlicht beim Start fragt. Ohne sie ist ein verlorener Stick nicht lesbar.\n\nDas Live-System selbst wird nicht verändert." \
           --button="Abbrechen:1" --button="Einrichten:0" || exit 0
         exec xfce4-terminal --title="Persistenz einrichten" --hold \
           -x sudo /usr/local/sbin/nordlicht-persistenz
@@ -73,6 +83,8 @@ info() { "${YAD[@]}" --title="${2:-Nordlicht OS}" --image=dialog-information --w
       exec /usr/local/bin/nordlicht-aktualisieren ;;
     display)
       exec nordlicht-anzeige ;;
+    sicher)
+      exec /usr/local/bin/nordlicht-sicherheit ;;
     info)
       MODEL="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
       # shellcheck disable=SC1091

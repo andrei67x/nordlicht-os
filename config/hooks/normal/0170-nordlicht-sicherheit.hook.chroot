@@ -1,0 +1,42 @@
+#!/bin/sh
+# Nordlicht OS: Startvoraussetzungen für die verschlüsselte Persistenz.
+# Die Passphrase wird im initramfs abgefragt – dort braucht es cryptsetup, die
+# T2-Tastatur und das deutsche Mac-Tastaturlayout (sonst stimmen z/y/Umlaute nicht).
+set -e
+
+# Tastaturlayout (live-config setzt es erst nach dem initramfs)
+cat > /etc/default/keyboard <<'K'
+XKBMODEL="pc105"
+XKBLAYOUT="de"
+XKBVARIANT="mac"
+XKBOPTIONS=""
+BACKSPACE="guess"
+K
+sed -i 's/^KEYMAP=.*/KEYMAP=y/' /etc/initramfs-tools/initramfs.conf
+grep -q '^KEYMAP=y' /etc/initramfs-tools/initramfs.conf || echo 'KEYMAP=y' >> /etc/initramfs-tools/initramfs.conf
+
+# cryptsetup ins initramfs, auch ohne /etc/crypttab (live-boot öffnet die Persistenz selbst)
+mkdir -p /etc/cryptsetup-initramfs
+grep -qs '^CRYPTSETUP=y' /etc/cryptsetup-initramfs/conf-hook || echo 'CRYPTSETUP=y' >> /etc/cryptsetup-initramfs/conf-hook
+
+# T2-Tastatur & -Trackpad im initramfs verfügbar machen (geladen wird per PCI-Kennung,
+# also nur auf T2-Macs)
+cat > /etc/initramfs-tools/hooks/nordlicht-t2 <<'H'
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+for m in t2bce_core t2bce_dma t2bce_vhci hid_apple usbhid hid_generic dm_crypt; do
+  manual_add_modules "$m" 2>/dev/null || true
+done
+H
+chmod 0755 /etc/initramfs-tools/hooks/nordlicht-t2
+
+# initramfs neu bauen (0100 hat es schon ohne diese Einstellungen erzeugt)
+for v in $(ls /lib/modules); do
+  mkinitramfs -o "/boot/initrd.img-$v" "$v"
+done
+for v in $(ls /lib/modules); do
+  echo "I: initramfs $v: $(lsinitramfs "/boot/initrd.img-$v" | grep -cE 'sbin/cryptsetup$|t2bce_vhci|keymap') Sicherheits-Bausteine"
+done

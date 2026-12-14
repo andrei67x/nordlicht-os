@@ -12,6 +12,10 @@ systemd-timesyncd
 dbus-user-session
 polkitd
 pkexec
+# Sicherheit: verschlüsselte Persistenz (LUKS, auch im initramfs) und Bildschirmsperre
+cryptsetup
+cryptsetup-initramfs
+light-locker
 ca-certificates
 curl
 wget

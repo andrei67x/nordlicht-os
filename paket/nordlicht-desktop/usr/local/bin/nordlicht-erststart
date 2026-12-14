@@ -65,6 +65,11 @@ if ! persist_on; then
   exit 0
 fi
 
+# Mit Persistenz, aber noch ohne Passwort: absichern anbieten (bis eingerichtet oder „Später“)
+if [[ "$(nordlicht-sicherheit --status 2>/dev/null)" == offen ]]; then
+  (sleep 2; nordlicht-sicherheit --erststart >/dev/null 2>&1) &
+fi
+
 [[ -f "$STATE/erststart-fertig" || -f /var/lib/nordlicht/willkommen-gezeigt ]] && { touch "$STATE/erststart-fertig"; exit 0; }
 touch "$STATE/erststart-fertig" "$STATE/kontor-fertig"
 exec /usr/local/bin/nordlicht-willkommen

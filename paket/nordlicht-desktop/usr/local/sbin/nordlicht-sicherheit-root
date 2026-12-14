@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# nordlicht-sicherheit-root – Konto absichern (nur mit Persistenz sinnvoll).
+#
+#   printf '%s\n' "PASSWORT" | nordlicht-sicherheit-root BENUTZER [--autologin]
+#
+# Das Live-System startet absichtlich offen: Anmeldung ohne Passwort, sudo und
+# Admin-Aktionen ohne Rückfrage (Standard von live-config). Mit Persistenz bleibt das
+# sonst für immer so. Dieses Werkzeug
+#   1. setzt das Passwort des Benutzers,
+#   2. lässt sudo nach dem Passwort fragen (statt NOPASSWD),
+#   3. entfernt die Live-Regel, die Admin-Aktionen ohne Passwort erlaubt (polkit),
+#   4. schaltet die automatische Anmeldung aus (außer mit --autologin),
+#   5. installiert die Bildschirmsperre (light-locker), falls sie fehlt.
+# Das Passwort kommt über die Standardeingabe – nie als Argument (sonst stünde es in ps).
+
+set -euo pipefail
+fail() { echo "Fehler: $*" >&2; exit 1; }
+[[ $EUID -eq 0 ]] || fail "Bitte als root starten."
+
+BENUTZER="${1:-}"
+AUTOLOGIN=0; [[ "${2:-}" == --autologin ]] && AUTOLOGIN=1
+[[ "$BENUTZER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && id -u "$BENUTZER" >/dev/null 2>&1 || fail "Unbekannter Benutzer."
+(( $(id -u "$BENUTZER") >= 1000 )) || fail "Nur für normale Benutzerkonten."
+[[ -n "$(ls -A /run/live/persistence 2>/dev/null)" || -n "${NORDLICHT_OHNE_PERSISTENZ_TEST:-}" ]] \
+  || fail "Ohne Persistenz ginge das Passwort beim Neustart verloren – erst die Persistenz einrichten."
+
+IFS= read -r PW || true
+(( ${#PW} >= 8 )) || fail "Passwort zu kurz (mindestens 8 Zeichen)."
+
+# 1. Passwort
+printf '%s:%s\n' "$BENUTZER" "$PW" | chpasswd || fail "Passwort konnte nicht gesetzt werden."
+unset PW
+echo "✓ Passwort gesetzt"
+
+# 2. sudo fragt nach dem Passwort (Datei der Live-Konfiguration ersetzen)
+tmp="$(mktemp)"
+printf '# Nordlicht OS: sudo nur mit Passwort (vorher NOPASSWD vom Live-System)\n%s ALL=(ALL:ALL) ALL\n' "$BENUTZER" > "$tmp"
+visudo -cqf "$tmp" || { rm -f "$tmp"; fail "sudo-Regel ungültig."; }
+install -m 0440 -o root -g root "$tmp" /etc/sudoers.d/live
+rm -f "$tmp"
+id -nG "$BENUTZER" | grep -qw sudo || usermod -aG sudo "$BENUTZER"
+echo "✓ sudo fragt nach dem Passwort"
+
+# 3. Admin-Aktionen (pkexec, Kontor, Updates) mit Passwort
+rm -f /usr/share/polkit-1/rules.d/sudo_on_live.rules /etc/polkit-1/rules.d/sudo_on_live.rules
+echo "✓ Admin-Aktionen fragen nach dem Passwort"
+
+# 4. Anmeldung
+for f in /etc/lightdm/lightdm.conf /etc/lightdm/lightdm.conf.d/*.conf; do
+  [[ -f "$f" ]] || continue
+  if (( AUTOLOGIN )); then
+    sed -i -E "s/^#?autologin-user=.*/autologin-user=$BENUTZER/; s/^#?autologin-user-timeout=.*/autologin-user-timeout=0/" "$f"
+  else
+    sed -i -E 's/^(autologin-user(-timeout)?=.*)$/#\1/' "$f"
+  fi
+done
+# Anmeldebildschirm: Benutzer vorauswählen, nur noch das Passwort eintippen
+for f in /etc/lightdm/lightdm.conf; do
+  [[ -f "$f" ]] && sed -i -E 's/^#?greeter-hide-users=.*/greeter-hide-users=false/' "$f"
+done
+(( AUTOLOGIN )) && echo "• Automatische Anmeldung bleibt an" || echo "✓ Anmeldung mit Passwort"
+
+# 5. Bildschirmsperre
+if ! command -v light-locker >/dev/null; then
+  echo "• Installiere die Bildschirmsperre …"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq light-locker >/dev/null 2>&1 \
+    && echo "✓ Bildschirmsperre installiert" || echo "⚠ Bildschirmsperre konnte nicht installiert werden (Internet?)"
+fi
+
+mkdir -p /var/lib/nordlicht
+date '+%Y-%m-%d %H:%M' > /var/lib/nordlicht/sicherheit-eingerichtet
+exit 0

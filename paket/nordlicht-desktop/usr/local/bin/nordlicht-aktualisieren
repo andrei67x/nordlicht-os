@@ -76,9 +76,14 @@ pruefen() {
   [[ -f "$stempel" ]] && (( $(date +%s) - $(stat -c %Y "$stempel") < 72000 )) && return 0
   sleep 150
   online || return 0
-  sudo -n true 2>/dev/null || return 0     # ohne Passwort-Abfrage im Hintergrund
+  # Im Hintergrund nie nach dem Passwort fragen: sudo ohne Passwort (frisches Live-System)
+  # oder der Prüf-Helfer, den polkit ohne Passwort erlaubt (er installiert nichts)
   local aus anzahl nl
-  aus="$(sudo -n "$ROOT_HELFER" --liste 2>/dev/null)" || return 0
+  if sudo -n true 2>/dev/null; then
+    aus="$(sudo -n "$ROOT_HELFER" --liste 2>/dev/null)" || return 0
+  else
+    aus="$(pkexec --disable-internal-agent /usr/local/sbin/nordlicht-update-pruefen-root 2>/dev/null)" || return 0
+  fi
   touch "$stempel"
   anzahl="$(sed -n 's/^ANZAHL=//p' <<<"$aus")"; nl="$(sed -n 's/^NORDLICHT=//p' <<<"$aus")"
   (( ${anzahl:-0} > 0 )) || return 0

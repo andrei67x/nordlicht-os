@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# nordlicht-sicherheit – Passwort & Bildschirmsperre einrichten.
+#
+#   nordlicht-sicherheit              Einstellungsfenster
+#   nordlicht-sicherheit --erststart  dasselbe, beim ersten Start mit Persistenz (mit „Später“)
+#   nordlicht-sicherheit --status     eingerichtet | offen | ohne-persistenz
+#   nordlicht-sicherheit --sperre AN|AUS [MINUTEN]   nur die Bildschirmsperre umstellen
+#
+# Ohne Persistenz geht nichts davon: ein Passwort wäre nach dem Neustart wieder weg.
+# Fenster wachsen mit der Schriftgröße mit (siehe ui.sh)
+[[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
+
+MARKE=/var/lib/nordlicht/sicherheit-eingerichtet
+SPAETER="${XDG_RUNTIME_DIR:-/tmp}/nordlicht-sicherheit-spaeter"
+ROOT_HELFER=/usr/local/sbin/nordlicht-sicherheit-root
+YAD=(yad --center --window-icon=security-high --borders=14 --name=nordlicht-sicherheit --class=NordlichtSicherheit)
+
+persist_on() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; }
+status() {
+  if ! persist_on; then echo ohne-persistenz
+  elif [[ -f "$MARKE" ]]; then echo eingerichtet
+  else echo offen; fi
+}
+
+# Bildschirmsperre (light-locker): sperrt beim Zuklappen, beim Ruhezustand und
+# wenn der Bildschirm nach MINUTEN Inaktivität dunkel wird.
+sperre() {   # sperre an|aus [minuten]
+  local an="$1" min="${2:-10}" ad="$HOME/.config/autostart/light-locker.desktop"
+  mkdir -p "$HOME/.config/autostart"
+  if [[ "$an" == an ]]; then
+    rm -f "$ad"     # Abschaltung aus der Grundeinstellung entfernen
+    gsettings set apps.light-locker lock-on-suspend true 2>/dev/null
+    gsettings set apps.light-locker lock-on-lid true 2>/dev/null
+    gsettings set apps.light-locker lock-after-screensaver 'uint32 0' 2>/dev/null
+    local pm=/xfce4-power-manager
+    xfconf-query -c xfce4-power-manager -p $pm/lock-screen-suspend-hibernate -n -t bool -s true
+    xfconf-query -c xfce4-power-manager -p $pm/blank-on-ac -n -t int -s "$min"
+    xfconf-query -c xfce4-power-manager -p $pm/blank-on-battery -n -t int -s "$min"
+    xset s $(( min * 60 )) 2>/dev/null
+    pgrep -u "$(id -u)" -x light-locker >/dev/null || { command -v light-locker >/dev/null && (setsid light-locker >/dev/null 2>&1 &); }
+  else
+    printf '[Desktop Entry]\nType=Application\nName=Bildschirmsperre\nHidden=true\n' > "$ad"
+    pkill -u "$(id -u)" -x light-locker 2>/dev/null
+    xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lock-screen-suspend-hibernate -n -t bool -s false
+  fi
+}
+
+ohne_persistenz() {
+  "${YAD[@]}" --title="Sicherheit" --image=security-medium --width=480 \
+    --text="<b>Passwort &amp; Bildschirmsperre brauchen die Persistenz.</b>\n\nOhne Persistenz startet Nordlicht jedes Mal frisch – ein Passwort wäre\nnach dem Neustart wieder weg. Richte zuerst die Persistenz ein\n(verschlüsselt); danach kommt dieses Fenster von selbst." \
+    --button="Persistenz einrichten:2" --button="Schließen:1" 2>/dev/null
+  [[ $? -eq 2 ]] && exec /usr/local/bin/nordlicht-willkommen
+  exit 0
+}
+
+einrichten() {   # $1 = erststart?
+  local erst="${1:-}" aus rc pw1 pw2 sp min auto knoepfe
+  if [[ -n "$erst" ]]; then knoepfe=(--button="Später:1" --button="Einrichten:0")
+  else knoepfe=(--button="Abbrechen:1" --button="Einrichten:0"); fi
+  while true; do
+    aus="$("${YAD[@]}" --form --separator=$'\x1e' --title="Passwort & Bildschirmsperre" --width=520 --image=security-high \
+      --text="<big><b>Dein Nordlicht absichern 🔒</b></big>\n\nBisher braucht Nordlicht kein Passwort – wer am Rechner sitzt\n(oder ein schädliches Programm), bekommt sofort Adminrechte.\n\nMit Passwort fragen danach: Anmeldung, Sperrbildschirm,\nsudo, Updates und App-Installation." \
+      --field="Passwort:H" "" \
+      --field="Wiederholen:H" "" \
+      --field="Bildschirm sperren (beim Zuklappen und bei Inaktivität):CHK" TRUE \
+      --field="Sperren nach:CB" "5 Minuten!^10 Minuten!15 Minuten!30 Minuten" \
+      --field="Automatisch anmelden (nicht empfohlen):CHK" FALSE \
+      "${knoepfe[@]}" 2>/dev/null)"; rc=$?
+    if (( rc != 0 )); then
+      [[ -n "$erst" ]] && touch "$SPAETER"
+      return 1
+    fi
+    IFS=$'\x1e' read -r pw1 pw2 sp min auto _ <<<"$aus"   # Trennzeichen, das niemand tippen kann
+    if [[ "$pw1" != "$pw2" ]]; then fehler "Die Passwörter stimmen nicht überein."; continue; fi
+    if (( ${#pw1} < 8 )); then fehler "Bitte mindestens 8 Zeichen."; continue; fi
+    if [[ "$pw1" == live || "$pw1" == nordlicht* ]]; then fehler "Bitte nicht „live“ oder „nordlicht…“ – die kennt jeder."; continue; fi
+    break
+  done
+  min="${min%% *}"; [[ "$min" =~ ^[0-9]+$ ]] || min=10
+  local extra=(); [[ "$auto" == TRUE ]] && extra=(--autologin)
+
+  # Root-Teil: solange sudo noch ohne Passwort geht (frisches Live-System) direkt,
+  # sonst über pkexec (fragt nach dem bisherigen Passwort)
+  local log; log="$(mktemp)"
+  if sudo -n true 2>/dev/null; then
+    printf '%s\n' "$pw1" | sudo -n "$ROOT_HELFER" "$USER" "${extra[@]}" >"$log" 2>&1
+  else
+    printf '%s\n' "$pw1" | pkexec "$ROOT_HELFER" "$USER" "${extra[@]}" >"$log" 2>&1
+  fi
+  rc=$?; unset pw1 pw2
+  if (( rc != 0 )); then
+    fehler "Das hat nicht geklappt:\n$(sed 's/&/\&amp;/g; s/</\&lt;/g' "$log" | tail -3)"; rm -f "$log"; return 1
+  fi
+  if [[ "$sp" == TRUE ]]; then sperre an "$min"; else sperre aus; fi
+  rm -f "$SPAETER"
+  "${YAD[@]}" --title="Abgesichert" --image=security-high --width=460 \
+    --text="<b>Fertig – dein Nordlicht ist abgesichert. ✅</b>\n\n$(sed 's/&/\&amp;/g; s/</\&lt;/g' "$log")\n\nAb jetzt: Passwort bei Anmeldung, Sperrbildschirm, sudo, Updates und Kontor." \
+    --button="OK:0" 2>/dev/null
+  rm -f "$log"
+}
+
+fehler() { "${YAD[@]}" --title="Hinweis" --image=dialog-warning --text="$1" --button="OK:0" 2>/dev/null; }
+
+case "${1:-}" in
+  --status)    status ;;
+  --sperre)    sperre "$(tr 'A-Z' 'a-z' <<<"${2:-an}")" "${3:-10}" ;;
+  --erststart) [[ "$(status)" == offen && ! -f "$SPAETER" ]] || exit 0
+               einrichten erst ;;
+  ""|--gui)    case "$(status)" in
+                 ohne-persistenz) ohne_persistenz ;;
+                 eingerichtet)
+                   "${YAD[@]}" --title="Sicherheit" --image=security-high --width=460 \
+                     --text="<b>Passwort &amp; Bildschirmsperre sind eingerichtet. ✅</b>\n\nPasswort ändern: Terminal → <tt>passwd</tt>" \
+                     --button="Sperre aus:3" --button="Sperre an:2" --button="Schließen:0" 2>/dev/null
+                   case $? in 2) sperre an ;; 3) sperre aus ;; esac ;;
+                 *) einrichten ;;
+               esac ;;
+  -h|--help)   sed -n '2,9p' "$0" ;;
+  *)           echo "Unbekannte Option: $1" >&2; exit 2 ;;
+esac

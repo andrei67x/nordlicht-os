@@ -10,27 +10,44 @@
 #   --device DEV   Stick explizit angeben (sonst: der Stick, von dem gebootet wurde)
 #   --size GRÖSSE  z.B. 8G (Standard: der ganze freie Platz)
 #   --yes          nicht nachfragen
+#   --unverschluesselt  ohne Verschlüsselung (nicht empfohlen)
+#
+# Standard: die Partition wird mit LUKS verschlüsselt. Beim Start fragt Nordlicht dann
+# nach der Passphrase – ohne sie sind Dateien, Logins und WLAN-Passwörter auf einem
+# verlorenen Stick nicht lesbar. Die Passphrase lässt sich nicht wiederherstellen.
 
 set -euo pipefail
 
 DEVICE=""
 SIZE=""
 ASSUME_YES=0
+VERSCHLUESSELN=1
+MAPPER=nordlicht-persistenz-neu
 
 fail() { echo "Fehler: $*" >&2; exit 1; }
+aufraeumen() {   # bei Abbruch nichts geöffnet oder eingehängt zurücklassen
+  [[ -n "${MNT:-}" ]] && mountpoint -q "$MNT" 2>/dev/null && umount "$MNT"
+  [[ -e "/dev/mapper/$MAPPER" ]] && cryptsetup close "$MAPPER" 2>/dev/null
+  [[ -n "${CLEANUP_LOOP:-}" ]] && losetup -d "$CLEANUP_LOOP" 2>/dev/null
+  return 0
+}
+trap aufraeumen EXIT
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --device) DEVICE="${2:-}"; shift 2 ;;
     --size)   SIZE="${2:-}";   shift 2 ;;
     --yes|-y) ASSUME_YES=1;    shift ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    --unverschluesselt|--unencrypted) VERSCHLUESSELN=0; shift ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) fail "Unbekannte Option: $1" ;;
   esac
 done
 
 [[ $EUID -eq 0 ]] || fail "Bitte mit sudo starten."
-for c in sfdisk partx mkfs.ext4 lsblk blockdev; do
+BENOETIGT="sfdisk partx mkfs.ext4 lsblk blockdev"
+(( VERSCHLUESSELN )) && BENOETIGT+=" cryptsetup"
+for c in $BENOETIGT; do
   command -v "$c" >/dev/null || fail "'$c' fehlt (Pakete: fdisk util-linux e2fsprogs)."
 done
 
@@ -47,7 +64,7 @@ fi
 if [[ -b "$DEVICE" ]]; then
   LABELS="$(lsblk -no LABEL "$DEVICE")"
   grep -qx 'NORDLICHT' <<<"$LABELS" || fail "Auf $DEVICE liegt kein Nordlicht-ISO – Abbruch zur Sicherheit."
-  if grep -qx 'persistence' <<<"$LABELS"; then
+  if grep -qx 'persistence' <<<"$LABELS" || lsblk -no FSTYPE "$DEVICE" | grep -qx crypto_LUKS; then
     echo "Persistenz ist auf $DEVICE schon eingerichtet. 👍"
     exit 0
   fi
@@ -75,10 +92,34 @@ FREE_MB="$(( (TOTAL - START - 2048) / 2048 ))"
 echo "Stick:     $DEVICE ($(lsblk -dno MODEL,SIZE "$DEVICE" 2>/dev/null || echo Image))"
 echo "Neu:       Persistenz-Partition mit ${SIZE:-$((FREE_MB / 1024)) GB} ab Sektor $START"
 echo "Das ISO auf dem Stick bleibt erhalten."
+if (( VERSCHLUESSELN )); then
+  echo "Schutz:    verschlüsselt (LUKS) – beim Start wird nach der Passphrase gefragt"
+else
+  echo "Schutz:    UNVERSCHLÜSSELT – wer den Stick findet, kann alles lesen"
+fi
 if [[ $ASSUME_YES -ne 1 ]]; then
   read -rp "Weiter? [j/N] " a
   [[ "$a" =~ ^[jJyY]$ ]] || { echo "Abgebrochen."; exit 1; }
 fi
+
+# Passphrase vorher abfragen – Abbruch soll noch nichts am Stick verändert haben
+PASSPHRASE="${NORDLICHT_PASSPHRASE:-}"
+if (( VERSCHLUESSELN )) && [[ -z "$PASSPHRASE" ]]; then
+  echo
+  echo "🔐 Passphrase für die Verschlüsselung"
+  echo "   • mindestens 8 Zeichen; ein ganzer Satz ist leicht zu merken und sicher"
+  echo "   • beim Start gilt die deutsche Mac-Tastatur – am besten ohne Sonderzeichen wie @ oder €"
+  echo "   • vergessen = alle Daten auf dem Stick weg (es gibt keine Hintertür)"
+  while true; do
+    read -rsp "   Passphrase: " p1; echo
+    read -rsp "   Wiederholen: " p2; echo
+    if [[ "$p1" != "$p2" ]]; then echo "   ✗ Stimmt nicht überein – nochmal."; continue; fi
+    if (( ${#p1} < 8 )); then echo "   ✗ Zu kurz (mindestens 8 Zeichen)."; continue; fi
+    PASSPHRASE="$p1"; break
+  done
+  unset p1 p2
+fi
+(( ! VERSCHLUESSELN )) || (( ${#PASSPHRASE} >= 8 )) || fail "Passphrase zu kurz (mindestens 8 Zeichen)."
 
 SFLOG="$(mktemp)"
 if ! echo "${START},${SIZE:-},L" | sfdisk --append --no-reread --force --wipe never "$DEVICE" >"$SFLOG" 2>&1; then
@@ -101,10 +142,22 @@ command -v udevadm >/dev/null && udevadm settle || true
 for _ in $(seq 20); do [[ -b "$NEWPART" ]] && break; sleep 0.5; done
 [[ -b "$NEWPART" ]] || fail "$NEWPART ist nicht aufgetaucht – Stick einmal ab- und anstecken und neu starten."
 
-echo "Formatiere $NEWPART …"
-mkfs.ext4 -q -F -L persistence "$NEWPART"
+ZIELGERAET="$NEWPART"
+if (( VERSCHLUESSELN )); then
+  echo "Verschlüssele $NEWPART (LUKS2) …"
+  printf '%s' "$PASSPHRASE" | cryptsetup luksFormat --batch-mode --type luks2 \
+      --pbkdf argon2id --pbkdf-memory 524288 --label nordlicht-persistenz --key-file=- "$NEWPART" \
+    || fail "Verschlüsselung fehlgeschlagen."
+  printf '%s' "$PASSPHRASE" | cryptsetup open --key-file=- "$NEWPART" "$MAPPER" \
+    || fail "Verschlüsselte Partition ließ sich nicht öffnen."
+  ZIELGERAET="/dev/mapper/$MAPPER"
+fi
+unset PASSPHRASE NORDLICHT_PASSPHRASE
+
+echo "Formatiere $ZIELGERAET …"
+mkfs.ext4 -q -F -L persistence "$ZIELGERAET"
 MNT="$(mktemp -d)"
-mount "$NEWPART" "$MNT"
+mount "$ZIELGERAET" "$MNT"
 echo "/ union" > "$MNT/persistence.conf"
 # Merken, dass Nordlicht schon begrüßt hat – sonst öffnet der erste Start mit
 # (noch leerer) Persistenz Willkommen/Kontor erneut. Bewusst nicht im Home-Ordner:
@@ -113,7 +166,13 @@ mkdir -p "$MNT/rw/var/lib/nordlicht"
 date '+%Y-%m-%d %H:%M' > "$MNT/rw/var/lib/nordlicht/willkommen-gezeigt"
 sync
 umount "$MNT"; rmdir "$MNT"
+(( VERSCHLUESSELN )) && cryptsetup close "$MAPPER"
 [[ -n "$CLEANUP_LOOP" ]] && losetup -d "$CLEANUP_LOOP"
+MNT=""; CLEANUP_LOOP=""
 
 echo
 echo "✅ Persistenz eingerichtet. Ab dem nächsten Start wird alles auf dem Stick gespeichert."
+if (( VERSCHLUESSELN )); then
+  echo "🔐 Verschlüsselt: Beim Start fragt Nordlicht nach der Passphrase."
+  echo "   Danach legst du ein Passwort für dein Benutzerkonto fest (Sperrbildschirm & sudo)."
+fi
