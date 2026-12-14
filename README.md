@@ -221,7 +221,7 @@ Im Terminal:
 
 ```bash
 nordlicht-widgets --widgets uhr wetter tide system   # Auswahl & Reihenfolge
-nordlicht-widgets --ort "Kudensee"                   # Wetter-Ort (Widget + Menüleiste)
+nordlicht-widgets --ort "Lübeck"                     # Wetter-Ort (Widget + Menüleiste)
 nordlicht-widgets --menueleiste last an              # CPU/RAM oben anzeigen
 nordlicht-widgets --aus | --an | --status
 ```
@@ -372,7 +372,7 @@ unter *Settings → Secrets and variables → Actions* den privaten Signaturschl
 
 **Sicherheit:** Die Paketquelle ist mit einem eigenen Schlüssel signiert
 (Fingerprint `90DE 8909 423E 226B C9E8  0654 B003 C93D 6ABE 0337`). apt lehnt Pakete ohne gültige Signatur ab.
-Der private Schlüssel liegt nur als GitHub-Secret `NORDLICHT_GPG_KEY` vor, nie im Repository.
+Der private Schlüssel ist nicht im Repository; der Build bekommt ihn als verschlüsseltes GitHub-Secret.
 
 ---
 

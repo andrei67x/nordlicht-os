@@ -4,7 +4,7 @@
 #   nordlicht-widgets                    Einstellungsfenster
 #   nordlicht-widgets --an | --aus       Seitenleiste ein-/ausschalten
 #   nordlicht-widgets --neu              neu zeichnen (z.B. nach Look-Wechsel)
-#   nordlicht-widgets --ort "Kudensee"   Ort fürs Wetter (Widget + Menüleiste)
+#   nordlicht-widgets --ort "Lübeck"     Ort fürs Wetter (Widget + Menüleiste)
 #   nordlicht-widgets --menueleiste wetter|last an|aus
 #   nordlicht-widgets --status
 #
