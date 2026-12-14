@@ -76,7 +76,9 @@ lb config \
   --distribution "$DEBIAN_CODENAME" \
   --architectures amd64 \
   --archive-areas "main contrib non-free non-free-firmware" \
-  --mirror-bootstrap "$MIRROR" --mirror-chroot "$MIRROR" --mirror-binary "$MIRROR" \
+  --mirror-bootstrap "$MIRROR" --mirror-chroot "$MIRROR" \
+  --mirror-binary "https://deb.debian.org/debian/" \
+  --mirror-binary-security "https://security.debian.org/debian-security/" \
   --debootstrap-options "--include=ca-certificates" \
   --apt-recommends false \
   --linux-packages "$KPREFIX" \

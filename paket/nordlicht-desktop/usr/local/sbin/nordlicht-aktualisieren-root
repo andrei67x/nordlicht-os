@@ -29,6 +29,8 @@ quelle_sicherstellen() {   # Nordlicht-Paketquelle eintragen, falls sie fehlt
   if [[ -f "$v" && ! -e "$z" ]]; then
     install -m 0644 "$v" "$z" && echo "  Nordlicht-Paketquelle eingetragen."
   fi
+  # Sicherheits-Grundeinstellungen der Paketquellen (T2 nur mit eigenem Schlüssel, HTTPS)
+  [[ -x /usr/local/sbin/nordlicht-haerten ]] && /usr/local/sbin/nordlicht-haerten | grep -v "alles schon in Ordnung" | grep -v "^Nordlicht-Härtung:$" || true
   return 0
 }
 

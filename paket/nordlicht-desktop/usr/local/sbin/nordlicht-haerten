@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# nordlicht-haerten – Sicherheits-Grundeinstellungen von Nordlicht OS (als root).
+#
+# Läuft bei jedem Start (nordlicht-haerten.service) und vor jedem Update. Jeder Schritt
+# ist wiederholbar und ändert nur, was noch nicht passt:
+#
+#   1. T2-Paketquelle: Schlüssel gilt nur noch für diese Quelle (Signed-By statt globalem
+#      Vertrauen), und aus ihr kommen nur T2-Pakete (apt-Pinning). Ohne das könnte die
+#      Drittquelle beliebige Pakete – auch Ersatz für sudo oder openssl – einspielen.
+#   2. Debian-Spiegel über HTTPS (Signaturen schützen den Inhalt ohnehin; HTTPS verbirgt,
+#      welche Pakete geladen werden).
+#   3. ntfs-3g ohne setuid-root (Einbinden läuft über udisks, das braucht kein setuid).
+#   4. Bluetooth startet ausgeschaltet (einschalten per Klick im Bluetooth-Symbol).
+#
+#   nordlicht-haerten            alles anwenden
+#   nordlicht-haerten --pruefen  nur anzeigen, was (noch) nicht passt
+
+set -uo pipefail
+PRUEFEN=0; [[ "${1:-}" == --pruefen ]] && PRUEFEN=1
+[[ $EUID -eq 0 || $PRUEFEN -eq 1 ]] || { echo "Bitte als root starten." >&2; exit 1; }
+
+T2_KEY=/usr/share/keyrings/nordlicht-t2-archive.asc
+T2_SOURCES=/etc/apt/sources.list.d/t2.sources
+T2_PIN=/etc/apt/preferences.d/nordlicht-t2
+geaendert=0
+log() { echo "  $*"; }
+tun() { if (( PRUEFEN )); then log "offen: $1"; else log "$1"; shift; "$@"; geaendert=1; fi; }
+
+# ------------------------------------------------------------ 1. T2-Quelle ---
+t2_quelle() {
+  [[ -f "$T2_KEY" ]] || return 0
+  local alt=() f
+  for f in /etc/apt/sources.list.d/*.list; do
+    [[ -f "$f" ]] && grep -q 't2-ubuntu-repo' "$f" && alt+=("$f")
+  done
+  if (( ${#alt[@]} )) || [[ ! -f "$T2_SOURCES" ]]; then
+    if (( ${#alt[@]} )) || compgen -G '/etc/apt/trusted.gpg.d/t2*' >/dev/null; then
+      tun "T2-Quelle auf eigenen Schlüssel umgestellt" t2_quelle_schreiben "${alt[@]}"
+    fi
+  fi
+  # globales Vertrauen in den T2-Schlüssel entfernen
+  for f in /etc/apt/trusted.gpg.d/t2*; do
+    [[ -e "$f" ]] && tun "T2-Schlüssel aus dem globalen Vertrauen entfernt ($(basename "$f"))" rm -f "$f"
+  done
+  if [[ -f "$T2_SOURCES" ]] && ! cmp -s <(t2_pin_text) "$T2_PIN" 2>/dev/null; then
+    tun "T2-Quelle auf T2-Pakete beschränkt (apt-Pinning)" t2_pin_schreiben
+  fi
+}
+
+t2_quelle_schreiben() {
+  local codename="trixie"
+  [[ -r /etc/os-release ]] && codename="$(. /etc/os-release; echo "${VERSION_CODENAME:-trixie}")"
+  cat > "$T2_SOURCES" <<EOF
+# T2-Treiber und -Kernel (t2linux, Aditya Garg) – verwaltet von nordlicht-haerten.
+# Der Schlüssel gilt nur für diese Quelle; erlaubte Pakete: /etc/apt/preferences.d/nordlicht-t2
+Types: deb
+URIs: https://adityagarg8.github.io/t2-ubuntu-repo https://github.com/AdityaGarg8/t2-ubuntu-repo/releases/download/$codename
+Suites: ./
+Signed-By: $T2_KEY
+EOF
+  chmod 0644 "$T2_SOURCES"
+  local f; for f in "$@"; do rm -f "$f"; done
+}
+
+t2_pin_text() {
+  local o
+  echo "# Nordlicht OS: aus den T2-Quellen kommen nur T2-Pakete – verwaltet von nordlicht-haerten."
+  echo "# Alles andere (z.B. ein Ersatz für sudo, openssl oder Programme wie Discord) wird ignoriert."
+  for o in adityagarg8.github.io github.com; do
+    printf '\nPackage: apfs-dkms apple-* applesmc-t2 bcm5974-t2 t2-* t2fanrd tiny-dfr* linux-t2* linux-image-*-t2-* linux-headers-*-t2-*\nPin: origin "%s"\nPin-Priority: 500\n' "$o"
+    printf '\nPackage: *\nPin: origin "%s"\nPin-Priority: -1\n' "$o"
+  done
+}
+t2_pin_schreiben() { t2_pin_text > "$T2_PIN"; chmod 0644 "$T2_PIN"; }
+
+# ---------------------------------------------------------------- 2. HTTPS ---
+https_spiegel() {
+  local f
+  for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    [[ -f "$f" ]] || continue
+    if grep -qE 'http://(deb|security)\.debian\.org' "$f"; then
+      tun "Debian-Spiegel über HTTPS ($(basename "$f"))" \
+        sed -i -E 's#http://(deb|security)\.debian\.org#https://\1.debian.org#g' "$f"
+    fi
+  done
+}
+
+# -------------------------------------------------------------- 3. ntfs-3g ---
+ntfs_setuid() {
+  local b=/usr/bin/ntfs-3g
+  [[ -u "$b" ]] || return 0
+  if dpkg-statoverride --list "$b" >/dev/null 2>&1; then
+    tun "ntfs-3g ohne setuid" chmod u-s "$b"
+  else
+    tun "ntfs-3g ohne setuid (dauerhaft über dpkg-statoverride)" \
+      dpkg-statoverride --update --add root root 0755 "$b"
+  fi
+}
+
+# ------------------------------------------------------------ 4. Bluetooth ---
+bluetooth_aus() {
+  local c=/etc/bluetooth/main.conf
+  [[ -f "$c" ]] || return 0
+  grep -qE '^\s*AutoEnable\s*=\s*false' "$c" && return 0
+  if grep -qE '^\s*#?\s*AutoEnable\s*=' "$c"; then
+    tun "Bluetooth startet ausgeschaltet" sed -i -E 's/^\s*#?\s*AutoEnable\s*=.*/AutoEnable=false/' "$c"
+  elif grep -q '^\[Policy\]' "$c"; then
+    tun "Bluetooth startet ausgeschaltet" sed -i '/^\[Policy\]/a AutoEnable=false' "$c"
+  else
+    tun "Bluetooth startet ausgeschaltet" sh -c "printf '\n[Policy]\nAutoEnable=false\n' >> '$c'"
+  fi
+}
+
+echo "Nordlicht-Härtung:"
+t2_quelle
+https_spiegel
+ntfs_setuid
+bluetooth_aus
+(( geaendert || PRUEFEN )) || log "alles schon in Ordnung ✓"
+exit 0

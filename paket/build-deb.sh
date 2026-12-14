@@ -74,6 +74,51 @@ EOF
 ln -sf /usr/lib/systemd/system/nordlicht-paketquelle.service \
   "$STAGE/etc/systemd/system/multi-user.target.wants/nordlicht-paketquelle.service"
 
+# Sicherheits-Grundeinstellungen bei jedem Start (T2-Quelle, HTTPS, ntfs-3g, Bluetooth)
+cat > "$STAGE/usr/lib/systemd/system/nordlicht-haerten.service" <<'EOF'
+[Unit]
+Description=Nordlicht OS: Sicherheits-Grundeinstellungen
+Before=apt-daily.service apt-daily-upgrade.service bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nordlicht-haerten
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ln -sf /usr/lib/systemd/system/nordlicht-haerten.service \
+  "$STAGE/etc/systemd/system/multi-user.target.wants/nordlicht-haerten.service"
+
+# Firewall: eingehend zu, ausgehend offen (Regeln: /usr/share/nordlicht/firewall.nft)
+mkdir -p "$STAGE/etc/nordlicht/firewall.d" "$STAGE/etc/systemd/system/sysinit.target.wants"
+cat > "$STAGE/etc/nordlicht/firewall.d/LIESMICH.txt" <<'EOF'
+Eigene Firewall-Freigaben als *.nft-Dateien hier ablegen, z.B. ssh.nft:
+  add rule inet nordlicht_firewall eingang tcp dport 22 accept
+Danach: sudo systemctl restart nordlicht-firewall
+Firewall ganz aus (nicht empfohlen): sudo systemctl disable --now nordlicht-firewall
+EOF
+cat > "$STAGE/usr/lib/systemd/system/nordlicht-firewall.service" <<'EOF'
+[Unit]
+Description=Nordlicht OS: Firewall (eingehend zu)
+DefaultDependencies=no
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /usr/share/nordlicht/firewall.nft
+ExecReload=/usr/sbin/nft -f /usr/share/nordlicht/firewall.nft
+ExecStop=/usr/sbin/nft delete table inet nordlicht_firewall
+
+[Install]
+WantedBy=sysinit.target
+EOF
+ln -sf /usr/lib/systemd/system/nordlicht-firewall.service \
+  "$STAGE/etc/systemd/system/sysinit.target.wants/nordlicht-firewall.service"
+
 # Aufräumen & Rechte
 find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
 find "$STAGE" -type d -exec chmod 0755 {} +
@@ -106,8 +151,8 @@ Maintainer: Nordlicht OS <andrei67x@users.noreply.github.com>
 Section: x11
 Priority: optional
 Installed-Size: $GROESSE
-Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, conky-all, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli
-Recommends: network-manager, libnotify-bin, flatpak, spice-vdagent
+Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, conky-all, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, apparmor
+Recommends: network-manager, libnotify-bin, flatpak, spice-vdagent, apparmor-profiles
 Homepage: https://github.com/andrei67x/nordlicht-os
 Description: Nordlicht OS – Desktop, Looks, Widgets und Werkzeuge
  Alles, was Nordlicht OS ausmacht: hanseatische Looks und Themes,
@@ -121,6 +166,13 @@ if [ "$1" = configure ]; then
   gtk-update-icon-cache -f -q /usr/share/icons/hicolor 2>/dev/null || true
   update-desktop-database -q /usr/share/applications 2>/dev/null || true
   fc-cache -s >/dev/null 2>&1 || true
+  # Im laufenden System sofort wirksam (beim ISO-Bau gibt es kein laufendes systemd)
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    systemctl start nordlicht-firewall.service >/dev/null 2>&1 || true
+    /usr/local/sbin/nordlicht-haerten >/dev/null 2>&1 || true
+    nmcli general reload conf >/dev/null 2>&1 || true
+  fi
 fi
 exit 0
 EOF
