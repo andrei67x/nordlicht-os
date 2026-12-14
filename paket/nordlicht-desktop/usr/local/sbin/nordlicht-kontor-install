@@ -39,6 +39,10 @@ for id in "$@"; do
       esac ;;
   esac
 done
+if (( ${#NAMEN[@]} == 0 )); then
+  echo "Nichts zu installieren – keine der Apps ist im Katalog (siehe --liste)." >&2
+  exit 2
+fi
 if [[ ${#FLAT[@]} -gt 0 ]]; then APT+=(flatpak xdg-desktop-portal-gtk); fi
 
 FEHLER=()

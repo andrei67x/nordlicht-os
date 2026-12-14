@@ -193,6 +193,16 @@ anpassen() {   # anpassen [erzwingen]
   echo "$bild" > "$ZUSTAND/bildschirme"
   if (( plank_neu )); then plank_neustarten; fi
 
+  # Desktop-Symbole wachsen mit der Textgröße (nur solange niemand sie selbst verstellt hat)
+  local symbol aktuell gemerkt
+  symbol=$(( (48 * xft / 96 + 2) / 4 * 4 ))
+  aktuell="$(xq -c xfce4-desktop -p /desktop-icons/icon-size)"
+  gemerkt="$(cat "$ZUSTAND/symbolgroesse" 2>/dev/null)"
+  if [[ -z "$aktuell" || "$aktuell" == "$gemerkt" || "$aktuell" == 48 ]] && [[ "$aktuell" != "$symbol" ]]; then
+    xq -c xfce4-desktop -p /desktop-icons/icon-size -n -t uint -s "$symbol" && log "Desktop-Symbole: ${aktuell:-–} -> $symbol"
+  fi
+  echo "$symbol" > "$ZUSTAND/symbolgroesse"
+
   hintergrund_neue_bildschirme
 
   # Widgets neu einpassen, wenn sich Bildschirm oder Skalierung geändert haben
@@ -249,7 +259,8 @@ status_text() {
   if [[ "$mw" =~ ^[0-9]+$ && "$mh" =~ ^[0-9]+$ ]] && (( mw >= 150 )); then
     zoll="$(awk -v a="$mw" -v b="$mh" 'BEGIN{printf " · %.1f″", sqrt(a*a+b*b)/25.4}' | tr . ,)"
   fi
-  echo "${name:-?}: ${bw:-?} × ${bh:-?}${zoll} → ${prozent} %"
+  local art="automatisch"; [[ "$SKALIERUNG" != auto ]] && art="fest eingestellt"
+  echo "Bildschirm: ${bw:-?} × ${bh:-?} Pixel${zoll}"$'\n'"Skalierung: ${prozent} % (${art})"
 }
 
 gui() {
@@ -262,7 +273,7 @@ gui() {
   done
   [[ "$VM_FENSTER" == true ]] && vm=TRUE || vm=FALSE
   aus="$("${YAD[@]}" --form --title="Bildschirm & Skalierung" --width=480 \
-    --text="<big><b>Bildschirm &amp; Skalierung 🖥️</b></big>\n$(status_text | sed 's/&/\&amp;/g')\n\nNordlicht passt Text, Menüleiste, Dock und Widgets automatisch an,\nsobald sich die Auflösung ändert." \
+    --text="<big><b>Bildschirm &amp; Skalierung 🖥️</b></big>\n$(status_text | sed 's/&/\&amp;/g')\n\nNordlicht passt Text, Menüleiste, Dock, Desktop-Symbole und Widgets\nautomatisch an, sobald sich die Auflösung ändert." \
     --field="Skalierung:CB" "$auswahl" \
     --field="In einer VM der Fenstergröße folgen:CHK" "$vm" \
     --button="Auflösung &amp; Bildschirme …:2" --button="Abbrechen:1" --button="Übernehmen:0" 2>/dev/null)"; rc=$?

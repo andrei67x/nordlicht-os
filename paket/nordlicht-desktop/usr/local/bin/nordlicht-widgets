@@ -301,7 +301,7 @@ einstellungen_gui() {
   [[ "$f" == aus ]] && C[FEIERTAGE]=aus || C[FEIERTAGE]=HH
   C[MENUE_WETTER]="${mw,,}"; C[MENUE_LAST]="${ml,,}"
   if [[ -n "$o" && "$o" != "${C[ORT_NAME]}" ]]; then
-    ort_setzen "$o" >/dev/null || "${YAD[@]}" --title="Ort" --text="„$o“ wurde nicht gefunden (oder kein Internet)." --button=OK:0
+    ort_setzen "$o" >/dev/null || "${YAD[@]}" --title="Ort" --text="„${o//&/&amp;}“ wurde nicht gefunden (oder kein Internet)." --button=OK:0
   fi
   return 0
 }
@@ -357,7 +357,12 @@ case "${1:-}" in
                      *) echo "Aufruf: --menueleiste wetter|last an|aus" >&2; exit 2 ;; esac
                    [[ "${3:-}" == an ]] && C[$k]=true || C[$k]=false
                    conf_schreiben; menueleiste_anwenden ;;
-  --widgets)       shift; C[WIDGETS]="$*"; conf_schreiben; starten ;;
+  --widgets)       shift; neu=()
+                   for w in "$@"; do
+                     [[ " $ALLE " == *" $w "* ]] && neu+=("$w") || echo "Unbekanntes Widget: $w (möglich: $ALLE)" >&2
+                   done
+                   (( ${#neu[@]} )) || exit 2
+                   C[WIDGETS]="${neu[*]}"; conf_schreiben; starten ;;
   --status)        laeuft && echo "Seitenleiste: läuft" || echo "Seitenleiste: aus"
                    for k in WIDGETS SEITE GROESSE ORT_NAME MENUE_WETTER MENUE_LAST; do echo "$k=${C[$k]}"; done ;;
   -h|--help)       sed -n '2,13p' "$0" ;;

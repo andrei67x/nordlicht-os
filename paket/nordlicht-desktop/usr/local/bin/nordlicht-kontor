@@ -23,7 +23,8 @@ installiert() {   # $1 Quelle, $2 Pakete
 # --- Schritt 1: Ladung ------------------------------------------------------
 PRESET="$("${YAD[@]}" --list --title="Kontor – Apps an Bord holen" \
   --text="<big><b>Moin! ⚓</b></big>\nWelche Ladung darf's sein? Im nächsten Schritt kannst du noch alles anpassen.\nAlles Open Source – Claude gibt's als Extra ganz unten in der Liste." \
-  --width=680 --height=380 --column=id:HD --column=Ladung --column="Was ist drin" \
+  --width=700 --height=330 --column=id:HD --column=Ladung --column="Was ist drin" \
+  --ellipsize=end --ellipsize-cols=3 --expand-column=3 \
   --print-column=1 --separator="" --button="Später:1" --button="Weiter:0" \
   jolle     "⛵  Jolle"           "Klein &amp; flink: PDF, Passwörter, Video, LocalSend" \
   kutter    "🚤  Kutter"          "Der Alltag: dazu Mail, Office, Fotos, Signal" \
@@ -49,7 +50,7 @@ done < "$KATALOG"
 
 AUSWAHL="$("${YAD[@]}" --list --checklist --title="Kontor – Ladeliste" \
   --text="Haken setzen oder entfernen. Mit <b>Strg+F</b> suchen." \
-  --width=980 --height=640 --search-column=3 \
+  --width=1000 --height=640 --search-column=3 --ellipsize=end --ellipsize-cols=4 --expand-column=4 \
   --column="An Bord:CHK" --column=Kategorie --column=App --column=Beschreibung --column=Status --column=id:HD \
   --print-column=6 --separator="" --button="Abbrechen:1" --button="Installieren:0" \
   "${ROWS[@]}" 2>/dev/null)" || exit 0

@@ -28,6 +28,8 @@ Optional:
   WIDGET_LINIE=   Farbige Linie oben an jeder Karte (leer = keine, Hafen: Messing)
   WIDGET_RAND=    Heller Rand 0.0 – 1.0 (Glas-Effekt), WIDGET_RADIUS= Eckenrundung in px
   WIDGET_SCHRIFT= Schriftfamilie der Widgets (leer = wie FONT)
+  DESKTOP_TEXT=   Farbe der Beschriftung von Desktop-Symbolen, z.B. #1f2f36 für helle
+                  Hintergründe (leer = weiß mit Schatten)
 
 Eigene Looks:  ~/.local/share/nordlicht/looks/   (gleiche ID überschreibt einen System-Look)
 Systemweit:    /usr/share/nordlicht/looks/       (z.B. über ein Extra im Build-Kit)

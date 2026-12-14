@@ -47,6 +47,9 @@ if [[ ! -f "$STATE/kuerzel-gesetzt" ]]; then
   touch "$STATE/kuerzel-gesetzt"
 fi
 
+# Lesbarkeits-Regeln des aktiven Looks (Menüleiste, Kästchen, Desktop-Schrift)
+nordlicht-look --stil >/dev/null 2>&1
+
 # --- Begrüßung ------------------------------------------------------------
 # Mit Persistenz: Willkommen-Fenster genau einmal (allererster Start), danach nie
 # wieder von selbst – nur über das ⓘ im Dock oder das Menü.

@@ -5,6 +5,7 @@
 #   nordlicht-look --liste               alle verfügbaren Looks
 #   nordlicht-look --anwenden ID         hanse, nacht, speicherstadt, ostsee, hafen, sorbet, polarnacht, klassik
 #   nordlicht-look --speichern "Name"    aktuellen Look als eigenes Preset sichern
+#   nordlicht-look --stil                Lesbarkeit (Menüleiste, Kästchen, Desktop-Schrift) auffrischen
 #   nordlicht-look --importieren DATEI   .look-Datei übernehmen
 #   nordlicht-look --exportieren ID ZIEL .look-Datei weitergeben
 #   (nordlicht-theme list/set ID geht auch – Befehle aus dem Paket „Nordlicht-Themes“)
@@ -18,7 +19,7 @@ SYS_DIR=/usr/share/nordlicht/looks
 USER_DIR="$HOME/.local/share/nordlicht/looks"
 STATE="$HOME/.config/nordlicht/look"
 YAD=(yad --center --window-icon=preferences-desktop-theme --borders=14 --name=nordlicht-looks --class=NordlichtLooks)
-SCHLUESSEL="NAME BESCHREIBUNG REIHENFOLGE GTK_THEME WM_THEME ICON_THEME CURSOR_THEME FONT FONT_ERSATZ WALLPAPER PANEL_FARBE PANEL_DECKKRAFT PANEL_DUNKEL DOCK_THEME DUNKEL TERMINAL_VORDERGRUND TERMINAL_HINTERGRUND TERMINAL_CURSOR TERMINAL_PALETTE VORSCHAU WIDGET_KARTE WIDGET_DECKKRAFT WIDGET_TEXT WIDGET_GEDAEMPFT WIDGET_AKZENT WIDGET_LINIE WIDGET_RAND WIDGET_RADIUS WIDGET_SCHRIFT"
+SCHLUESSEL="NAME BESCHREIBUNG REIHENFOLGE GTK_THEME WM_THEME ICON_THEME CURSOR_THEME FONT FONT_ERSATZ WALLPAPER PANEL_FARBE PANEL_DECKKRAFT PANEL_DUNKEL DOCK_THEME DUNKEL TERMINAL_VORDERGRUND TERMINAL_HINTERGRUND TERMINAL_CURSOR TERMINAL_PALETTE VORSCHAU WIDGET_KARTE WIDGET_DECKKRAFT WIDGET_TEXT WIDGET_GEDAEMPFT WIDGET_AKZENT WIDGET_LINIE WIDGET_RAND WIDGET_RADIUS WIDGET_SCHRIFT DESKTOP_TEXT"
 TERM_MARKE="$HOME/.config/nordlicht/look-terminal"
 
 declare -A L
@@ -103,6 +104,42 @@ hex_rgb() {   # #rrggbb -> "r g b" als 0..1 (ohne bc, nur Bash + awk)
     'BEGIN { printf "%.3f %.3f %.3f", r/255, g/255, b/255 }'
 }
 
+# Menüleiste: auf hellen Panelfarben dunkle Schrift (das GTK-Theme liefert sonst helle)
+CSS="$HOME/.config/gtk-3.0/gtk.css"
+panel_schrift() {   # gibt 0 zurück, wenn sich etwas geändert hat
+  local neu="" alt="" hell
+  if [[ "${L[PANEL_FARBE]}" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+    hell="$(hex_rgb "${L[PANEL_FARBE]}" | awk '{ printf "%d", ((0.2126*$1 + 0.7152*$2 + 0.0722*$3) > 0.6) }')"
+    [[ "$hell" == 1 ]] && neu='.xfce4-panel, .xfce4-panel label, .xfce4-panel button { color: #1d2730; }'
+  fi
+  # Leere Kästchen in Listen sind in manchen Themes kaum zu sehen – Rand in Textfarbe
+  [[ -n "$neu" ]] && neu+=$'\n'
+  neu+="treeview check:not(:checked), checkbutton check:not(:checked) { border: 1px solid alpha(currentColor, 0.55); border-radius: 3px; }"
+  [[ -f "$CSS" ]] && alt="$(sed -n '/nordlicht-look:anfang/,/nordlicht-look:ende/p' "$CSS")"
+  local block=""
+  [[ -n "$neu" ]] && block="/* nordlicht-look:anfang – wird von nordlicht-look verwaltet */"$'\n'"$neu"$'\n'"/* nordlicht-look:ende */"
+  [[ "$alt" == "$block" ]] && return 1
+  mkdir -p "$(dirname "$CSS")"
+  touch "$CSS"
+  sed -i '/nordlicht-look:anfang/,/nordlicht-look:ende/d' "$CSS"
+  [[ -n "$block" ]] && printf '%s\n' "$block" >> "$CSS"
+  [[ -s "$CSS" ]] || rm -f "$CSS"
+  return 0
+}
+
+# Beschriftung der Desktop-Symbole: auf hellen Hintergründen dunkel
+desktop_schrift() {
+  if [[ "${L[DESKTOP_TEXT]}" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+    local r g b
+    read -r r g b <<<"$(hex_rgb "${L[DESKTOP_TEXT]}")"
+    xq -c xfce4-desktop -p /desktop-icons/label-text-color -n -a \
+      -t double -s "$r" -t double -s "$g" -t double -s "$b" -t double -s 1
+    xq -c xfce4-desktop -p /desktop-icons/use-custom-label-text-color -n -t bool -s true
+  else
+    xq -c xfce4-desktop -p /desktop-icons/use-custom-label-text-color -n -t bool -s false
+  fi
+}
+
 anwenden() {
   local id="$1" f
   f="$(datei_fuer "$id")"; [[ -n "$f" ]] || fail "Look '$id' gibt es nicht (nordlicht-look --liste)"
@@ -130,6 +167,10 @@ anwenden() {
     xq -c xfce4-panel -p /panels/panel-1/background-style -n -t uint -s 0
   fi
   xq -c xfce4-panel -p /panels/dark-mode -n -t bool -s "${L[PANEL_DUNKEL]:-false}"
+  if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then
+    (xfce4-panel -r >/dev/null 2>&1 &)
+  fi
+  desktop_schrift
 
   # Hintergrund auf allen Bildschirmen und Arbeitsflächen
   if [[ -f "${L[WALLPAPER]}" ]]; then
@@ -185,6 +226,10 @@ speichern() {
   fi
   mon="$(xrandr --listmonitors 2>/dev/null | awk 'NR==2 {print $NF}')"
   wall="$(xq -c xfce4-desktop -p "/backdrop/screen0/monitor${mon}/workspace0/last-image")"
+  # Widget-Stil, Desktop-Beschriftung und Ersatzschrift vom bisherigen Look mitnehmen
+  # (vorher lesen – beim Überschreiben desselben Looks wäre die Datei sonst schon leer)
+  local alt mitnehmen=""; alt="$(datei_fuer "$(aktiv)")"
+  [[ -n "$alt" ]] && mitnehmen="$(grep -E '^(WIDGET_[A-Z]+|DESKTOP_TEXT|FONT_ERSATZ)=' "$alt")"
   cat > "$ziel" <<EOF
 # Eigener Nordlicht-Look, gespeichert am $(date +%d.%m.%Y)
 NAME=⭐ $name
@@ -209,9 +254,7 @@ EOF
       echo "TERMINAL_PALETTE=$(xq -c xfce4-terminal -p /color-palette)"
     } >> "$ziel"
   fi
-  # Widget-Stil vom bisherigen Look mitnehmen
-  local alt; alt="$(datei_fuer "$(aktiv)")"
-  [[ -n "$alt" ]] && grep -E '^WIDGET_' "$alt" >> "$ziel"
+  [[ -n "$mitnehmen" ]] && printf '%s\n' "$mitnehmen" >> "$ziel"
   echo "$id" > "$STATE"
   echo "Gespeichert: $ziel"
 }
@@ -267,10 +310,15 @@ case "${1:-}" in
                      s="ok"; theme_da "${L[GTK_THEME]}" || s="Theme fehlt"; [[ "$id" == "$(aktiv)" ]] && s="aktiv"
                      printf '%-16s %-26s %s\n' "$id" "${L[NAME]}" "$s"; done ;;
   --anwenden)      anwenden "${2:-}" ;;
+  --stil)          f="$(datei_fuer "$(aktiv)")"   # Lesbarkeits-Regeln des aktiven Looks auffrischen (Login)
+                   [[ -n "$f" ]] || exit 0
+                   lies_look "$f"
+                   if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then (xfce4-panel -r >/dev/null 2>&1 &); fi
+                   desktop_schrift ;;
   --speichern)     speichern "${2:-}" ;;
   --importieren)   importieren "${2:-}" ;;
   --exportieren)   f="$(datei_fuer "${2:-}")"; [[ -n "$f" && -n "${3:-}" ]] || fail "Aufruf: --exportieren ID ZIEL"
                    cp "$f" "$3" && echo "Exportiert nach $3" ;;
-  -h|--help)       sed -n '2,13p' "$0" ;;
+  -h|--help)       sed -n '2,14p' "$0" ;;
   *)               fail "Unbekannte Option: $1 (siehe --help)" ;;
 esac

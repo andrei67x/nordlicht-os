@@ -4,6 +4,6 @@ Name=Willkommen
 Name[en]=Welcome
 Comment=Erste Schritte mit Nordlicht OS
 Exec=/usr/local/bin/nordlicht-willkommen
-Icon=help-about
+Icon=nordlicht
 Categories=System;Settings;
 StartupWMClass=NordlichtWillkommen
