@@ -314,7 +314,9 @@ case "${1:-}" in
                    [[ -n "$f" ]] || exit 0
                    lies_look "$f"
                    if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then (xfce4-panel -r >/dev/null 2>&1 &); fi
-                   desktop_schrift ;;
+                   desktop_schrift
+                   # Terminalfarben des Looks, falls noch nie gesetzt (frischer Stick, Standard-Look)
+                   [[ -f "$TERM_MARKE" || "$(xq -c xfce4-terminal -p /color-use-theme)" == false ]] || terminal_farben ;;
   --speichern)     speichern "${2:-}" ;;
   --importieren)   importieren "${2:-}" ;;
   --exportieren)   f="$(datei_fuer "${2:-}")"; [[ -n "$f" && -n "${3:-}" ]] || fail "Aufruf: --exportieren ID ZIEL"
