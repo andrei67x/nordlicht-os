@@ -11,7 +11,9 @@ STATE="$HOME/.config/nordlicht"
 mkdir -p "$STATE"
 YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-kontor --class=NordlichtKontor)
 
-persist_on() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; }
+# shellcheck disable=SC1091
+. /usr/local/lib/nordlicht/modus.sh
+persist_on() { nl_speichert; }   # fest installiert speichert Nordlicht immer
 md() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<<"$1"; }
 installiert() {   # $1 Quelle, $2 Pakete
   case "$1" in

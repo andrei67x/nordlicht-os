@@ -16,7 +16,9 @@ LOG="$CACHE/aktualisieren.log"
 YAD=(yad --center --window-icon=system-software-update --borders=12 --name=nordlicht-update --class=NordlichtUpdate)
 mkdir -p "$CACHE"
 
-persistenz() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; }
+# shellcheck disable=SC1091
+. /usr/local/lib/nordlicht/modus.sh
+persistenz() { nl_speichert; }   # fest installiert speichert Nordlicht immer
 
 # shellcheck disable=SC2120
 als_root() {   # sudo ohne Passwort (Live-Benutzer), sonst grafische Abfrage

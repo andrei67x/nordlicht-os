@@ -61,5 +61,6 @@ if journalctl -k -b --no-pager 2>/dev/null | grep -qiE 'brcmfmac.*(Firmware: |fi
 else
   echo "Firmware kopiert. Falls WLAN noch fehlt: einmal neu starten."
 fi
-grep -q persistence /proc/cmdline && [[ -d /run/live/persistence ]] && [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]] \
+. /usr/local/lib/nordlicht/modus.sh
+nl_speichert \
   || echo "Hinweis: Ohne Persistenz ist die Firmware nach dem Neustart wieder weg."

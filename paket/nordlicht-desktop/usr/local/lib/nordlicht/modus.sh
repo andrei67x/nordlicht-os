@@ -3,6 +3,7 @@
 #   nl_ist_live            vom USB-Stick (Live-System)
 #   nl_ist_installiert     fest installiert (z.B. auf der Mac-SSD neben macOS)
 #   nl_persistenz_aktiv    Live-System speichert Änderungen auf dem Stick
+#   nl_speichert           Änderungen bleiben erhalten (installiert oder mit Persistenz)
 #   nl_bootpartition       Gerät der Boot-Partition NLBOOT auf dem Start-Stick (leer = keine)
 #   nl_kernel_tauschbar    neue Kernel werden auch wirklich gestartet
 #   nl_modus               live | live-persistenz | installiert
@@ -32,6 +33,10 @@ nl_bootpartition() {
   nl_ist_live || return 1
   stick="$(nl_stick)" || return 1
   lsblk -lnpo NAME,LABEL "$stick" 2>/dev/null | awk '$2=="NLBOOT"{print $1; exit}'
+}
+
+nl_speichert() {   # bleibt nach dem Neustart erhalten? (installiert oder Stick mit Persistenz)
+  nl_ist_installiert || nl_persistenz_aktiv
 }
 
 nl_kernel_tauschbar() {

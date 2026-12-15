@@ -125,6 +125,7 @@ if [[ $DESKTOP -eq 1 ]]; then
   echo "Schlüsselbund nach einem Passwort – dort sicher gespeichert bleibt deine Anmeldung."
 fi
 [[ $COWORK -eq 1 ]] && echo "Cowork: Einmal ab- und wieder anmelden (kvm-Gruppe)."
-grep -q persistence /proc/cmdline && [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]] \
+. /usr/local/lib/nordlicht/modus.sh
+nl_speichert \
   || echo "⚠️  Ohne Persistenz ist alles nach dem Neustart wieder weg."
 [[ ${#FEHLER[@]} -eq 0 ]]
