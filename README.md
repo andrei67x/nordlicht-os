@@ -132,7 +132,26 @@ Das **Willkommen-Fenster** begrüßt dich mit einem „Moin!“. Später erreich
    Das Tool liest sie direkt von deiner macOS-Partition. Mit Persistenz ist das nur einmal nötig.
    - Ist **FileVault** aktiv, wähle Option 2 (Download der macOS-Recovery bei Apple). Dafür brauchst du kurz
      Internet, z.B. per USB-Tethering vom Handy oder per Ethernet-Adapter.
-3. **Neu starten.** Mit aktiver Persistenz öffnet sich jetzt das **⚓ Kontor** zur App-Auswahl.
+3. **Neu starten.** Mit aktiver Persistenz startet jetzt der **🧭 Einrichtungsassistent** (siehe unten).
+
+### 🧭 Einrichtungsassistent
+
+Wie bei macOS nach dem Auspacken führt ein Assistent im Vollbild Schritt für Schritt durch die Einrichtung:
+
+| Schritt | Was passiert |
+|---|---|
+| 🌍 **Sprache** | Deutsch, Englisch, Rumänisch, Französisch, Spanisch, Italienisch, Niederländisch, Polnisch – auch der Assistent selbst wechselt auf Englisch |
+| ⌨️ **Tastatur & Trackpad** | Layout (Mac-Varianten zuerst), Tippen zum Klicken, natürliches Scrollen, Tempo – wirkt sofort zum Ausprobieren |
+| 📶 **WLAN** | Netz wählen, Passwort eingeben; auf T2-Macs ohne WLAN-Firmware gibt es den Knopf zum Holen |
+| 👤 **Konto** *(SSD)* / 🔑 **Passwort** *(Stick)* | Auf der SSD legst du hier dein Admin-Konto an, auf dem Stick das Passwort für Anmeldung & `sudo` |
+| 🎨 **Look** | Alle Looks mit Vorschau, dazu hell/dunkel/automatisch |
+| 🔒 **Updates & Datenschutz** | Automatische Sicherheitsupdates, Widgets und Wetter-Ort |
+| ⚓ **Apps** | Auswahl aus dem Kontor-Katalog mit den Vorlagen Jolle, Kutter und Lotse |
+
+- **Stick:** erscheint einmal beim ersten Start mit Persistenz (ersetzt Absichern-Dialog und Willkommen-Fenster).
+- **SSD:** nach der Installation startet Nordlicht direkt im Assistenten. Erst danach gibt es ein
+  Benutzerkonto; das vorübergehende Einrichtungskonto wird anschließend gelöscht.
+- Alles lässt sich später ändern: Looks, Widgets, Kontor und Einstellungen findest du im Menü.
 
 ### Tastenkürzel
 | Kürzel | Aktion |
@@ -163,13 +182,15 @@ Beim Einschalten wählst du mit gedrückter **⌥ (Option)**-Taste; ohne ⌥ sta
 **2. Vom Stick installieren**
 1. Vom Nordlicht-Stick starten → *Willkommen → 💻 Auf die Mac-SSD installieren*
    (oder Startmenü → *Auf die Mac-SSD installieren*).
-2. Name, Benutzername und Passwort eingeben. Das Passwort entschlüsselt beim Start die SSD-Partition
-   und ist gleichzeitig dein Anmeldepasswort. **Vergessen = Daten weg.**
-3. Auf Wunsch übernimmt der Installer deine Dateien & Einstellungen vom Stick (samt WLAN-Zugängen und
+2. Ein Passwort für die Verschlüsselung festlegen – du gibst es bei jedem Start ein.
+   **Vergessen = Daten weg.**
+3. Auf Wunsch nimmt der Installer deine Dateien & Einstellungen vom Stick mit (samt WLAN-Zugängen und
    Kontor-Apps). Das Kopieren dauert 10–30 Minuten.
 
 **3. Starten:** Neu starten, **⌥** halten und den Eintrag **„EFI Boot“ der internen SSD** wählen
-(nicht den des Sticks).
+(nicht den des Sticks). Nach dem Verschlüsselungs-Passwort startet der
+[Einrichtungsassistent](#-einrichtungsassistent): Dort legst du dein Konto an und wählst Sprache,
+Tastatur, WLAN, Look und Apps. Mitgenommene Dateien vom Stick landen in diesem Konto.
 
 **So bleibt macOS sicher:**
 - Der Installer nimmt **nur** die Partition namens `NORDLICHT` (FAT/ExFAT, mind. 20 GB, interne SSD).
@@ -272,7 +293,7 @@ Technik: Die Seitenleiste ist ein einzelnes [Conky](https://github.com/brndnmtth
 
 ## ⚓ Das Kontor – Apps an Bord holen
 
-Beim ersten Start **mit Persistenz** öffnet sich das Kontor automatisch. Später findest du es im Dock oder im Willkommen-Fenster.
+Beim ersten Start **mit Persistenz** wählst du Apps direkt im Einrichtungsassistenten. Später findest du das Kontor im Dock oder im Willkommen-Fenster.
 
 1. **Ladung wählen:**
 
@@ -359,7 +380,7 @@ ohne Rückfrage – praktisch zum Ausprobieren, nach dem Neustart ist alles wied
 | Schutz | Was passiert |
 |---|---|
 | 🔐 **Verschlüsselte Persistenz** | „Persistenz einrichten“ legt die Partition mit **LUKS2** an. Beim Start fragt Nordlicht nach der Passphrase (deutsche Mac-Tastatur, auch die interne T2-Tastatur). Ohne sie ist ein verlorener Stick nicht lesbar. **Vergessen = Daten weg.** |
-| 🔑 **Passwort** | Beim ersten Start mit Persistenz erscheint *Passwort & Bildschirmsperre*: danach fragen Anmeldung, `sudo`, Updates und Kontor nach dem Passwort. |
+| 🔑 **Passwort** | Beim ersten Start mit Persistenz fragt der Einrichtungsassistent danach (später: *Passwort & Bildschirmsperre*): danach fragen Anmeldung, `sudo`, Updates und Kontor nach dem Passwort. |
 | 🖥️ **Bildschirmsperre** | sperrt beim Zuklappen, im Ruhezustand und nach 5–30 Minuten Inaktivität. |
 | 🧱 **Firewall** | eingehend zu, ausgehend offen; LocalSend & Syncthing nur aus dem Heimnetz. Eigene Freigaben: `/etc/nordlicht/firewall.d/*.nft` |
 | 📦 **Paketquellen** | Nordlicht-Updates signiert; die T2-Quelle darf nur T2-Pakete liefern (Signed-By + Pinning); Debian über HTTPS. |

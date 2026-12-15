@@ -190,7 +190,7 @@ Maintainer: Nordlicht OS <andrei67x@users.noreply.github.com>
 Section: x11
 Priority: optional
 Installed-Size: $GROESSE
-Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, conky-all, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit
+Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, conky-all, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit, python3-gi, gir1.2-gtk-3.0, xinput, x11-xkb-utils
 Recommends: network-manager, libnotify-bin, flatpak, spice-vdagent
 Homepage: https://github.com/andrei67x/nordlicht-os
 Description: Nordlicht OS – Desktop, Looks, Widgets und Werkzeuge

@@ -178,6 +178,14 @@ if (( RC == 0 )) && nl_ist_installiert; then
     [[ -f "$f" ]] && grep -qi '^Hidden=true' "$f" && rm -f "$f" && echo "  Bildschirmsperre für $(cut -d/ -f3 <<<"$f") wieder aktiv."
   done
 fi
+# Im Einrichtungsassistenten gewählt, aber damals ohne Internet: automatische Sicherheitsupdates nachholen
+if (( RC == 0 )) && [[ "$(cat /etc/nordlicht/auto-updates 2>/dev/null)" == an ]] \
+   && ! dpkg-query -W -f='${Status}' unattended-upgrades 2>/dev/null | grep -q 'install ok installed'; then
+  schritt "Automatische Sicherheitsupdates einschalten"
+  apt-get -y "${APT_OPT[@]}" install unattended-upgrades \
+    && printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades \
+    && echo "  ✓ Sicherheitsupdates werden ab jetzt täglich automatisch eingespielt."
+fi
 if [[ -n "$(nl_bootpartition 2>/dev/null)" ]]; then
   schritt "Boot-Partition des Sticks"
   /usr/local/sbin/nordlicht-bootpartition --sync || echo "  ⚠ Boot-Partition ließ sich nicht abgleichen."

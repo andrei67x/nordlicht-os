@@ -10,10 +10,13 @@
 #
 #   nordlicht-installieren-root --suchen
 #       listet passende Partitionen: GERÄT|GRÖSSE_GB|LAUFWERK|LABEL|FORMAT
-#   nordlicht-installieren-root --partition /dev/nvme0n1p3 --benutzer NAME \
-#       --passwort-datei DATEI [--voller-name "…"] [--rechner NAME] [--dateien-uebernehmen VON] [--ja]
+#   nordlicht-installieren-root --partition /dev/nvme0n1p3 --passwort-datei DATEI \
+#       [--benutzer NAME [--voller-name "…"]] [--rechner NAME] [--dateien-uebernehmen VON] [--ja]
 #
-# Das Passwort (mind. 8 Zeichen) gilt für die Anmeldung und die Verschlüsselung.
+# Das Passwort (mind. 8 Zeichen) verschlüsselt die SSD (Abfrage beim Starten).
+# Ohne --benutzer startet das installierte System mit dem Einrichtungsassistenten
+# (Konto, Sprache, Tastatur, WLAN, Look …) – wie bei macOS nach dem Auspacken.
+# Mit --benutzer wird das Konto sofort angelegt (gleiches Passwort wie die Verschlüsselung).
 # Die Passwort-Datei wird sofort nach dem Lesen gelöscht.
 set -euo pipefail
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
@@ -92,8 +95,14 @@ if [[ -n "$PWDATEI" ]]; then
 fi
 
 [[ -n "$PART" && -b "$PART" ]] || fail "Keine gültige Partition angegeben."
-[[ "$BENUTZER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "Ungültiger Benutzername (klein, ohne Leerzeichen)."
-case "$BENUTZER" in root|daemon|bin|sys|nobody|lightdm) fail "Dieser Benutzername ist reserviert." ;; esac
+EINRICHTUNG=0
+if [[ -z "$BENUTZER" ]]; then
+  EINRICHTUNG=1
+else
+  [[ "$BENUTZER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "Ungültiger Benutzername (klein, ohne Leerzeichen)."
+  case "$BENUTZER" in root|daemon|bin|sys|nobody|lightdm|nl-einrichtung) fail "Dieser Benutzername ist reserviert." ;; esac
+fi
+[[ -z "$UEBERNEHMEN" || "$UEBERNEHMEN" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "Ungültiger Benutzer bei --dateien-uebernehmen."
 [[ "$RECHNER" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || fail "Ungültiger Rechnername."
 (( ${#PW} >= 8 )) || fail "Passwort zu kurz (mindestens 8 Zeichen)."
 [[ "$PW" != *$'\n'* ]] || fail "Passwort darf keinen Zeilenumbruch enthalten."
@@ -173,7 +182,7 @@ Nordlicht OS – Installation neben macOS
 
   Laufwerk:    $DISK (${MODELL:-intern})
   Partition:   $PART  „NORDLICHT“, ${GROESSE_GB} GB  → wird gelöscht und neu aufgeteilt
-  Benutzer:    $BENUTZER ($VOLLNAME), Rechner „$RECHNER“
+  Konto:       $( (( EINRICHTUNG )) && echo "wird beim ersten Start im Einrichtungsassistenten angelegt" || echo "$BENUTZER ($VOLLNAME), Rechner „$RECHNER“")
   Verschlüsselt mit deinem Passwort (LUKS2)
   macOS und alle anderen Partitionen bleiben unberührt.
 EOF
@@ -253,6 +262,7 @@ done
 
 # --- 2. Formatieren & verschlüsseln --------------------------------------------
 schritt "Formatieren & verschlüsseln (das dauert einen Moment)"
+wipefs -a -q "$P_EFI" "$P_BOOT" "$P_ROOT" 2>/dev/null || true   # Reste früherer Installationen
 mkfs.vfat -F 32 -n NLEFI "$P_EFI" >/dev/null
 mkfs.ext4 -q -F -L nordlicht-boot "$P_BOOT"
 printf '%s' "$PW" | cryptsetup luksFormat --batch-mode --type luks2 --pbkdf argon2id \
@@ -327,16 +337,46 @@ cat > "$ZIEL/etc/crypttab" <<EOF
 nordlicht-root UUID=$U_LUKS none        luks,discard,initramfs
 EOF
 
-# Benutzerkonto
+im passwd -l root >/dev/null 2>&1 || true
+# Bildschirmsperre an (auf dem Stick war sie ohne Passwort abgeschaltet)
+rm -f "$ZIEL/etc/skel/.config/autostart/light-locker.desktop"
+mkdir -p "$ZIEL/etc/nordlicht" "$ZIEL/var/lib/nordlicht"
+if (( EINRICHTUNG )); then
+  # Ersteinrichtung beim ersten Start: Einrichtungskonto ohne Passwort, das nur den
+  # Assistenten startet und nur dessen Root-Helfer aufrufen darf. Der Assistent legt das
+  # richtige Konto an und löscht danach das Einrichtungskonto samt dieser Einstellungen.
+  schritt "Ersteinrichtung vorbereiten"
+  EG=""
+  for g in audio video input render netdev plugdev; do grep -q "^$g:" "$ZIEL/etc/group" && EG+="${EG:+,}$g"; done
+  im useradd -r -m -d /var/lib/nordlicht-einrichtung -s /bin/bash -c "Nordlicht Einrichtung" ${EG:+-G "$EG"} nl-einrichtung
+  im passwd -l nl-einrichtung >/dev/null   # Anmeldung nur automatisch, nie per Passwort
+  printf '# Nordlicht OS – nur während der Ersteinrichtung (danach gelöscht)\nnl-einrichtung ALL=(root) NOPASSWD: /usr/local/sbin/nordlicht-einrichtung-root\n' > "$ZIEL/etc/sudoers.d/nordlicht-einrichtung"
+  chmod 0440 "$ZIEL/etc/sudoers.d/nordlicht-einrichtung"
+  visudo -cqf "$ZIEL/etc/sudoers.d/nordlicht-einrichtung" || fail "sudo-Regel für die Einrichtung ungültig."
+  install -D -m 0644 /usr/share/nordlicht/einrichtung/nordlicht-einrichtung.desktop "$ZIEL/usr/share/xsessions/nordlicht-einrichtung.desktop"
+  mkdir -p "$ZIEL/etc/lightdm/lightdm.conf.d"
+  printf '# Nordlicht OS – Ersteinrichtung (wird danach gelöscht)\n[Seat:*]\nautologin-user=nl-einrichtung\nautologin-user-timeout=0\nautologin-session=nordlicht-einrichtung\n' \
+    > "$ZIEL/etc/lightdm/lightdm.conf.d/80-nordlicht-einrichtung.conf"
+  date '+%Y-%m-%d %H:%M' > "$ZIEL/etc/nordlicht/einrichtung-aktiv"
+  if [[ -n "$UEBERNEHMEN" && -d "/home/$UEBERNEHMEN" ]]; then
+    schritt "Deine Dateien & Einstellungen mitnehmen"
+    mkdir -p "$ZIEL/var/lib/nordlicht/uebernahme/home"
+    chmod 0700 "$ZIEL/var/lib/nordlicht/uebernahme"
+    rsync -aHAX --info=progress2 \
+      --exclude='.cache/' --exclude='.local/share/Trash/' --exclude='.config/autostart/light-locker.desktop' \
+      --exclude='Partitionstabelle-vor-Nordlicht-*.gpt' \
+      "/home/$UEBERNEHMEN/" "$ZIEL/var/lib/nordlicht/uebernahme/home/" || true
+    echo "$UEBERNEHMEN" > "$ZIEL/var/lib/nordlicht/uebernahme/benutzer"
+    echo "  Sie landen beim Einrichten im neuen Konto."
+  fi
+else
 GRUPPEN=""
 for g in sudo adm cdrom audio dip video plugdev users netdev bluetooth lpadmin scanner render input; do
   grep -q "^$g:" "$ZIEL/etc/group" && GRUPPEN+="${GRUPPEN:+,}$g"
 done
 im useradd -m -s /bin/bash -c "$VOLLNAME" -G "$GRUPPEN" "$BENUTZER"
 printf '%s:%s\n' "$BENUTZER" "$PW" | im chpasswd
-im passwd -l root >/dev/null 2>&1 || true
-# Bildschirmsperre an (auf dem Stick war sie ohne Passwort abgeschaltet)
-rm -f "$ZIEL/etc/skel/.config/autostart/light-locker.desktop" "$ZIEL/home/$BENUTZER/.config/autostart/light-locker.desktop"
+rm -f "$ZIEL/home/$BENUTZER/.config/autostart/light-locker.desktop"
 if [[ -n "$UEBERNEHMEN" && -d "/home/$UEBERNEHMEN" ]]; then
   schritt "Deine Dateien & Einstellungen übernehmen"
   rsync -aHAX --info=progress2 \
@@ -348,13 +388,13 @@ if [[ -n "$UEBERNEHMEN" && -d "/home/$UEBERNEHMEN" ]]; then
 fi
 im chown -R "$BENUTZER:$BENUTZER" "/home/$BENUTZER"
 chmod 0750 "$ZIEL/home/$BENUTZER"
-
-# Nordlicht-Merker: installiert, Sicherheit ist eingerichtet, Begrüßung war schon
-mkdir -p "$ZIEL/etc/nordlicht" "$ZIEL/var/lib/nordlicht"
-{ echo "DATUM=$(date '+%Y-%m-%d %H:%M')"; echo "PAKET=$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"; echo "ART=neben-macos"; } > "$ZIEL/etc/nordlicht/installiert"
 date '+%Y-%m-%d %H:%M' > "$ZIEL/var/lib/nordlicht/sicherheit-eingerichtet"
+fi
+
+# Nordlicht-Merker: installiert, Begrüßung übernimmt der Assistent bzw. war schon
+{ echo "DATUM=$(date '+%Y-%m-%d %H:%M')"; echo "PAKET=$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"; echo "ART=neben-macos"; } > "$ZIEL/etc/nordlicht/installiert"
 date '+%Y-%m-%d %H:%M' > "$ZIEL/var/lib/nordlicht/willkommen-gezeigt"
-rm -f "$ZIEL/var/lib/nordlicht/kernel-problem"
+rm -f "$ZIEL/var/lib/nordlicht/kernel-problem" "$ZIEL/var/lib/nordlicht/einrichtung-fertig"
 
 # Kernel: Haltemarken weg, der Kernel des ISOs darf später wie jeder andere gehen
 for p in $(im apt-mark showhold 2>/dev/null); do im apt-mark unhold "$p" >/dev/null; done
@@ -411,6 +451,7 @@ cat <<EOF
   So startest du es:
    1. Mac neu starten und dabei die ⌥ (Option)-Taste gedrückt halten.
    2. Den Eintrag „EFI Boot“ der internen SSD wählen (nicht den USB-Stick).
-   3. Beim Start nach dem Passwort fragen lassen, dann mit „$BENUTZER“ anmelden.
+   3. Beim Start das Passwort eingeben (entsperrt die SSD).
+   4. $( (( EINRICHTUNG )) && echo "Der Einrichtungsassistent führt dich durch Konto, WLAN, Look & Co." || echo "Mit „$BENUTZER“ anmelden.")
   Ohne ⌥ startet der Mac wie gewohnt macOS. Den USB-Stick kannst du danach abziehen.
 EOF

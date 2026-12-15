@@ -47,6 +47,21 @@ if [[ ! -f "$STATE/kuerzel-gesetzt" ]]; then
   touch "$STATE/kuerzel-gesetzt"
 fi
 
+# --- Vorgaben aus dem Einrichtungsassistenten (SSD: einmal für das neue Konto) ---
+if [[ -f /etc/nordlicht/einrichtung.conf && ! -f "$STATE/einrichtung-angewendet" ]]; then
+  E_LOOK="$(sed -n 's/^LOOK=//p' /etc/nordlicht/einrichtung.conf)"
+  E_MODUS="$(sed -n 's/^MODUS=//p' /etc/nordlicht/einrichtung.conf)"
+  E_WIDGETS="$(sed -n 's/^WIDGETS=//p' /etc/nordlicht/einrichtung.conf)"
+  E_ORT="$(sed -n 's/^ORT=//p' /etc/nordlicht/einrichtung.conf)"
+  touch "$STATE/einrichtung-angewendet"
+  if [[ -n "$E_LOOK" ]]; then
+    nordlicht-look --anwenden "$E_LOOK" >/dev/null 2>&1
+    [[ -n "$E_MODUS" && "$E_MODUS" != auto ]] && nordlicht-look --modus "$E_MODUS" >/dev/null 2>&1
+  fi
+  [[ -n "$E_ORT" ]] && nordlicht-widgets --ort "$E_ORT" >/dev/null 2>&1
+  [[ "$E_WIDGETS" == aus ]] && nordlicht-widgets --aus >/dev/null 2>&1
+fi
+
 # Lesbarkeits-Regeln des aktiven Looks (Menüleiste, Kästchen, Desktop-Schrift)
 nordlicht-look --stil >/dev/null 2>&1
 
@@ -76,8 +91,20 @@ if ! persist_on; then
   exit 0
 fi
 
-# Mit Persistenz, aber noch ohne Passwort: absichern anbieten (bis eingerichtet oder „Später“)
-if [[ "$(nordlicht-sicherheit --status 2>/dev/null)" == offen ]]; then
+# Allererster Start eines Sticks mit Persistenz: der Einrichtungsassistent
+# (Sprache, Tastatur, WLAN, Passwort, Look, Updates, Apps) – ersetzt Absichern + Willkommen
+if [[ -d /run/live/medium && ! -f /var/lib/nordlicht/einrichtung-fertig && ! -f /var/lib/nordlicht/willkommen-gezeigt \
+      && ! -f "$STATE/erststart-fertig" && -x /usr/local/bin/nordlicht-einrichtung ]] \
+   && [[ "$(nordlicht-sicherheit --status 2>/dev/null)" == offen ]]; then
+  touch "$STATE/kontor-fertig"
+  /usr/local/bin/nordlicht-einrichtung --stick
+  [[ -f /var/lib/nordlicht/einrichtung-fertig ]] && touch "$STATE/erststart-fertig"
+  exit 0
+fi
+
+# Mit Persistenz, aber noch ohne Passwort: absichern anbieten (bis eingerichtet, „Später“
+# oder im Assistenten bewusst „ohne Passwort“ gewählt)
+if [[ "$(nordlicht-sicherheit --status 2>/dev/null)" == offen && ! -f "$STATE/sicherheit-spaeter" ]]; then
   (sleep 2; nordlicht-sicherheit --erststart >/dev/null 2>&1) &
 fi
 

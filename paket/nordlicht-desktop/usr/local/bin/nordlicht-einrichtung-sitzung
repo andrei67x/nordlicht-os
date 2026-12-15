@@ -1,0 +1,19 @@
+#!/bin/bash
+# nordlicht-einrichtung-sitzung – schlanke X-Sitzung für die Ersteinrichtung nach der
+# Installation auf die SSD. Läuft automatisch angemeldet als Einrichtungskonto
+# „nl-einrichtung“ (ohne Passwort, darf nur nordlicht-einrichtung-root per sudo).
+# Kein Panel, kein Desktop, kein Terminal: nur der Assistent im Vollbild.
+export XDG_CURRENT_DESKTOP=XFCE
+export NO_AT_BRIDGE=1
+setxkbmap -layout de -variant mac 2>/dev/null
+xsetroot -solid '#0b1e33' 2>/dev/null
+xfsettingsd --daemon >/dev/null 2>&1 || true
+(xfwm4 --compositor=off >/dev/null 2>&1 &)
+sleep 1
+nordlicht-anzeige --anpassen >/dev/null 2>&1 || true
+# Netzwerk-Symbol fürs WLAN ist im Assistenten eingebaut; Bildschirmschoner aus
+xset s off -dpms 2>/dev/null || true
+while [[ -f /etc/nordlicht/einrichtung-aktiv ]]; do
+  /usr/local/bin/nordlicht-einrichtung --ssd
+  sleep 1
+done

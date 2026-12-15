@@ -1,0 +1,292 @@
+#!/bin/bash
+# nordlicht-einrichtung-root – führt die Schritte des Einrichtungsassistenten als root aus.
+# Wird von nordlicht-einrichtung per "sudo -n" aufgerufen (Einrichtungskonto nl-einrichtung
+# beim ersten Start der SSD-Installation bzw. Live-Benutzer auf dem Stick).
+#
+#   sprache LOCALE                       z.B. de_DE.UTF-8
+#   tastatur LAYOUT VARIANTE|-           z.B. de mac
+#   initramfs                            Tastatur auch für die Passwortabfrage beim Start
+#   trackpad TIPPEN(0|1) NATUERLICH(0|1) TEMPO(-1..1)
+#   wlan SSID SICHERHEIT                 Passwort auf stdin
+#   t2-firmware                          WLAN-Firmware aus macOS holen (T2-Macs)
+#   konto BENUTZER "NAME" RECHNER        Passwort auf stdin – nur während der Ersteinrichtung
+#   passwort                             Passwort auf stdin (Stick: für den Live-Benutzer)
+#   vorgaben LOOK MODUS an|aus ORT       Look & Widgets für das neue Konto (erster Login)
+#   updates an|aus                       automatische Sicherheitsupdates
+#   apps BENUTZER ID…                    Apps aus dem Kontor-Katalog
+#   fertig                               Einrichtung als erledigt vermerken
+#   abschliessen                         Ersteinrichtung beenden → normale Anmeldung (SSD)
+set -uo pipefail
+export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
+# shellcheck disable=SC1091
+. /usr/local/lib/nordlicht/modus.sh
+
+EINR_USER=nl-einrichtung
+AKTIV=/etc/nordlicht/einrichtung-aktiv
+LIGHTDM_EINR=/etc/lightdm/lightdm.conf.d/80-nordlicht-einrichtung.conf
+LIGHTDM_ERST=/etc/lightdm/lightdm.conf.d/81-nordlicht-erstanmeldung.conf
+SITZUNG=/usr/share/xsessions/nordlicht-einrichtung.desktop
+SUDOERS=/etc/sudoers.d/nordlicht-einrichtung
+KATALOG=/usr/share/nordlicht/kontor/katalog.tsv
+
+fail() { echo "$*" >&2; exit 1; }
+[[ $EUID -eq 0 ]] || fail "Bitte mit sudo starten."
+AKTION="${1:-}"; shift || true
+
+pw_lesen() { IFS= read -r PW || true; [[ -n "${PW:-}" ]] || fail "Kein Passwort übergeben."; }
+
+case "$AKTION" in
+  sprache)
+    loc="${1:-}"
+    case "$loc" in de_DE.UTF-8|en_US.UTF-8|en_GB.UTF-8|ro_RO.UTF-8|fr_FR.UTF-8|es_ES.UTF-8|it_IT.UTF-8|nl_NL.UTF-8|pl_PL.UTF-8) ;;
+      *) fail "Unbekannte Sprache: $loc" ;; esac
+    if ! locale -a 2>/dev/null | grep -qix "${loc/UTF-8/utf8}"; then
+      grep -q "^# *$loc UTF-8" /etc/locale.gen && sed -i "s/^# *$loc UTF-8/$loc UTF-8/" /etc/locale.gen
+      grep -q "^$loc UTF-8" /etc/locale.gen || echo "$loc UTF-8" >> /etc/locale.gen
+      locale-gen >/dev/null || fail "locale-gen fehlgeschlagen"
+    fi
+    update-locale "LANG=$loc" LANGUAGE= || fail "update-locale fehlgeschlagen"
+    echo "Sprache: $loc"
+    ;;
+
+  tastatur)
+    lay="${1:-}" var="${2:--}"
+    [[ "$var" == - ]] && var=""
+    case "$lay:$var" in
+      de:mac|de:|ch:de_mac|at:|us:mac|us:|gb:mac|ro:std|fr:mac|es:mac|it:mac|nl:mac|pl:) ;;
+      *) fail "Unbekanntes Tastaturlayout: $lay $var" ;;
+    esac
+    opt="$(sed -n 's/^XKBOPTIONS=//p' /etc/default/keyboard 2>/dev/null | tr -d '"')"
+    cat > /etc/default/keyboard <<EOF
+# Nordlicht OS – gewählt im Einrichtungsassistenten
+XKBMODEL="pc105"
+XKBLAYOUT="$lay"
+XKBVARIANT="$var"
+XKBOPTIONS="$opt"
+BACKSPACE="guess"
+EOF
+    setupcon --save-only >/dev/null 2>&1 || true
+    udevadm trigger --subsystem-match=input --action=change >/dev/null 2>&1 || true
+    echo "Tastatur: $lay ${var:-(Standard)}"
+    ;;
+
+  initramfs)
+    if nl_ist_installiert || [[ -n "$(nl_bootpartition 2>/dev/null)" ]]; then
+      update-initramfs -u -k all >/dev/null 2>&1 || fail "update-initramfs fehlgeschlagen"
+      echo "Startdateien aktualisiert."
+    else
+      echo "Stick ohne Boot-Partition: Die Passwortabfrage beim Start bleibt auf Deutsch (Mac)."
+    fi
+    ;;
+
+  trackpad)
+    tap="${1:-1}" nat="${2:-1}" tempo="${3:-0}"
+    [[ "$tap" =~ ^[01]$ && "$nat" =~ ^[01]$ && "$tempo" =~ ^-?(0(\.[0-9])?|1(\.0)?)$ ]] || fail "Ungültige Trackpad-Werte."
+    mkdir -p /etc/X11/xorg.conf.d
+    cat > /etc/X11/xorg.conf.d/40-nordlicht-trackpad.conf <<EOF
+# Nordlicht OS – Trackpad, gewählt im Einrichtungsassistenten (überschreibt 30-touchpad.conf)
+Section "InputClass"
+    Identifier      "Nordlicht Trackpad (Einrichtung)"
+    MatchIsTouchpad "on"
+    Driver          "libinput"
+    Option          "Tapping" "$([[ $tap == 1 ]] && echo on || echo off)"
+    Option          "NaturalScrolling" "$([[ $nat == 1 ]] && echo true || echo false)"
+    Option          "AccelSpeed" "$tempo"
+EndSection
+EOF
+    echo "Trackpad eingestellt."
+    ;;
+
+  wlan)
+    ssid="${1:-}" sich="${2:---}"
+    (( ${#ssid} >= 1 && ${#ssid} <= 32 )) || fail "Ungültiger WLAN-Name."
+    [[ "$ssid" != *$'\n'* ]] || fail "Ungültiger WLAN-Name."
+    IFS= read -r PW || PW=""
+    case "$sich" in
+      *802.1X*|*EAP*) fail "Firmen-WLAN (802.1X) bitte nach der Einrichtung über das Netzwerk-Symbol verbinden." ;;
+      ""|--) art=offen ;;
+      *WPA3*) [[ "$sich" == *WPA2* || "$sich" == *WPA1* ]] && art=wpa || art=sae ;;
+      *WPA*) art=wpa ;;
+      *WEP*) fail "WEP ist unsicher und wird nicht unterstützt." ;;
+      *) art=wpa ;;
+    esac
+    if [[ "$art" != offen ]]; then
+      (( ${#PW} >= 8 && ${#PW} <= 63 )) || fail "Das WLAN-Passwort hat 8 bis 63 Zeichen."
+    fi
+    # SSID als Byte-Liste (keine Probleme mit Sonderzeichen), Passwort nie auf der Kommandozeile
+    bytes="$(printf '%s' "$ssid" | od -An -tu1 | tr -s ' \n' ';' | sed 's/^;//')"
+    datei="/etc/NetworkManager/system-connections/nordlicht-$(printf '%s' "$ssid" | tr -c 'A-Za-z0-9_-' '_' | cut -c1-40).nmconnection"
+    psk="$(printf '%s' "$PW" | sed 's/\\/\\\\/g; s/^ /\\s/')"
+    {
+      echo "[connection]"
+      echo "id=$(printf '%s' "$ssid" | sed 's/\\/\\\\/g')"
+      echo "uuid=$(cat /proc/sys/kernel/random/uuid)"
+      echo "type=wifi"
+      echo "autoconnect=true"
+      echo
+      echo "[wifi]"
+      echo "mode=infrastructure"
+      echo "ssid=$bytes"
+      if [[ "$art" != offen ]]; then
+        echo
+        echo "[wifi-security]"
+        echo "key-mgmt=$([[ $art == sae ]] && echo sae || echo wpa-psk)"
+        echo "psk=$psk"
+      fi
+      echo
+      echo "[ipv4]"
+      echo "method=auto"
+      echo
+      echo "[ipv6]"
+      echo "addr-gen-mode=stable-privacy"
+      echo "method=auto"
+    } > "$datei.neu"
+    chmod 0600 "$datei.neu"
+    mv -f "$datei.neu" "$datei"
+    nmcli connection load "$datei" >/dev/null 2>&1 || nmcli connection reload >/dev/null 2>&1
+    uuid="$(sed -n 's/^uuid=//p' "$datei")"
+    if nmcli -w 45 connection up uuid "$uuid" >/dev/null 2>&1; then
+      echo "Verbunden: $ssid"
+    else
+      nmcli connection delete uuid "$uuid" >/dev/null 2>&1; rm -f "$datei"
+      fail "Verbindung zu $ssid fehlgeschlagen."
+    fi
+    ;;
+
+  t2-firmware)
+    [[ -x /usr/local/sbin/nordlicht-t2-firmware ]] || fail "nordlicht-t2-firmware fehlt."
+    /usr/local/sbin/nordlicht-t2-firmware macos 2>&1 | tail -n 3
+    ;;
+
+  konto)
+    [[ -f "$AKTIV" ]] || fail "Konten legt der Assistent nur bei der Ersteinrichtung an."
+    ben="${1:-}" name="${2:-}" rechner="${3:-nordlicht-mac}"
+    [[ "$ben" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || fail "Ungültiger Benutzername."
+    case "$ben" in root|daemon|bin|sys|nobody|lightdm|nordlicht|"$EINR_USER") fail "Benutzername reserviert." ;; esac
+    getent passwd "$ben" >/dev/null && fail "Den Benutzer gibt es schon."
+    # Nur EIN Konto über den Assistenten (es darf noch kein normales Konto geben)
+    [[ -z "$(awk -F: '$3>=1000 && $3<60000 {print $1}' /etc/passwd)" ]] || fail "Es gibt schon ein Benutzerkonto."
+    name="$(tr -d ':,=\n' <<<"$name")"
+    [[ "$rechner" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || fail "Ungültiger Gerätename."
+    pw_lesen
+    (( ${#PW} >= 8 )) || fail "Passwort zu kurz."
+    gruppen=""
+    for g in sudo adm cdrom audio dip video plugdev users netdev bluetooth lpadmin scanner render input; do
+      getent group "$g" >/dev/null && gruppen+="${gruppen:+,}$g"
+    done
+    useradd -m -s /bin/bash -c "$name" -G "$gruppen" "$ben" || fail "Konto konnte nicht angelegt werden."
+    printf '%s:%s\n' "$ben" "$PW" | chpasswd || { userdel -r "$ben" 2>/dev/null; fail "Passwort konnte nicht gesetzt werden."; }
+    rm -f "/home/$ben/.config/autostart/light-locker.desktop"
+    # Dateien vom Stick übernehmen (vom Installer bereitgelegt)
+    U=/var/lib/nordlicht/uebernahme
+    if [[ -d "$U/home" ]]; then
+      alt="$(cat "$U/benutzer" 2>/dev/null || echo nordlicht)"
+      if cp -a "$U/home/." "/home/$ben/"; then
+        rm -f "/home/$ben/.config/autostart/light-locker.desktop"
+        grep -rlI --null "/home/$alt" "/home/$ben/.config" 2>/dev/null | xargs -0 -r sed -i "s|/home/$alt|/home/$ben|g" || true
+        rm -rf "$U"
+      else
+        echo "Hinweis: Nicht alle Dateien vom Stick ließen sich übernehmen – sie liegen noch in $U/home." >&2
+      fi
+    fi
+    chown -R "$ben:$ben" "/home/$ben"; chmod 0750 "/home/$ben"
+    # Gerätename
+    alt_rechner="$(cat /etc/hostname 2>/dev/null)"
+    echo "$rechner" > /etc/hostname
+    { grep -v '^127\.0\.1\.1[[:space:]]' /etc/hosts; printf '127.0.1.1\t%s\n' "$rechner"; } > /etc/hosts.nl-neu \
+      && cat /etc/hosts.nl-neu > /etc/hosts; rm -f /etc/hosts.nl-neu
+    hostname "$rechner" 2>/dev/null || true
+    echo "$ben" > /var/lib/nordlicht/einrichtung-benutzer
+    date '+%Y-%m-%d %H:%M' > /var/lib/nordlicht/sicherheit-eingerichtet
+    echo "Konto $ben angelegt (Admin). Gerätename: $rechner${alt_rechner:+ (vorher $alt_rechner)}"
+    ;;
+
+  passwort)
+    nl_ist_live || fail "Nur auf dem Stick – auf der SSD gibt es dafür die Konto-Seite."
+    ziel="${SUDO_USER:-nordlicht}"
+    [[ "$ziel" =~ ^[a-z][a-z0-9_-]*$ ]] || fail "Unbekannter Benutzer."
+    pw_lesen
+    printf '%s\n' "$PW" | /usr/local/sbin/nordlicht-sicherheit-root "$ziel"
+    ;;
+
+  vorgaben)
+    look="${1:-hanse}" modus="${2:-auto}" widgets="${3:-an}" ort="${4:-Hamburg}"
+    [[ "$look" =~ ^[a-z0-9_-]+$ && -f "/usr/share/nordlicht/looks/$look.look" ]] || fail "Unbekannter Look."
+    [[ "$modus" =~ ^(auto|hell|dunkel)$ && "$widgets" =~ ^(an|aus)$ ]] || fail "Ungültige Vorgaben."
+    ort="$(printf '%s' "$ort" | tr -d '\n\r' | sed 's/[^[:alnum:] ._(),/+-]//g' | cut -c1-60)"
+    mkdir -p /etc/nordlicht
+    echo "$look" > /etc/nordlicht/standard-look
+    printf 'LOOK=%s\nMODUS=%s\nWIDGETS=%s\nORT=%s\n' "$look" "$modus" "$widgets" "${ort:-Hamburg}" > /etc/nordlicht/einrichtung.conf
+    echo "Vorgaben gespeichert."
+    ;;
+
+  updates)
+    case "${1:-}" in
+      an)
+        echo an > /etc/nordlicht/auto-updates
+        if ! dpkg-query -W -f='${Status}' unattended-upgrades 2>/dev/null | grep -q 'install ok installed'; then
+          apt-get update -qq >/dev/null 2>&1
+          apt-get install -y -qq unattended-upgrades >/dev/null 2>&1 \
+            || { echo "Ohne Internet: automatische Updates werden beim nächsten „Nordlicht aktualisieren“ eingeschaltet."; exit 0; }
+        fi
+        printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
+        echo "Automatische Sicherheitsupdates: an" ;;
+      aus)
+        echo aus > /etc/nordlicht/auto-updates
+        [[ -f /etc/apt/apt.conf.d/20auto-upgrades ]] && \
+          printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "0";\n' > /etc/apt/apt.conf.d/20auto-upgrades
+        echo "Automatische Sicherheitsupdates: aus" ;;
+      *) fail "Aufruf: updates an|aus" ;;
+    esac
+    ;;
+
+  apps)
+    ziel="${1:-}"; shift || true
+    getent passwd "$ziel" >/dev/null || fail "Unbekannter Benutzer: $ziel"
+    ids=()
+    for id in "$@"; do
+      [[ "$id" =~ ^[a-z0-9-]+$ ]] && awk -F'\t' -v id="$id" '!/^#/ && $1==id {f=1} END {exit !f}' "$KATALOG" && ids+=("$id")
+    done
+    (( ${#ids[@]} )) || { echo "Keine Apps gewählt."; exit 0; }
+    SUDO_USER="$ziel" /usr/local/sbin/nordlicht-kontor-install "${ids[@]}" > /var/log/nordlicht-einrichtung-apps.log 2>&1
+    rc=$?
+    tail -n 2 /var/log/nordlicht-einrichtung-apps.log
+    exit $rc
+    ;;
+
+  fertig)
+    mkdir -p /var/lib/nordlicht
+    date '+%Y-%m-%d %H:%M' > /var/lib/nordlicht/einrichtung-fertig
+    date '+%Y-%m-%d %H:%M' > /var/lib/nordlicht/willkommen-gezeigt
+    echo "Einrichtung vermerkt."
+    ;;
+
+  abschliessen)
+    [[ -f "$AKTIV" ]] || fail "Keine Ersteinrichtung aktiv."
+    ben="$(cat /var/lib/nordlicht/einrichtung-benutzer 2>/dev/null)"
+    [[ -n "$ben" ]] && getent passwd "$ben" >/dev/null || fail "Erst ein Konto anlegen."
+    rm -f "$AKTIV" "$LIGHTDM_EINR" "$SITZUNG" "$SUDOERS"
+    # Einmal direkt anmelden (das Passwort wurde gerade eben gesetzt); danach normaler Login
+    printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\nautologin-session=xfce\n' "$ben" > "$LIGHTDM_ERST"
+    systemd-run --no-block --collect --unit=nordlicht-einrichtung-ende \
+      /usr/local/sbin/nordlicht-einrichtung-root aufraeumen "$ben" >/dev/null 2>&1 \
+      || { /usr/local/sbin/nordlicht-einrichtung-root aufraeumen "$ben" & disown; }
+    echo "Einrichtung abgeschlossen – Anmeldung startet neu."
+    ;;
+
+  aufraeumen)   # intern (über systemd-run): Sitzung wechseln, Einrichtungskonto löschen
+    ben="${1:-}"
+    sleep 1
+    systemctl restart lightdm
+    for _ in $(seq 90); do
+      loginctl list-sessions --no-legend 2>/dev/null | awk '{print $3}' | grep -qx "$ben" && break
+      sleep 1
+    done
+    sleep 5
+    rm -f "$LIGHTDM_ERST"
+    pkill -KILL -u "$EINR_USER" 2>/dev/null; sleep 1
+    userdel -r "$EINR_USER" >/dev/null 2>&1 || userdel "$EINR_USER" >/dev/null 2>&1 || true
+    ;;
+
+  *) sed -n '2,24p' "$0"; exit 2 ;;
+esac

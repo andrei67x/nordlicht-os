@@ -38,3 +38,9 @@ efibootmgr
 grub-efi-amd64
 gdisk
 rsync
+
+# Einrichtungsassistent (nordlicht-einrichtung, GTK)
+python3-gi
+gir1.2-gtk-3.0
+xinput
+x11-xkb-utils

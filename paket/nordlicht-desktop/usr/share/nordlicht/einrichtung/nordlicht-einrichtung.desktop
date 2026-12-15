@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Nordlicht – Einrichtung
+Comment=Ersteinrichtung nach der Installation
+Exec=/usr/local/bin/nordlicht-einrichtung-sitzung
+Type=Application

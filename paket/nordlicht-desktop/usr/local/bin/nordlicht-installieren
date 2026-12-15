@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # nordlicht-installieren – Nordlicht OS fest auf die Mac-SSD installieren, NEBEN macOS.
-# Führt durch die Vorbereitung in macOS, fragt Benutzer & Passwort ab und startet dann
+# Führt durch die Vorbereitung in macOS, fragt das Verschlüsselungs-Passwort ab und startet dann
 # nordlicht-installieren-root in einem Terminal (dort sieht man den Fortschritt).
+# Konto, Sprache, WLAN & Co. fragt beim ersten Start der Einrichtungsassistent ab.
 [[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
 # shellcheck disable=SC1091
 . /usr/local/lib/nordlicht/modus.sh
@@ -74,29 +75,21 @@ INFO=""
 for k in "${KAND[@]}"; do [[ "${k%%|*}" == "$PART" ]] && INFO="$k"; done
 IFS='|' read -r _ GB MODELL _ _ <<<"$INFO"
 
-# --- 3. Konto & Passwort ------------------------------------------------------------
+# --- 3. Verschlüsselungs-Passwort -------------------------------------------------
+# Das Benutzerkonto legt beim ersten Start der Einrichtungsassistent an.
 UEBERNEHMEN_MOEGLICH=FALSE
 nl_persistenz_aktiv && UEBERNEHMEN_MOEGLICH=TRUE
-VORNAME="$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"
-[[ "$VORNAME" == Nordlicht ]] && VORNAME=""
 while true; do
   aus="$("${YAD[@]}" --form --separator=$'\x1e' --title="$TITEL" --width=560 --image=nordlicht \
-    --text="<b>Dein Konto auf der SSD</b>\n\nDas Passwort brauchst du beim Start (Entschlüsselung) und zum Anmelden.\n<b>Vergessen = Daten weg</b> – es gibt keine Hintertür." \
-    --field="Dein Name" "${VORNAME}" \
-    --field="Benutzername (klein, ohne Leerzeichen)" "" \
+    --text="<b>Passwort für die Verschlüsselung</b>\n\nNordlicht wird auf der SSD verschlüsselt. Dieses Passwort gibst du\nbei jedem Start ein. <b>Vergessen = Daten weg</b> – es gibt keine Hintertür.\n\nDein Konto, WLAN, Sprache und Look richtest du beim ersten Start ein." \
     --field="Passwort:H" "" \
     --field="Wiederholen:H" "" \
-    --field="Rechnername" "nordlicht-mac" \
-    --field="Meine Dateien & Einstellungen vom Stick übernehmen:CHK" "$UEBERNEHMEN_MOEGLICH" \
+    --field="Meine Dateien & Einstellungen vom Stick mitnehmen:CHK" "$UEBERNEHMEN_MOEGLICH" \
     --button="Abbrechen:1" --button="Weiter:0" 2>/dev/null)" || exit 0
-  IFS=$'\x1e' read -r NAME BENUTZER PW1 PW2 RECHNER UEB _ <<<"$aus"
-  [[ -z "$BENUTZER" && -n "$NAME" ]] && BENUTZER="$(tr '[:upper:]' '[:lower:]' <<<"${NAME%% *}" | sed 's/ä/ae/g; s/ö/oe/g; s/ü/ue/g; s/ß/ss/g; s/[^a-z0-9_-]//g')"
-  if ! [[ "$BENUTZER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then fehler "Bitte einen Benutzernamen aus Kleinbuchstaben (ohne Leerzeichen) angeben."; continue; fi
+  IFS=$'\x1e' read -r PW1 PW2 UEB _ <<<"$aus"
   if [[ "$PW1" != "$PW2" ]]; then fehler "Die Passwörter stimmen nicht überein."; continue; fi
   if (( ${#PW1} < 8 )); then fehler "Bitte mindestens 8 Zeichen."; continue; fi
   if [[ "$PW1" == live || "$PW1" == nordlicht* ]]; then fehler "Bitte nicht „live“ oder „nordlicht…“ – die kennt jeder."; continue; fi
-  RECHNER="${RECHNER:-nordlicht-mac}"
-  if ! [[ "$RECHNER" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]]; then fehler "Rechnername: nur Buchstaben, Ziffern und Bindestriche."; continue; fi
   break
 done
 
@@ -106,7 +99,7 @@ done
 
   Partition: <b>$(esc "$PART")</b> „NORDLICHT“, ${GB} GB ($(esc "${MODELL:-interne SSD}"))
   → wird <b>gelöscht</b> und mit Nordlicht beschrieben (verschlüsselt).
-  Konto: <b>$(esc "$BENUTZER")</b> · Rechner: $(esc "$RECHNER")
+  Konto, WLAN &amp; Look: beim ersten Start im Einrichtungsassistenten
 
 macOS und alle anderen Partitionen bleiben unberührt. Eine Sicherung
 der Partitionstabelle landet in deinem Home-Ordner.
@@ -121,8 +114,8 @@ PWD_DATEI="$(mktemp -p "${XDG_RUNTIME_DIR:-/tmp}" nl-inst.XXXXXX)"
 chmod 600 "$PWD_DATEI"
 printf '%s\n' "$PW1" > "$PWD_DATEI"
 unset PW1 PW2
-ARGS=(--partition "$PART" --benutzer "$BENUTZER" --voller-name "${NAME:-$BENUTZER}" --rechner "$RECHNER" --passwort-datei "$PWD_DATEI" --ja)
+ARGS=(--partition "$PART" --passwort-datei "$PWD_DATEI" --ja)
 [[ "$UEB" == TRUE ]] && ARGS+=(--dateien-uebernehmen "$USER")
 BEFEHL="$(printf '%q ' sudo "$ROOT_HELFER" "${ARGS[@]}")"
 exec xfce4-terminal --title="Nordlicht wird installiert" --geometry=110x32 --hold \
-  -x bash -c "$BEFEHL; rc=\$?; rm -f $(printf '%q' "$PWD_DATEI"); echo; [ \$rc -eq 0 ] && echo 'Fenster schließen, dann neu starten (⌥ gedrückt halten).' || echo 'Installation abgebrochen – siehe oben.'; exit \$rc"
+  -x bash -c "xset s off -dpms 2>/dev/null; $BEFEHL; rc=\$?; xset s on +dpms 2>/dev/null; rm -f $(printf '%q' "$PWD_DATEI"); echo; [ \$rc -eq 0 ] && echo 'Fenster schließen, dann neu starten (⌥ gedrückt halten).' || echo 'Installation abgebrochen – siehe oben.'; exit \$rc"

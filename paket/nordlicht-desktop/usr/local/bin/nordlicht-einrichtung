@@ -1,0 +1,1027 @@
+#!/usr/bin/python3 -I
+# nordlicht-einrichtung – Einrichtungsassistent beim allerersten Start (wie bei macOS).
+#
+#   nordlicht-einrichtung --ssd     fest installiert: eigene Sitzung vor dem ersten Login,
+#                                   legt das Benutzerkonto an (läuft als nl-einrichtung)
+#   nordlicht-einrichtung --stick   Stick mit frisch eingerichteter Persistenz: im Desktop,
+#                                   Passwort statt Konto (Benutzer bleibt "nordlicht")
+#   nordlicht-einrichtung --test [--seite NAME] [--en] [--vollbild]   nur ansehen, nichts wird verändert
+#
+# Schritte: Willkommen · Sprache · Tastatur & Trackpad · WLAN · Konto/Passwort · Look ·
+#           Updates & Datenschutz · Apps · Einrichten
+# Alles, was root braucht, macht nordlicht-einrichtung-root (per sudo -n).
+import os
+import re
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
+
+MODUS = "ssd" if "--ssd" in sys.argv else "test" if "--test" in sys.argv else "stick"
+TEST_STICK = "--stick" in sys.argv   # mit --test: Stick-Variante ansehen
+VOLLBILD = MODUS != "test" or "--vollbild" in sys.argv   # mit --test: Vollbild wie beim echten Start
+ROOT = "/usr/local/sbin/nordlicht-einrichtung-root"
+LOOKS = Path("/usr/share/nordlicht/looks")
+KATALOG = Path("/usr/share/nordlicht/kontor/katalog.tsv")
+HINTERGRUND = "/usr/share/backgrounds/nordlicht/elbnacht.jpg"
+SICHER = re.compile(r"^[A-Za-z0-9 ._()&/+-]*$")
+
+# --------------------------------------------------------------- Sprachen ----
+SPRACHEN = [  # (Locale, Anzeige, Standard-Tastatur)
+    ("de_DE.UTF-8", "Deutsch", "de-mac"),
+    ("en_US.UTF-8", "English (US)", "us-mac"),
+    ("en_GB.UTF-8", "English (UK)", "gb-mac"),
+    ("ro_RO.UTF-8", "Română", "ro"),
+    ("fr_FR.UTF-8", "Français", "fr-mac"),
+    ("es_ES.UTF-8", "Español", "es-mac"),
+    ("it_IT.UTF-8", "Italiano", "it-mac"),
+    ("nl_NL.UTF-8", "Nederlands", "nl-mac"),
+    ("pl_PL.UTF-8", "Polski", "pl"),
+]
+TASTATUREN = [  # (id, layout, variante, Anzeige)
+    ("de-mac", "de", "mac", "Deutsch – Mac"),
+    ("de", "de", "", "Deutsch – PC"),
+    ("ch-mac", "ch", "de_mac", "Deutsch (Schweiz) – Mac"),
+    ("at", "at", "", "Deutsch (Österreich) – PC"),
+    ("us-mac", "us", "mac", "English (US) – Mac"),
+    ("us", "us", "", "English (US) – PC"),
+    ("gb-mac", "gb", "mac", "English (UK) – Mac"),
+    ("ro", "ro", "std", "Română"),
+    ("fr-mac", "fr", "mac", "Français – Mac"),
+    ("es-mac", "es", "mac", "Español – Mac"),
+    ("it-mac", "it", "mac", "Italiano – Mac"),
+    ("nl-mac", "nl", "mac", "Nederlands – Mac"),
+    ("pl", "pl", "", "Polski"),
+]
+
+T = {
+    "willkommen": ("Moin! Willkommen bei Nordlicht ⚓", "Welcome to Nordlicht ⚓"),
+    "willkommen_text": (
+        "In ein paar Schritten ist dein Mac startklar:\nSprache, Tastatur, WLAN, dein Konto, der Look – und auf Wunsch deine Apps.",
+        "A few steps and your Mac is ready:\nlanguage, keyboard, Wi-Fi, your account, the look – and your apps if you like."),
+    "willkommen_stick": (
+        "Die Persistenz ist eingerichtet – jetzt machen wir den Stick zu deinem:\nSprache, Tastatur, WLAN, Passwort, Look und Apps.",
+        "Persistence is set up – let's make this stick yours:\nlanguage, keyboard, Wi-Fi, password, look and apps."),
+    "los": ("Los geht's", "Let's go"),
+    "weiter": ("Weiter", "Continue"),
+    "zurueck": ("Zurück", "Back"),
+    "sprache": ("Sprache", "Language"),
+    "sprache_text": ("In welcher Sprache möchtest du Nordlicht nutzen?",
+                     "Which language would you like to use?"),
+    "sprache_hinweis": ("Programme wie XFCE und Firefox wechseln die Sprache. Die Nordlicht-eigenen Fenster bleiben auf Deutsch.",
+                        "Apps like XFCE and Firefox switch language. Nordlicht's own windows stay in German."),
+    "tastatur": ("Tastatur & Trackpad", "Keyboard & trackpad"),
+    "tastatur_text": ("Wähle dein Tastaturlayout und probiere es im Feld aus.",
+                      "Choose your keyboard layout and try it in the field."),
+    "testfeld": ("Hier tippen zum Testen: z y ö ä ü ß @ € …", "Type here to test: z y @ # …"),
+    "tippen": ("Tippen zum Klicken", "Tap to click"),
+    "natuerlich": ("Natürliches Scrollen (wie beim Mac)", "Natural scrolling (like a Mac)"),
+    "tempo": ("Zeigertempo", "Pointer speed"),
+    "kein_trackpad": ("Kein Trackpad gefunden – die Einstellungen gelten, sobald eins da ist.",
+                      "No trackpad found – settings apply once one is present."),
+    "wlan": ("WLAN", "Wi-Fi"),
+    "wlan_text": ("Verbinde dich mit dem Internet – für Updates, Wetter und Apps. Geht auch später.",
+                  "Connect to the internet – for updates, weather and apps. You can also do this later."),
+    "wlan_pw": ("WLAN-Passwort", "Wi-Fi password"),
+    "verbinden": ("Verbinden", "Connect"),
+    "suchen": ("Neu suchen", "Rescan"),
+    "verbunden": ("Verbunden mit {} ✓", "Connected to {} ✓"),
+    "verbinde": ("Verbinde mit {} …", "Connecting to {} …"),
+    "wlan_fehler": ("Verbindung fehlgeschlagen – Passwort prüfen.", "Connection failed – check the password."),
+    "kein_wlan": ("Kein WLAN-Adapter gefunden.", "No Wi-Fi adapter found."),
+    "t2_firmware": ("WLAN-Treiber aus macOS holen (T2-Mac)", "Get Wi-Fi firmware from macOS (T2 Mac)"),
+    "online": ("Mit dem Internet verbunden ✓", "Connected to the internet ✓"),
+    "konto": ("Dein Konto", "Your account"),
+    "konto_text": ("Dieses Konto ist Administrator: Es darf Programme installieren und das System ändern.",
+                   "This account is an administrator: it can install software and change the system."),
+    "name": ("Vollständiger Name", "Full name"),
+    "benutzer": ("Benutzername", "User name"),
+    "passwort": ("Passwort", "Password"),
+    "wiederholen": ("Passwort wiederholen", "Repeat password"),
+    "rechner": ("Gerätename", "Computer name"),
+    "pw_regeln": ("Mindestens 8 Zeichen. Damit meldest du dich an und bestätigst Änderungen am System.",
+                  "At least 8 characters. Used to log in and to confirm system changes."),
+    "pw_stick": ("Passwort & Bildschirmsperre", "Password & screen lock"),
+    "pw_stick_text": ("Bisher braucht der Stick kein Passwort – wer am Rechner sitzt, hat sofort Adminrechte.\nMit Passwort fragen Anmeldung, Sperrbildschirm und Updates danach.",
+                      "So far the stick needs no password – anyone at the keyboard is admin.\nWith a password, login, lock screen and updates will ask for it."),
+    "pw_spaeter": ("Erst einmal ohne Passwort (nicht empfohlen)", "No password for now (not recommended)"),
+    "sperre": ("Bildschirm sperren beim Zuklappen und nach 10 Minuten", "Lock screen when closing the lid and after 10 minutes"),
+    "look": ("Dein Look", "Your look"),
+    "look_text": ("So soll Nordlicht aussehen. Später jederzeit im Menü unter „Looks“ änderbar.",
+                  "Pick a look. You can change it any time in the menu under “Looks”."),
+    "modus": ("Hell oder dunkel?", "Light or dark?"),
+    "modus_auto": ("Automatisch (abends dunkel)", "Automatic (dark in the evening)"),
+    "modus_hell": ("Hell", "Light"),
+    "modus_dunkel": ("Dunkel", "Dark"),
+    "datenschutz": ("Updates & Datenschutz", "Updates & privacy"),
+    "datenschutz_text": (
+        "Nordlicht sammelt keine Daten und hat keine Konten. Wetter (Open-Meteo, met.no) und Elbpegel (WSV) werden ohne Anmeldung abgefragt.",
+        "Nordlicht collects no data and needs no accounts. Weather (Open-Meteo, met.no) and Elbe tide (WSV) are fetched without sign-in."),
+    "auto_updates": ("Sicherheitsupdates automatisch installieren (empfohlen)", "Install security updates automatically (recommended)"),
+    "widgets": ("Wetter- und Tide-Widgets auf dem Schreibtisch", "Weather and tide widgets on the desktop"),
+    "ort": ("Ort fürs Wetter", "Location for the weather"),
+    "apps": ("Apps", "Apps"),
+    "apps_text": ("Was soll gleich mit an Bord? Alles Open Source – mehr gibt's später im Kontor.",
+                  "What should come aboard right away? All open source – more later in the Kontor."),
+    "apps_offline": ("Ohne Internet: Apps später im Kontor installieren.", "Offline: install apps later from the Kontor."),
+    "jolle": ("Jolle (schlank)", "Dinghy (lean)"),
+    "kutter": ("Kutter (Alltag)", "Cutter (everyday)"),
+    "lotse": ("Lotse (alles)", "Pilot (everything)"),
+    "keine": ("Keine", "None"),
+    "einrichten": ("Einrichten", "Set up"),
+    "fertig_titel": ("Nordlicht wird eingerichtet …", "Setting up Nordlicht …"),
+    "fertig": ("Fertig! ⚓", "All done! ⚓"),
+    "fertig_text_ssd": ("Gleich startet dein Desktop. Ab jetzt meldest du dich mit deinem Passwort an.",
+                        "Your desktop starts in a moment. From now on, log in with your password."),
+    "fertig_text_stick": ("Viel Spaß mit Nordlicht! Die Sprache gilt ab der nächsten Anmeldung.",
+                          "Enjoy Nordlicht! The language applies from your next login."),
+    "starten": ("Nordlicht starten", "Start Nordlicht"),
+    "fehler_teil": ("Nicht alles hat geklappt – Details: {}", "Not everything worked – details: {}"),
+    "f_name": ("Bitte deinen Namen eintragen.", "Please enter your name."),
+    "f_benutzer": ("Benutzername: Kleinbuchstaben, Ziffern, - und _ (beginnt mit Buchstaben).",
+                   "User name: lowercase letters, digits, - and _ (start with a letter)."),
+    "f_reserviert": ("Dieser Benutzername ist reserviert.", "This user name is reserved."),
+    "f_pw_kurz": ("Das Passwort braucht mindestens 8 Zeichen.", "The password needs at least 8 characters."),
+    "f_pw_gleich": ("Die Passwörter stimmen nicht überein.", "The passwords don't match."),
+    "f_pw_simpel": ("Bitte nicht „live“ oder „nordlicht…“ – die kennt jeder.", "Please don't use “live” or “nordlicht…”."),
+    "f_rechner": ("Gerätename: Buchstaben, Ziffern und Bindestriche.", "Computer name: letters, digits and hyphens."),
+    "schritt": ("Schritt {} von {}", "Step {} of {}"),
+}
+SPRACHE = ["de"]
+
+
+def t(key, *a):
+    de, en = T[key]
+    s = de if SPRACHE[0] == "de" else en
+    return s.format(*a) if a else s
+
+
+def root(*args, eingabe=None, timeout=1800):
+    """Root-Helfer aufrufen. Im Testmodus passiert nichts."""
+    if MODUS == "test":
+        return 0, "(Test) " + " ".join(args)
+    try:
+        p = subprocess.run(["sudo", "-n", ROOT, *args], input=eingabe, capture_output=True,
+                           text=True, timeout=timeout)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except Exception as e:  # noqa: BLE001
+        return 1, str(e)
+
+
+def befehl(*args, timeout=20):
+    try:
+        p = subprocess.run(list(args), capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout
+    except Exception:  # noqa: BLE001
+        return 1, ""
+
+
+def online():
+    rc, _ = befehl("getent", "hosts", "deb.debian.org", timeout=5)
+    return rc == 0
+
+
+def ist_t2():
+    rc, out = befehl("lspci", "-n", timeout=5)
+    return rc == 0 and "106b:1801" in out
+
+
+def looks():
+    erg = []
+    for f in sorted(LOOKS.glob("*.look")):
+        d = {}
+        for z in f.read_text(errors="replace").splitlines():
+            if "=" in z and not z.lstrip().startswith("#"):
+                k, v = z.split("=", 1)
+                d[k.strip()] = v.strip().strip('"')
+        if d.get("VERSTECKT", "").lower() == "true":
+            continue
+        erg.append((int(d.get("REIHENFOLGE", "50") or 50), f.stem, d.get("NAME", f.stem),
+                    d.get("BESCHREIBUNG", ""), bool(d.get("DUNKEL_VARIANTE"))))
+    return [x[1:] for x in sorted(erg)]
+
+
+def katalog():
+    apps = []
+    if not KATALOG.exists():
+        return apps
+    for z in KATALOG.read_text().splitlines():
+        if not z.strip() or z.startswith("#"):
+            continue
+        f = z.split("\t")
+        if len(f) >= 7:
+            apps.append({"id": f[0], "kat": f[1], "name": f[2], "text": f[3], "pakete": f[6]})
+    return apps
+
+
+def touchpads():
+    rc, out = befehl("xinput", "list", "--name-only", timeout=5)
+    return [n for n in out.splitlines() if re.search(r"touchpad|trackpad|bcm5974", n, re.I)] if rc == 0 else []
+
+
+CSS = b"""
+.karte { background-color: rgba(248,250,252,0.96); border-radius: 22px; padding: 34px 44px; }
+.titel { font-size: 24pt; font-weight: 700; color: #102a43; }
+.text  { font-size: 12pt; color: #334e68; }
+.klein { font-size: 10pt; color: #627d98; }
+.fehler { font-size: 10.5pt; color: #b42318; }
+.ok { font-size: 11pt; color: #1f7a4d; font-weight: 600; }
+.punkt { color: #bcccdc; font-size: 15pt; }
+.punkt-an { color: #1f6fb2; font-size: 15pt; }
+.haupt { background-image: none; background-color: #1f6fb2; color: white; font-weight: 700; padding: 8px 26px; border-radius: 10px; }
+.haupt:disabled { background-color: #9fb3c8; }
+.lookkarte { border-radius: 12px; padding: 8px; }
+row:selected .text, flowboxchild:selected .text { color: #ffffff; }
+flowboxchild:selected { background-color: #1f6fb2; border-radius: 12px; }
+"""
+
+
+class Assistent(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Nordlicht einrichten")
+        self.set_icon_name("nordlicht")
+        self.wahl = {"sprache": "de_DE.UTF-8", "tastatur": "de-mac", "tippen": True, "natuerlich": True,
+                     "tempo": 0.2, "look": "hanse", "modus": "auto", "auto_updates": True,
+                     "widgets": True, "ort": "Hamburg", "apps": set(), "pw_ohne": False, "sperre": True}
+        self.aktuelle_tastatur = self._aktuelle_tastatur()
+        self.wahl["tastatur"] = self.aktuelle_tastatur
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.connect("delete-event", self._schliessen_verhindern)
+        self.set_default_size(1100, 760)
+        if VOLLBILD:
+            # Ganzer Bildschirm wie bei macOS nach dem Auspacken: ohne Rahmen, über allem,
+            # auch falls kein Fenstermanager mitspielt – und wieder Vollbild, wenn sich die
+            # Auflösung ändert (nordlicht-anzeige skaliert, Bildschirm angesteckt)
+            if MODUS == "ssd":
+                self.set_decorated(False)
+                self.set_skip_taskbar_hint(True)
+            self.set_keep_above(True)
+            self._vollbild()
+            Gdk.Screen.get_default().connect("size-changed", lambda *_: self._vollbild())
+            Gdk.Screen.get_default().connect("monitors-changed", lambda *_: self._vollbild())
+            self.connect("window-state-event", self._vollbild_halten)
+
+        overlay = Gtk.Overlay()
+        self.add(overlay)
+        self.bild = Gtk.Image()
+        overlay.add(self.bild)
+        self.connect("size-allocate", self._hintergrund)
+
+        aussen = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        aussen.set_halign(Gtk.Align.CENTER)
+        aussen.set_valign(Gtk.Align.CENTER)
+        overlay.add_overlay(aussen)
+        karte = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        karte.get_style_context().add_class("karte")
+        karte.set_size_request(780, 560)
+        aussen.pack_start(karte, False, False, 0)
+
+        self.titel = Gtk.Label(xalign=0)
+        self.titel.get_style_context().add_class("titel")
+        self.untertitel = Gtk.Label(xalign=0, wrap=True)
+        self.untertitel.set_max_width_chars(70)
+        self.untertitel.get_style_context().add_class("text")
+        karte.pack_start(self.titel, False, False, 0)
+        karte.pack_start(self.untertitel, False, False, 0)
+
+        self.stapel = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT,
+                                transition_duration=250)
+        karte.pack_start(self.stapel, True, True, 0)
+
+        self.fehler = Gtk.Label(xalign=0, wrap=True)
+        self.fehler.get_style_context().add_class("fehler")
+        karte.pack_start(self.fehler, False, False, 0)
+
+        unten = Gtk.Box(spacing=12)
+        self.zurueck = Gtk.Button()
+        self.zurueck.connect("clicked", lambda *_: self.gehe(-1))
+        self.punkte = Gtk.Box(spacing=6)
+        self.weiter = Gtk.Button()
+        self.weiter.get_style_context().add_class("haupt")
+        self.weiter.connect("clicked", lambda *_: self.gehe(+1))
+        self.weiter.set_can_default(True)
+        unten.pack_start(self.zurueck, False, False, 0)
+        unten.set_center_widget(self.punkte)
+        unten.pack_end(self.weiter, False, False, 0)
+        karte.pack_start(unten, False, False, 0)
+
+        self.seiten = ["willkommen", "sprache", "tastatur", "wlan",
+                       "passwort" if (MODUS == "stick" or TEST_STICK) else "konto",
+                       "look", "datenschutz", "apps", "einrichten"]
+        self.bau = {s: getattr(self, "seite_" + s) for s in self.seiten}
+        self.idx = 0
+        if MODUS == "test" and "--seite" in sys.argv:   # zum Ansehen einzelner Seiten
+            ziel = sys.argv[sys.argv.index("--seite") + 1]
+            self.idx = self.seiten.index(ziel) if ziel in self.seiten else 0
+            if "--en" in sys.argv:
+                SPRACHE[0] = "en"
+        self.gebaut = {}
+        self.show_all()
+        self.zeige()
+
+    # ------------------------------------------------------------ Rahmen ----
+    def _schliessen_verhindern(self, *_):
+        return MODUS != "test"   # Assistent lässt sich nicht einfach wegklicken
+
+    def _hintergrund(self, w, alloc):
+        if getattr(self, "_bg_groesse", None) == (alloc.width, alloc.height):
+            return
+        self._bg_groesse = (alloc.width, alloc.height)
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file(HINTERGRUND)
+            s = max(alloc.width / pb.get_width(), alloc.height / pb.get_height())
+            pb = pb.scale_simple(max(1, int(pb.get_width() * s)), max(1, int(pb.get_height() * s)),
+                                 GdkPixbuf.InterpType.BILINEAR)
+            x = (pb.get_width() - alloc.width) // 2
+            y = (pb.get_height() - alloc.height) // 2
+            pb = pb.new_subpixbuf(max(0, x), max(0, y), min(alloc.width, pb.get_width()),
+                                  min(alloc.height, pb.get_height()))
+            GLib.idle_add(self.bild.set_from_pixbuf, pb)
+        except GLib.Error:
+            pass
+
+    def zeige(self):
+        name = self.seiten[self.idx]
+        # Seiten bei Sprachwechsel neu bauen
+        schluessel = (name, SPRACHE[0])
+        if schluessel not in self.gebaut:
+            alt = self.stapel.get_child_by_name(name)
+            if alt:
+                self.stapel.remove(alt)
+            w = self.bau[name]()
+            w.show_all()
+            self.stapel.add_named(w, name)
+            self.gebaut[schluessel] = w
+        self.stapel.set_visible_child_name(name)
+        self.fehler.set_text("")
+        tit, unt = self.texte[name]
+        self.titel.set_text(tit)
+        self.untertitel.set_text(unt)
+        self.zurueck.set_label(t("zurueck"))
+        self.zurueck.set_visible(0 < self.idx < len(self.seiten) - 1)
+        self.weiter.set_label({"willkommen": t("los"), "apps": t("einrichten")}.get(name, t("weiter")))
+        self.weiter.set_visible(name != "einrichten")
+        self.weiter.grab_default()
+        for c in self.punkte.get_children():
+            self.punkte.remove(c)
+        for i in range(len(self.seiten) - 1):
+            p = Gtk.Label(label="●")
+            p.get_style_context().add_class("punkt-an" if i <= self.idx else "punkt")
+            self.punkte.pack_start(p, False, False, 0)
+        self.punkte.show_all()
+        if name == "einrichten":
+            self.zurueck.set_visible(False)
+            threading.Thread(target=self.ausfuehren, daemon=True).start()
+        if name == "wlan":
+            self.wlan_suchen()
+
+    @property
+    def texte(self):
+        return {
+            "willkommen": (t("willkommen"), t("willkommen_text") if MODUS != "stick" else t("willkommen_stick")),
+            "sprache": (t("sprache"), t("sprache_text")),
+            "tastatur": (t("tastatur"), t("tastatur_text")),
+            "wlan": (t("wlan"), t("wlan_text")),
+            "konto": (t("konto"), t("konto_text")),
+            "passwort": (t("pw_stick"), t("pw_stick_text")),
+            "look": (t("look"), t("look_text")),
+            "datenschutz": (t("datenschutz"), t("datenschutz_text")),
+            "apps": (t("apps"), t("apps_text")),
+            "einrichten": (t("fertig_titel"), ""),
+        }
+
+    def gehe(self, richtung):
+        name = self.seiten[self.idx]
+        if richtung > 0:
+            meldung = getattr(self, "pruefe_" + name, lambda: "")()
+            if meldung:
+                self.fehler.set_text(meldung)
+                return
+        self.idx = max(0, min(len(self.seiten) - 1, self.idx + richtung))
+        self.zeige()
+
+    def _enter_kette(self, *felder):
+        """Enter springt ins nächste Feld, im letzten geht es mit „Weiter“ voran."""
+        for i, feld in enumerate(felder):
+            if i + 1 < len(felder):
+                feld.connect("activate", lambda _e, n=felder[i + 1]: n.grab_focus())
+            else:
+                feld.connect("activate", lambda _e: self.weiter.clicked())
+
+    def _vollbild(self):
+        anz = Gdk.Display.get_default()
+        mon = anz.get_primary_monitor() or anz.get_monitor(0)
+        if mon:
+            g = mon.get_geometry()
+            self.set_default_size(g.width, g.height)
+            self.resize(g.width, g.height)
+            self.move(g.x, g.y)
+        self.fullscreen()
+        return False
+
+    def _vollbild_halten(self, _w, ereignis):
+        # Auf der SSD gibt es vor dem Einrichten nichts anderes: Vollbild nicht verlassen
+        if MODUS == "ssd" and not (ereignis.new_window_state & Gdk.WindowState.FULLSCREEN):
+            GLib.timeout_add(300, self._vollbild)
+        return False
+
+    # ------------------------------------------------------------ Seiten ----
+    def seite_willkommen(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, valign=Gtk.Align.CENTER)
+        img = None
+        for pfad in ("/usr/share/icons/hicolor/scalable/apps/nordlicht.svg",):
+            try:
+                img = Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(pfad, 96, 96, True))
+                break
+            except GLib.Error:
+                pass
+        if img is None:
+            img = Gtk.Image.new_from_icon_name("nordlicht", Gtk.IconSize.DIALOG)
+        img.set_pixel_size(128)
+        b.pack_start(img, False, False, 0)
+        return b
+
+    def seite_sprache(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        sw = Gtk.ScrolledWindow(vexpand=True)
+        sw.add(lb)
+        for loc, anzeige, _ in SPRACHEN:
+            z = Gtk.ListBoxRow()
+            z.loc = loc
+            lab = Gtk.Label(label=anzeige, xalign=0, margin=10)
+            lab.get_style_context().add_class("text")
+            z.add(lab)
+            lb.add(z)
+            if loc == self.wahl["sprache"]:
+                lb.select_row(z)
+        lb.connect("row-selected", self._sprache_gewaehlt)
+        b.pack_start(sw, True, True, 0)
+        h = Gtk.Label(label=t("sprache_hinweis"), xalign=0, wrap=True)
+        h.get_style_context().add_class("klein")
+        b.pack_start(h, False, False, 0)
+        return b
+
+    def _sprache_gewaehlt(self, lb, z):
+        if not z:
+            return
+        self.wahl["sprache"] = z.loc
+        neu = "de" if z.loc.startswith("de_") else "en"
+        std = next(s[2] for s in SPRACHEN if s[0] == z.loc)
+        if self.wahl["tastatur"] == self.aktuelle_tastatur:
+            self.wahl["tastatur"] = std
+        if neu != SPRACHE[0]:
+            SPRACHE[0] = neu
+            GLib.idle_add(self._sprache_neu)
+
+    def _sprache_neu(self):
+        aktuell = self.seiten[self.idx]
+        for k in [k for k in self.gebaut if k[0] != aktuell]:
+            del self.gebaut[k]
+        tit, unt = self.texte[aktuell]
+        self.titel.set_text(tit)
+        self.untertitel.set_text(unt)
+        self.weiter.set_label(t("weiter"))
+        self.zurueck.set_label(t("zurueck"))
+        return False
+
+    def _aktuelle_tastatur(self):
+        lay, var = "de", "mac"
+        try:
+            for z in Path("/etc/default/keyboard").read_text().splitlines():
+                if z.startswith("XKBLAYOUT="):
+                    lay = z.split("=", 1)[1].strip('"')
+                if z.startswith("XKBVARIANT="):
+                    var = z.split("=", 1)[1].strip('"')
+        except OSError:
+            pass
+        for tid, l, v, _ in TASTATUREN:
+            if l == lay and v == var:
+                return tid
+        return "de-mac"
+
+    def seite_tastatur(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        combo = Gtk.ComboBoxText()
+        for tid, _, _, anzeige in TASTATUREN:
+            combo.append(tid, anzeige)
+        combo.set_active_id(self.wahl["tastatur"])
+        combo.connect("changed", self._tastatur_gewaehlt)
+        b.pack_start(combo, False, False, 0)
+        test = Gtk.Entry(placeholder_text=t("testfeld"))
+        b.pack_start(test, False, False, 0)
+        self._tastatur_setzen(self.wahl["tastatur"])
+        b.pack_start(Gtk.Separator(), False, False, 6)
+        tp = touchpads()
+        for key, text in (("tippen", t("tippen")), ("natuerlich", t("natuerlich"))):
+            zeile = Gtk.Box(spacing=12)
+            sw = Gtk.Switch(active=self.wahl[key], valign=Gtk.Align.CENTER)
+            sw.connect("notify::active", self._trackpad_schalter, key)
+            lab = Gtk.Label(label=text, xalign=0)
+            lab.get_style_context().add_class("text")
+            zeile.pack_start(lab, True, True, 0)
+            zeile.pack_end(sw, False, False, 0)
+            b.pack_start(zeile, False, False, 0)
+        zeile = Gtk.Box(spacing=12)
+        lab = Gtk.Label(label=t("tempo"), xalign=0)
+        lab.get_style_context().add_class("text")
+        skala = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, -1, 1, 0.1)
+        skala.set_value(self.wahl["tempo"])
+        skala.set_draw_value(False)
+        skala.set_size_request(260, -1)
+        skala.connect("value-changed", lambda s: self._trackpad_setzen("tempo", round(s.get_value(), 1)))
+        zeile.pack_start(lab, True, True, 0)
+        zeile.pack_end(skala, False, False, 0)
+        b.pack_start(zeile, False, False, 0)
+        if not tp:
+            h = Gtk.Label(label=t("kein_trackpad"), xalign=0, wrap=True)
+            h.get_style_context().add_class("klein")
+            b.pack_start(h, False, False, 0)
+        return b
+
+    def _tastatur_gewaehlt(self, combo):
+        self.wahl["tastatur"] = combo.get_active_id()
+        self._tastatur_setzen(self.wahl["tastatur"])
+
+    def _tastatur_setzen(self, tid):
+        _, l, v, _ = next(x for x in TASTATUREN if x[0] == tid)
+        args = ["setxkbmap", "-layout", l] + (["-variant", v] if v else [])
+        befehl(*args, timeout=5)
+
+    def _trackpad_schalter(self, sw, _pspec, key):
+        self._trackpad_setzen(key, sw.get_active())
+
+    def _trackpad_setzen(self, key, wert):
+        self.wahl[key] = wert
+        eigenschaft = {"tippen": "libinput Tapping Enabled", "natuerlich": "libinput Natural Scrolling Enabled",
+                       "tempo": "libinput Accel Speed"}[key]
+        w = str(int(wert)) if key != "tempo" else str(wert)
+        for name in touchpads():
+            befehl("xinput", "set-prop", name, eigenschaft, w, timeout=5)
+
+    # WLAN -------------------------------------------------------------------
+    def seite_wlan(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.wlan_liste = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        self.wlan_liste.connect("row-selected", self._wlan_gewaehlt)
+        sw = Gtk.ScrolledWindow(vexpand=True)
+        sw.set_size_request(-1, 220)
+        sw.add(self.wlan_liste)
+        b.pack_start(sw, True, True, 0)
+        zeile = Gtk.Box(spacing=10)
+        self.wlan_pw = Gtk.Entry(visibility=False, placeholder_text=t("wlan_pw"))
+        self.wlan_pw.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+        self.wlan_pw.connect("activate", lambda *_: self._wlan_verbinden())
+        knopf = Gtk.Button(label=t("verbinden"))
+        knopf.connect("clicked", lambda *_: self._wlan_verbinden())
+        suchen = Gtk.Button(label=t("suchen"))
+        suchen.connect("clicked", lambda *_: self.wlan_suchen())
+        zeile.pack_start(self.wlan_pw, True, True, 0)
+        zeile.pack_start(knopf, False, False, 0)
+        zeile.pack_start(suchen, False, False, 0)
+        b.pack_start(zeile, False, False, 0)
+        self.wlan_status = Gtk.Label(xalign=0, wrap=True)
+        self.wlan_status.get_style_context().add_class("text")
+        b.pack_start(self.wlan_status, False, False, 0)
+        self.t2_knopf = Gtk.Button(label=t("t2_firmware"))
+        self.t2_knopf.connect("clicked", self._t2_firmware)
+        self.t2_knopf.set_no_show_all(True)
+        b.pack_start(self.t2_knopf, False, False, 0)
+        return b
+
+    def wlan_suchen(self):
+        def arbeit():
+            rc, geraete = befehl("nmcli", "-t", "-f", "TYPE,STATE", "device", timeout=10)
+            hat_wlan = any(z.startswith("wifi:") for z in geraete.splitlines())
+            netze = []
+            if hat_wlan:
+                rc, out = befehl("nmcli", "-t", "-f", "IN-USE,SSID,SECURITY,SIGNAL", "device", "wifi",
+                                 "list", "--rescan", "yes", timeout=25)
+                gesehen = set()
+                for z in out.splitlines():
+                    teile = re.split(r"(?<!\\):", z)
+                    if len(teile) < 4:
+                        continue
+                    ssid = teile[1].replace("\\:", ":")
+                    if not ssid or ssid in gesehen:
+                        continue
+                    gesehen.add(ssid)
+                    netze.append((teile[0] == "*", ssid, teile[2], int(teile[3] or 0)))
+                netze.sort(key=lambda n: (-n[0], -n[3]))
+            GLib.idle_add(self._wlan_anzeigen, hat_wlan, netze, online())
+        threading.Thread(target=arbeit, daemon=True).start()
+
+    def _wlan_anzeigen(self, hat_wlan, netze, ist_online):
+        for c in self.wlan_liste.get_children():
+            self.wlan_liste.remove(c)
+        for aktiv, ssid, sicherheit, signal in netze:
+            z = Gtk.ListBoxRow()
+            z.ssid, z.sicherheit = ssid, sicherheit
+            h = Gtk.Box(spacing=10, margin=8)
+            balken = "▂▄▆█"[: max(1, min(4, signal // 25 + 1))]
+            lab = Gtk.Label(label=f"{ssid}{'  ✓' if aktiv else ''}", xalign=0)
+            lab.set_ellipsize(Pango.EllipsizeMode.END)
+            lab.get_style_context().add_class("text")
+            h.pack_start(lab, True, True, 0)
+            h.pack_end(Gtk.Label(label=("🔒 " if sicherheit and sicherheit != "--" else "") + balken), False, False, 0)
+            z.add(h)
+            self.wlan_liste.add(z)
+        self.wlan_liste.show_all()
+        if ist_online:
+            self.wlan_status.set_text(t("online"))
+            self.wlan_status.get_style_context().add_class("ok")
+        elif not hat_wlan:
+            self.wlan_status.set_text(t("kein_wlan"))
+            if ist_t2():
+                self.t2_knopf.show()
+        return False
+
+    def _wlan_gewaehlt(self, lb, z):
+        if z:
+            self.wlan_pw.set_sensitive(bool(z.sicherheit and z.sicherheit != "--"))
+            self.wlan_pw.grab_focus()
+
+    def _wlan_verbinden(self):
+        z = self.wlan_liste.get_selected_row()
+        if not z:
+            return
+        ssid, pw = z.ssid, self.wlan_pw.get_text()
+        self.wlan_status.set_text(t("verbinde", ssid))
+
+        def arbeit():
+            rc, out = root("wlan", ssid, z.sicherheit or "--", eingabe=pw + "\n", timeout=60)
+            GLib.idle_add(self._wlan_ergebnis, rc, ssid)
+        threading.Thread(target=arbeit, daemon=True).start()
+
+    def _wlan_ergebnis(self, rc, ssid):
+        if rc == 0:
+            self.wlan_status.set_text(t("verbunden", ssid))
+            self.wlan_pw.set_text("")
+            GLib.timeout_add_seconds(3, lambda: (self.wlan_suchen(), False)[1])
+        else:
+            self.wlan_status.set_text(t("wlan_fehler"))
+        return False
+
+    def _t2_firmware(self, knopf):
+        knopf.set_sensitive(False)
+
+        def arbeit():
+            root("t2-firmware", timeout=300)
+            GLib.idle_add(lambda: (knopf.hide(), self.wlan_suchen(), False)[2])
+        threading.Thread(target=arbeit, daemon=True).start()
+
+    # Konto (SSD) --------------------------------------------------------------
+    def _feld(self, gitter, zeile, text, widget):
+        lab = Gtk.Label(label=text, xalign=1)
+        lab.get_style_context().add_class("text")
+        gitter.attach(lab, 0, zeile, 1, 1)
+        gitter.attach(widget, 1, zeile, 1, 1)
+        widget.set_hexpand(True)
+
+    def seite_konto(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        g = Gtk.Grid(column_spacing=14, row_spacing=10)
+        self.k_name = Gtk.Entry()
+        self.k_benutzer = Gtk.Entry()
+        self.k_pw1 = Gtk.Entry(visibility=False)
+        self.k_pw2 = Gtk.Entry(visibility=False)
+        self.k_rechner = Gtk.Entry(text=self.wahl.get("rechner", "nordlicht-mac"))
+        self.k_name.connect("changed", self._benutzer_vorschlag)
+        self.k_benutzer.connect("changed", lambda e: setattr(self, "_benutzer_haendisch", e.has_focus()))
+        for i, (txt, w) in enumerate(((t("name"), self.k_name), (t("benutzer"), self.k_benutzer),
+                                      (t("passwort"), self.k_pw1), (t("wiederholen"), self.k_pw2),
+                                      (t("rechner"), self.k_rechner))):
+            self._feld(g, i, txt, w)
+        self._enter_kette(self.k_name, self.k_benutzer, self.k_pw1, self.k_pw2, self.k_rechner)
+        b.pack_start(g, False, False, 0)
+        h = Gtk.Label(label=t("pw_regeln"), xalign=0, wrap=True)
+        h.get_style_context().add_class("klein")
+        b.pack_start(h, False, False, 0)
+        GLib.idle_add(self.k_name.grab_focus)
+        return b
+
+    def _benutzer_vorschlag(self, e):
+        if getattr(self, "_benutzer_haendisch", False):
+            return
+        n = e.get_text().strip().split(" ")[0].lower()
+        for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), ("ă", "a"), ("â", "a"), ("î", "i"),
+                     ("ș", "s"), ("ş", "s"), ("ț", "t"), ("ţ", "t"), ("é", "e"), ("è", "e"), ("á", "a")):
+            n = n.replace(a, b)
+        self.k_benutzer.set_text(re.sub(r"[^a-z0-9_-]", "", n))
+
+    def _pw_pruefen(self, p1, p2):
+        if len(p1) < 8:
+            return t("f_pw_kurz")
+        if p1 != p2:
+            return t("f_pw_gleich")
+        if p1 == "live" or p1.lower().startswith("nordlicht"):
+            return t("f_pw_simpel")
+        if "\n" in p1:
+            return t("f_pw_gleich")
+        return ""
+
+    def pruefe_konto(self):
+        name = self.k_name.get_text().strip()
+        ben = self.k_benutzer.get_text().strip()
+        rech = self.k_rechner.get_text().strip()
+        if not name or ":" in name or "," in name:
+            return t("f_name")
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", ben):
+            return t("f_benutzer")
+        if ben in ("root", "daemon", "bin", "sys", "nobody", "lightdm", "nordlicht", "nl-einrichtung") or \
+                subprocess.run(["getent", "passwd", ben], capture_output=True).returncode == 0:
+            return t("f_reserviert")
+        m = self._pw_pruefen(self.k_pw1.get_text(), self.k_pw2.get_text())
+        if m:
+            return m
+        if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", rech):
+            return t("f_rechner")
+        self.wahl.update(name=name, benutzer=ben, pw=self.k_pw1.get_text(), rechner=rech)
+        return ""
+
+    # Passwort (Stick) -----------------------------------------------------------
+    def seite_passwort(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        g = Gtk.Grid(column_spacing=14, row_spacing=10)
+        self.p_pw1 = Gtk.Entry(visibility=False)
+        self.p_pw2 = Gtk.Entry(visibility=False)
+        self._feld(g, 0, t("passwort"), self.p_pw1)
+        self._feld(g, 1, t("wiederholen"), self.p_pw2)
+        self._enter_kette(self.p_pw1, self.p_pw2)
+        b.pack_start(g, False, False, 0)
+        self.p_sperre = Gtk.CheckButton(label=t("sperre"), active=True)
+        self.p_ohne = Gtk.CheckButton(label=t("pw_spaeter"))
+        self.p_ohne.connect("toggled", lambda c: (self.p_pw1.set_sensitive(not c.get_active()),
+                                                  self.p_pw2.set_sensitive(not c.get_active()),
+                                                  self.p_sperre.set_sensitive(not c.get_active())))
+        b.pack_start(self.p_sperre, False, False, 0)
+        b.pack_start(self.p_ohne, False, False, 0)
+        GLib.idle_add(self.p_pw1.grab_focus)
+        return b
+
+    def pruefe_passwort(self):
+        self.wahl["pw_ohne"] = self.p_ohne.get_active()
+        self.wahl["sperre"] = self.p_sperre.get_active()
+        if self.wahl["pw_ohne"]:
+            return ""
+        m = self._pw_pruefen(self.p_pw1.get_text(), self.p_pw2.get_text())
+        if not m:
+            self.wahl["pw"] = self.p_pw1.get_text()
+        return m
+
+    # Look ---------------------------------------------------------------------
+    def seite_look(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        fluss = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=4,
+                            min_children_per_line=3, column_spacing=10, row_spacing=10, homogeneous=True)
+        self.modus_zeile = Gtk.Box(spacing=12)
+        self.modus_zeile.set_no_show_all(True)
+        gewaehlt_dunkel = False
+        for lid, name, text, dunkel in looks():
+            kind = Gtk.FlowBoxChild()
+            kind.lid, kind.dunkel = lid, dunkel
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            box.get_style_context().add_class("lookkarte")
+            vs = LOOKS / "vorschau" / f"{lid}.png"
+            if vs.exists():
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(vs), 168, 105, True)
+                    box.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+                except GLib.Error:
+                    pass
+            lab = Gtk.Label(label=name)
+            lab.get_style_context().add_class("text")
+            box.pack_start(lab, False, False, 0)
+            box.set_tooltip_text(text)
+            kind.add(box)
+            fluss.add(kind)
+            if lid == self.wahl["look"]:
+                fluss.select_child(kind)
+                gewaehlt_dunkel = dunkel
+        fluss.connect("child-activated", self._look_gewaehlt)
+        fluss.connect("selected-children-changed", lambda f: [self._look_gewaehlt(f, c) for c in f.get_selected_children()])
+        b.pack_start(fluss, True, True, 0)
+        lab = Gtk.Label(label=t("modus"), xalign=0)
+        lab.get_style_context().add_class("text")
+        self.modus_combo = Gtk.ComboBoxText()
+        for mid, key in (("auto", "modus_auto"), ("hell", "modus_hell"), ("dunkel", "modus_dunkel")):
+            self.modus_combo.append(mid, t(key))
+        self.modus_combo.set_active_id(self.wahl["modus"])
+        self.modus_combo.connect("changed", lambda c: self.wahl.__setitem__("modus", c.get_active_id()))
+        self.modus_zeile.pack_start(lab, False, False, 0)
+        self.modus_zeile.pack_start(self.modus_combo, False, False, 0)
+        lab.show()
+        self.modus_combo.show()
+        self.modus_zeile.set_visible(gewaehlt_dunkel)
+        b.pack_start(self.modus_zeile, False, False, 0)
+        return b
+
+    def _look_gewaehlt(self, fluss, kind):
+        self.wahl["look"] = kind.lid
+        self.modus_zeile.set_visible(kind.dunkel)
+
+    # Datenschutz ----------------------------------------------------------------
+    def seite_datenschutz(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        for key in ("auto_updates", "widgets"):
+            zeile = Gtk.Box(spacing=12)
+            lab = Gtk.Label(label=t(key), xalign=0, wrap=True)
+            lab.get_style_context().add_class("text")
+            sw = Gtk.Switch(active=self.wahl[key], valign=Gtk.Align.CENTER)
+            sw.connect("notify::active", lambda s, _p, k=key: self.wahl.__setitem__(k, s.get_active()))
+            zeile.pack_start(lab, True, True, 0)
+            zeile.pack_end(sw, False, False, 0)
+            b.pack_start(zeile, False, False, 0)
+        zeile = Gtk.Box(spacing=12)
+        lab = Gtk.Label(label=t("ort"), xalign=0)
+        lab.get_style_context().add_class("text")
+        self.ort = Gtk.Entry(text=self.wahl["ort"])
+        zeile.pack_start(lab, True, True, 0)
+        zeile.pack_end(self.ort, False, False, 0)
+        b.pack_start(zeile, False, False, 0)
+        return b
+
+    def pruefe_datenschutz(self):
+        o = self.ort.get_text().strip() or "Hamburg"
+        if not SICHER.fullmatch(o.encode("ascii", "ignore").decode()) or len(o) > 60:
+            o = "Hamburg"
+        self.wahl["ort"] = o
+        return ""
+
+    # Apps -----------------------------------------------------------------------
+    def seite_apps(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        apps = katalog()
+        self.app_knoepfe = {}
+        vor = Gtk.Box(spacing=8)
+        for kz, key in (("J", "jolle"), ("K", "kutter"), ("L", "lotse"), ("", "keine")):
+            k = Gtk.Button(label=t(key))
+            k.connect("clicked", lambda _b, kz=kz: self._apps_paket(kz))
+            vor.pack_start(k, False, False, 0)
+        b.pack_start(vor, False, False, 0)
+        liste = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        kat = None
+        for a in apps:
+            if a["kat"] != kat:
+                kat = a["kat"]
+                lab = Gtk.Label(xalign=0)
+                lab.set_markup(f"<b>{GLib.markup_escape_text(kat)}</b>")
+                lab.set_margin_top(8)
+                liste.pack_start(lab, False, False, 0)
+            c = Gtk.CheckButton(label=f'{a["name"]} – {a["text"]}')
+            c.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            c.set_active(a["id"] in self.wahl["apps"])
+            c.connect("toggled", lambda c, i=a["id"]: (self.wahl["apps"].add(i) if c.get_active()
+                                                        else self.wahl["apps"].discard(i)))
+            self.app_knoepfe[a["id"]] = (c, a["pakete"])
+            liste.pack_start(c, False, False, 0)
+        sw = Gtk.ScrolledWindow(vexpand=True)
+        sw.set_size_request(-1, 260)
+        sw.add(liste)
+        b.pack_start(sw, True, True, 0)
+        self.apps_hinweis = Gtk.Label(xalign=0, wrap=True)
+        self.apps_hinweis.get_style_context().add_class("klein")
+        b.pack_start(self.apps_hinweis, False, False, 0)
+
+        def pruefen():
+            ok = online()
+            GLib.idle_add(lambda: (self.apps_hinweis.set_text("" if ok else t("apps_offline")), sw.set_sensitive(ok),
+                                   vor.set_sensitive(ok), False)[3])
+        threading.Thread(target=pruefen, daemon=True).start()
+        return b
+
+    def _apps_paket(self, kz):
+        for aid, (c, pakete) in self.app_knoepfe.items():
+            c.set_active(bool(kz) and kz in pakete)
+
+    # Einrichten -------------------------------------------------------------------
+    def seite_einrichten(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, valign=Gtk.Align.CENTER)
+        self.fortschritt = Gtk.ProgressBar(show_text=False)
+        self.schritt_text = Gtk.Label(xalign=0, wrap=True)
+        self.schritt_text.get_style_context().add_class("text")
+        self.detail = Gtk.Label(xalign=0, wrap=True)
+        self.detail.set_ellipsize(Pango.EllipsizeMode.END)
+        self.detail.get_style_context().add_class("klein")
+        self.ende = Gtk.Button(label=t("starten"))
+        self.ende.get_style_context().add_class("haupt")
+        self.ende.set_halign(Gtk.Align.END)
+        self.ende.set_no_show_all(True)
+        self.ende.connect("clicked", self._beenden)
+        for w in (self.fortschritt, self.schritt_text, self.detail, self.ende):
+            b.pack_start(w, False, False, 0)
+        return b
+
+    def _melde(self, anteil, text, detail=""):
+        def f():
+            self.fortschritt.set_fraction(anteil)
+            self.schritt_text.set_text(text)
+            self.detail.set_text(detail)
+            return False
+        GLib.idle_add(f)
+
+    def ausfuehren(self):
+        w = self.wahl
+        fehler = []
+        _, lay, var, _ = next(x for x in TASTATUREN if x[0] == w["tastatur"])
+        schritte = [
+            ("Sprache", lambda: root("sprache", w["sprache"])),
+            ("Tastatur", lambda: root("tastatur", lay, var or "-")),
+            ("Trackpad", lambda: root("trackpad", "1" if w["tippen"] else "0", "1" if w["natuerlich"] else "0",
+                                      str(w["tempo"]))),
+        ]
+        if MODUS != "stick":
+            schritte.append(("Konto", lambda: root("konto", w["benutzer"], w["name"], w["rechner"],
+                                                   eingabe=w["pw"] + "\n")))
+            schritte.append(("Vorgaben", lambda: root("vorgaben", w["look"], w["modus"],
+                                                      "an" if w["widgets"] else "aus", w["ort"])))
+        else:
+            schritte.append(("Look", self._look_jetzt))
+        schritte.append(("Updates", lambda: root("updates", "an" if w["auto_updates"] else "aus", timeout=900)))
+        if w["apps"]:
+            schritte.append(("Apps", lambda: root("apps", w.get("benutzer", os.environ.get("USER", "nordlicht")),
+                                                 *sorted(w["apps"]), timeout=3600)))
+        if w["tastatur"] != self.aktuelle_tastatur:
+            schritte.append(("Startdateien (Tastatur beim Entsperren)", lambda: root("initramfs", timeout=1200)))
+        namen = {"Sprache": ("Sprache wird eingestellt …", "Setting language …"),
+                 "Tastatur": ("Tastatur wird eingestellt …", "Setting keyboard …"),
+                 "Trackpad": ("Trackpad wird eingestellt …", "Setting trackpad …"),
+                 "Konto": ("Dein Konto wird angelegt …", "Creating your account …"),
+                 "Vorgaben": ("Look & Widgets werden vorbereitet …", "Preparing look & widgets …"),
+                 "Passwort": ("Passwort wird gesetzt …", "Setting password …"),
+                 "Look": ("Look wird angewendet …", "Applying look …"),
+                 "Updates": ("Updates werden eingestellt …", "Configuring updates …"),
+                 "Apps": ("Apps werden installiert – das kann dauern …", "Installing apps – this may take a while …"),
+                 "Startdateien (Tastatur beim Entsperren)": ("Startdateien werden angepasst …", "Updating boot files …")}
+        for i, (name, fn) in enumerate(schritte):
+            self._melde(i / (len(schritte) + 1), namen.get(name, (name, name))[0 if SPRACHE[0] == "de" else 1])
+            try:
+                rc, out = fn()
+            except Exception as e:  # noqa: BLE001 – ein Fehler soll die Einrichtung nicht abbrechen
+                rc, out = 1, str(e)
+            if rc != 0:
+                fehler.append(f"{name}: {out.splitlines()[-1] if out else rc}")
+        if MODUS == "stick" and self.wahl.get("sperre") and not w["pw_ohne"]:
+            befehl("nordlicht-sicherheit", "--sperre", "an", "10", timeout=30)
+        if MODUS == "stick":
+            befehl("nordlicht-widgets", "--ort", w["ort"], timeout=60)
+            if not w["widgets"]:
+                befehl("nordlicht-widgets", "--aus", timeout=30)
+        root("fertig")
+        # Stick: das Passwort zuletzt – danach fragt sudo danach und weitere Schritte gingen nicht mehr
+        if MODUS == "stick" and not w["pw_ohne"]:
+            self._melde(0.97, namen["Passwort"][0 if SPRACHE[0] == "de" else 1])
+            try:
+                rc, out = root("passwort", eingabe=w["pw"] + "\n")
+            except Exception as e:  # noqa: BLE001
+                rc, out = 1, str(e)
+            if rc != 0:
+                fehler.append(f"Passwort: {out.splitlines()[-1] if out else rc}")
+        elif MODUS == "stick":
+            # „Ohne Passwort“ bewusst gewählt: nicht bei jedem Start erneut nachfragen
+            spaeter = Path.home() / ".config/nordlicht/sicherheit-spaeter"
+            try:
+                spaeter.parent.mkdir(parents=True, exist_ok=True)
+                spaeter.touch()
+            except OSError:
+                pass
+        self._melde(1.0, t("fertig"), t("fertig_text_ssd") if MODUS == "ssd" else t("fertig_text_stick"))
+        if fehler:
+            protokoll = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "nordlicht-einrichtung.log"
+            try:
+                protokoll.write_text("\n".join(fehler) + "\n")
+            except OSError:
+                pass
+            GLib.idle_add(self.detail.set_text, t("fehler_teil", "; ".join(fehler))[:400])
+        GLib.idle_add(lambda: (self.titel.set_text(t("fertig")), self.ende.show(), self.ende.grab_focus(), False)[3])
+
+    def _look_jetzt(self):
+        rc, out = befehl("nordlicht-look", "--anwenden", self.wahl["look"], timeout=120)
+        if rc == 0 and self.wahl["look"] == "hanse":
+            befehl("nordlicht-look", "--modus", self.wahl["modus"], timeout=120)
+        return rc, out
+
+    def _beenden(self, *_):
+        if MODUS == "ssd":
+            self.ende.set_sensitive(False)
+            root("abschliessen")   # beendet diese Sitzung und startet die Anmeldung
+        Gtk.main_quit()
+
+
+def main():
+    Assistent()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
