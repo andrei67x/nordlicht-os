@@ -34,3 +34,7 @@ dosfstools
 exfatprogs
 ntfs-3g
 efibootmgr
+# Installation auf die Mac-SSD (nordlicht-installieren) – im Live-System ungenutzt
+grub-efi-amd64
+gdisk
+rsync

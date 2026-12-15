@@ -34,26 +34,39 @@ command -v curl >/dev/null || fail "curl fehlt: apt install curl"
 command -v dpkg-deb >/dev/null && [[ -d /usr/share/themes/Arc ]] && command -v glib-compile-resources >/dev/null \
   || fail "Fürs Nordlicht-Paket fehlt: apt install arc-theme python3 python3-pil libglib2.0-bin libglib2.0-dev-bin dpkg-dev"
 
-# --- 1. Neuesten T2-Kernel aus dem Repo ermitteln --------------------------
+# --- 1. T2-Kernel festlegen ---------------------------------------------------
+# Datei KERNEL bestimmt den Kernel (derselbe, den "Nordlicht aktualisieren" ausliefert).
+# Fehlt sie, nimmt der Build den neuesten aus dem t2linux-Repo.
 case "$T2_KERNEL" in
   lts)      KMETA="linux-t2-lts" ;;
   mainline) KMETA="linux-t2" ;;
   *) fail "T2_KERNEL muss 'lts' oder 'mainline' sein" ;;
 esac
 
-log "Suche neuesten $KMETA für $DEBIAN_CODENAME …"
+log "Lese T2-Paketliste für $DEBIAN_CODENAME …"
 PKGS="$(curl -fsSL "$T2_REPO_RELEASE/Packages")" || fail "T2-Repo nicht erreichbar"
-KDEPS="$(awk -v p="$KMETA" '
-  $0=="Package: "p {f=1; next}
-  f && /^Version:/ {v=$2}
-  f && /^Depends:/ {d=$0}
-  f && /^$/ {print v"|"d; f=0}' <<<"$PKGS" | sort -t'|' -k1,1V | tail -1)"
-[[ -n "$KDEPS" ]] || fail "Kein $KMETA im Repo gefunden"
-KIMAGE="$(grep -oE 'linux-image-[^ ,]+' <<<"$KDEPS" | head -1)"   # z.B. linux-image-6.18.67-1-t2-trixie
-KHEADERS="${KIMAGE/linux-image-/linux-headers-}"
 KFLAVOUR="t2-${DEBIAN_CODENAME}"
+KERNEL_VER=""; KERNEL_REV=1
+if [[ -f "$ROOT/KERNEL" ]]; then
+  read -r KERNEL_VER KERNEL_REV _ < "$ROOT/KERNEL" || true
+  KERNEL_REV="${KERNEL_REV:-1}"
+fi
+if [[ -n "$KERNEL_VER" ]]; then
+  KIMAGE="linux-image-${KERNEL_VER}-${KFLAVOUR}"
+  grep -qx "Package: $KIMAGE" <<<"$PKGS" || fail "$KIMAGE (aus Datei KERNEL) gibt es im T2-Repo nicht"
+else
+  KDEPS="$(awk -v p="$KMETA" '
+    $0=="Package: "p {f=1; next}
+    f && /^Version:/ {v=$2}
+    f && /^Depends:/ {d=$0}
+    f && /^$/ {print v"|"d; f=0}' <<<"$PKGS" | sort -t'|' -k1,1V | tail -1)"
+  [[ -n "$KDEPS" ]] || fail "Kein $KMETA im Repo gefunden"
+  KIMAGE="$(grep -oE 'linux-image-[^ ,]+' <<<"$KDEPS" | head -1)"   # z.B. linux-image-6.18.67-1-t2-trixie
+fi
+KHEADERS="${KIMAGE/linux-image-/linux-headers-}"
 KPREFIX="${KIMAGE%-"$KFLAVOUR"}"                                   # z.B. linux-image-6.18.67-1
 [[ "$KPREFIX" != "$KIMAGE" ]] || fail "Unerwarteter Kernel-Paketname: $KIMAGE"
+KERNEL_VER="${KPREFIX#linux-image-}"
 log "Kernel: $KIMAGE"
 
 # --- 2. Arbeitsordner + live-build-Konfiguration ---------------------------
@@ -65,7 +78,7 @@ if [[ -d config ]]; then
   rm -rf config
 fi
 
-BOOTAPPEND="boot=live components persistence persistence-encryption=none,luks quiet \
+BOOTAPPEND="boot=live components persistence persistence-encryption=none,lukslabel quiet \
 locales=de_DE.UTF-8 keyboard-layouts=de keyboard-variants=mac timezone=Europe/Berlin \
 hostname=nordlicht username=nordlicht user-fullname=Nordlicht \
 intel_iommu=on iommu=pt pm_async=off"
@@ -111,6 +124,23 @@ cp config/archives/t2.list.chroot config/archives/t2.list.binary
 log "Baue Paket nordlicht-desktop …"
 mkdir -p config/packages.chroot
 BUILD_NR="${BUILD_NR:-0}" bash "$ROOT/paket/build-deb.sh" config/packages.chroot
+
+# Kernel-Pakete (nordlicht-kernel + passender Broadcom-wl) im chroot bauen und
+# einspielen – dasselbe Skript baut sie in GitHub Actions für die Update-Paketquelle.
+{
+  echo '#!/bin/bash'
+  echo '# Erzeugt von build.sh aus paket/kernel-pakete.sh'
+  echo 'set -e'
+  printf 'export NL_KERNEL=%q NL_KERNEL_REV=%q DEBIAN_CODENAME=%q\n' "$KERNEL_VER" "$KERNEL_REV" "$DEBIAN_CODENAME"
+  echo "cat > /tmp/kernel-pakete.sh <<'NORDLICHT_KERNEL_SKRIPT'"
+  cat "$ROOT/paket/kernel-pakete.sh"
+  echo 'NORDLICHT_KERNEL_SKRIPT'
+  echo 'bash /tmp/kernel-pakete.sh /tmp/nordlicht-kernel-out --installieren'
+  echo 'rm -rf /tmp/kernel-pakete.sh /tmp/nordlicht-kernel-out'
+  echo '# Der Kernel des ISOs bleibt immer installiert: Das Bootmenü des Sticks bietet ihn als Rückfall an.'
+  printf 'apt-mark manual %q >/dev/null\n' "$KIMAGE"
+} > config/hooks/normal/0150-nordlicht-kernel.hook.chroot
+chmod 0755 config/hooks/normal/0150-nordlicht-kernel.hook.chroot
 
 # --- 3. Extras einbinden ----------------------------------------------------
 for extra in $EXTRAS; do

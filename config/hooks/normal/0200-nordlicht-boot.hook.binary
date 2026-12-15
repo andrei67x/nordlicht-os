@@ -39,3 +39,55 @@ if [ -d isolinux ]; then
   sed -i 's/^timeout 0/timeout 50/' isolinux/isolinux.cfg
   sed -i 's/menu label Live system ([^)]*fail-safe mode)/menu label Nordlicht OS – abgesicherter Modus/; s/menu label ^Live system ([^)]*)/menu label ^Nordlicht OS starten/' isolinux/live.cfg
 fi
+
+# --- Aktualisierbare Kernel (ab 0.8.0) -----------------------------------------
+# Nach dem Einrichten der Persistenz hat der Stick eine Boot-Partition "NLBOOT".
+# Liegt dort ein Bootmenü (von nordlicht-bootpartition), startet Nordlicht den Kernel
+# von dort – die Einträge dieses ISOs wandern dann ins Untermenü "Original vom Stick".
+# Gastmodus bleibt immer beim ISO-Kernel (ohne Persistenz fehlen die Module neuer Kernel).
+KV="$(sed -n 's|^[[:space:]]*linux[[:space:]]*/live/vmlinuz-\([^ ]*\) .*|\1|p' "$G/grub.cfg" | head -n1)"
+awk -v kv="$KV" '
+  function flush_block() {
+    if (titel ~ /^Nordlicht OS starten/)              start = blk
+    else if (titel ~ /Gastmodus/)                      gast = blk
+    else if (titel ~ /nomodeset/)                      nomod = blk
+    else if (titel ~ /abgesicherter Modus/)            sicher = blk
+  }
+  /^# Live boot/ { live = 1; next }
+  live && /^menuentry "/ {
+    inblk = 1; blk = ""
+    titel = $0; sub(/^menuentry "/, "", titel); sub(/".*/, "", titel)
+  }
+  inblk { blk = blk $0 "\n"; if ($0 ~ /^}/) { inblk = 0; flush_block(); n++ ; if (n == 4) { ausgabe(); live = 0; done = 1 } } ; next }
+  live && /^[[:space:]]*$/ { next }
+  { print }
+  function ausgabe(   s) {
+    s = start; sub(/ --hotkey=l \{/, " --hotkey=l --id nl-iso-start {", s)
+    print "# Nordlicht: aktualisierbare Kernel auf der Boot-Partition NLBOOT des Sticks"
+    print "insmod part_msdos"
+    print "insmod part_gpt"
+    print "insmod fat"
+    print "insmod search_label"
+    print "insmod loadenv"
+    print "set nl_aktiv=0"
+    print "if search --no-floppy --label NLBOOT --set=nlboot; then"
+    print "\tif [ -f ($nlboot)/nordlicht/boot.cfg ]; then"
+    print "\t\tsource ($nlboot)/nordlicht/boot.cfg"
+    print "\tfi"
+    print "fi"
+    print ""
+    print "# Live boot"
+    print "if [ \"$nl_aktiv\" = \"1\" ]; then"
+    printf "%s", gast
+    print "submenu \"Nordlicht OS – Original vom Stick (Kernel " kv ")\" --id nl-iso {"
+    print "\tsource /boot/grub/theme.cfg"
+    printf "%s%s%s", s, nomod, sicher
+    print "}"
+    print "else"
+    printf "%s%s%s%s", s, gast, nomod, sicher
+    print "fi"
+    print ""
+  }
+  END { if (!done) { print "FEHLER: Bootmenü-Einträge nicht gefunden" > "/dev/stderr"; exit 1 } }
+' "$G/grub.cfg" > "$G/grub.cfg.neu"
+mv "$G/grub.cfg.neu" "$G/grub.cfg"

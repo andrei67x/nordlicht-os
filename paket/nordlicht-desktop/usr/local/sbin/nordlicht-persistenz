@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # nordlicht-persistenz – legt auf dem Nordlicht-USB-Stick eine Persistenz-Partition an,
 # damit Dateien, Einstellungen, installierte Programme und WLAN-Firmware
-# einen Neustart überleben.
+# einen Neustart überleben. Dazu kommt eine kleine Boot-Partition (NLBOOT), auf die
+# "Nordlicht aktualisieren" neue Kernel legt – der Stick muss dafür nie neu geflasht werden.
 #
 #   Im laufenden Live-System:        sudo nordlicht-persistenz
 #   Auf einem Linux-PC (nach dd):    sudo nordlicht-persistenz --device /dev/sdX
@@ -45,7 +46,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ $EUID -eq 0 ]] || fail "Bitte mit sudo starten."
-BENOETIGT="sfdisk partx mkfs.ext4 lsblk blockdev"
+BENOETIGT="sfdisk partx mkfs.ext4 mkfs.vfat lsblk blockdev"
 (( VERSCHLUESSELN )) && BENOETIGT+=" cryptsetup"
 for c in $BENOETIGT; do
   command -v "$c" >/dev/null || fail "'$c' fehlt (Pakete: fdisk util-linux e2fsprogs)."
@@ -87,10 +88,15 @@ else
 fi
 START="$(( (LAST_END + 2047) / 2048 * 2048 ))"
 FREE_MB="$(( (TOTAL - START - 2048) / 2048 ))"
-(( FREE_MB >= 1024 )) || fail "Nur ${FREE_MB} MB frei – nimm einen Stick mit mindestens 8 GB."
+BOOT_MB=1024                      # Platz für zwei Kernel samt initramfs (je ~90 MB) mit Reserve
+(( FREE_MB >= BOOT_MB + 1024 )) || fail "Nur ${FREE_MB} MB frei – nimm einen Stick mit mindestens 8 GB."
+BOOT_START="$START"
+START="$(( BOOT_START + BOOT_MB * 2048 ))"
+FREE_MB="$(( FREE_MB - BOOT_MB ))"
 
 echo "Stick:     $DEVICE ($(lsblk -dno MODEL,SIZE "$DEVICE" 2>/dev/null || echo Image))"
-echo "Neu:       Persistenz-Partition mit ${SIZE:-$((FREE_MB / 1024)) GB} ab Sektor $START"
+echo "Neu:       Boot-Partition (${BOOT_MB} MB, für Kernel-Updates)"
+echo "           Persistenz-Partition mit ${SIZE:-$((FREE_MB / 1024)) GB} ab Sektor $START"
 echo "Das ISO auf dem Stick bleibt erhalten."
 if (( VERSCHLUESSELN )); then
   echo "Schutz:    verschlüsselt (LUKS) – beim Start wird nach der Passphrase gefragt"
@@ -122,31 +128,42 @@ fi
 (( ! VERSCHLUESSELN )) || (( ${#PASSPHRASE} >= 8 )) || fail "Passphrase zu kurz (mindestens 8 Zeichen)."
 
 SFLOG="$(mktemp)"
-if ! echo "${START},${SIZE:-},L" | sfdisk --append --no-reread --force --wipe never "$DEVICE" >"$SFLOG" 2>&1; then
-  cat "$SFLOG" >&2; rm -f "$SFLOG"; fail "Partition konnte nicht angelegt werden."
+if sfdisk -d "$DEVICE" 2>/dev/null | grep -q '^label: gpt'; then BOOTTYP=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7; else BOOTTYP=c; fi
+if ! printf '%s,%s,%s\n%s,%s,L\n' "$BOOT_START" "$((BOOT_MB * 2048))" "$BOOTTYP" "$START" "${SIZE:-}" \
+     | sfdisk --append --no-reread --force --wipe never "$DEVICE" >"$SFLOG" 2>&1; then
+  cat "$SFLOG" >&2; rm -f "$SFLOG"; fail "Partitionen konnten nicht angelegt werden."
 fi
 rm -f "$SFLOG"   # Warnungen wie "iso9660 signature"/"Re-reading failed" sind hier normal
 
-# Neue Partition dem Kernel bekannt machen (die anderen sind ggf. gerade eingehängt)
-NEWPART="$(sfdisk -d "$DEVICE" | awk -v s="$START" -F' : ' '$2 ~ "start= *"s"," {print $1}')"
-[[ -n "$NEWPART" ]] || fail "Neue Partition nicht gefunden."
+# Neue Partitionen dem Kernel bekannt machen (die anderen sind ggf. gerade eingehängt)
+partname() { sfdisk -d "$DEVICE" | awk -v s="$1" -F' : ' '$2 ~ "start= *"s"," {print $1}'; }
+BOOTPART="$(partname "$BOOT_START")"; NEWPART="$(partname "$START")"
+[[ -n "$NEWPART" && -n "$BOOTPART" ]] || fail "Neue Partitionen nicht gefunden."
 CLEANUP_LOOP=""
 if [[ -f "$DEVICE" ]]; then
   LOOP="$(losetup -fP --show "$DEVICE")"; CLEANUP_LOOP="$LOOP"
-  NEWPART="${LOOP}p${NEWPART##*[!0-9]}"
+  NEWPART="${LOOP}p${NEWPART##*[!0-9]}"; BOOTPART="${LOOP}p${BOOTPART##*[!0-9]}"
 else
-  NUM="${NEWPART##*[!0-9]}"
-  partx -a --nr "$NUM" "$DEVICE" 2>/dev/null || partx -u "$DEVICE" 2>/dev/null || true
+  for P in "$BOOTPART" "$NEWPART"; do
+    NUM="${P##*[!0-9]}"
+    partx -a --nr "$NUM" "$DEVICE" 2>/dev/null || partx -u "$DEVICE" 2>/dev/null || true
+  done
 fi
 command -v udevadm >/dev/null && udevadm settle || true
-for _ in $(seq 20); do [[ -b "$NEWPART" ]] && break; sleep 0.5; done
-[[ -b "$NEWPART" ]] || fail "$NEWPART ist nicht aufgetaucht – Stick einmal ab- und anstecken und neu starten."
+for _ in $(seq 20); do [[ -b "$NEWPART" && -b "$BOOTPART" ]] && break; sleep 0.5; done
+[[ -b "$NEWPART" && -b "$BOOTPART" ]] || fail "$NEWPART ist nicht aufgetaucht – Stick einmal ab- und anstecken und neu starten."
+
+echo "Formatiere Boot-Partition $BOOTPART …"
+mkfs.vfat -F 32 -n NLBOOT "$BOOTPART" >/dev/null || fail "Boot-Partition ließ sich nicht formatieren."
 
 ZIELGERAET="$NEWPART"
+# LUKS-Label "persistence": Der Stick fragt beim Start nur nach DIESER Partition
+# (persistence-encryption=lukslabel) – nicht nach anderen verschlüsselten Laufwerken,
+# z.B. einem fest installierten Nordlicht auf der SSD.
 if (( VERSCHLUESSELN )); then
   echo "Verschlüssele $NEWPART (LUKS2) …"
   printf '%s' "$PASSPHRASE" | cryptsetup luksFormat --batch-mode --type luks2 \
-      --pbkdf argon2id --pbkdf-memory 524288 --label nordlicht-persistenz --key-file=- "$NEWPART" \
+      --pbkdf argon2id --pbkdf-memory 524288 --label persistence --key-file=- "$NEWPART" \
     || fail "Verschlüsselung fehlgeschlagen."
   printf '%s' "$PASSPHRASE" | cryptsetup open --key-file=- "$NEWPART" "$MAPPER" \
     || fail "Verschlüsselte Partition ließ sich nicht öffnen."
@@ -169,6 +186,11 @@ umount "$MNT"; rmdir "$MNT"
 (( VERSCHLUESSELN )) && cryptsetup close "$MAPPER"
 [[ -n "$CLEANUP_LOOP" ]] && losetup -d "$CLEANUP_LOOP"
 MNT=""; CLEANUP_LOOP=""
+
+# Boot-Partition gleich mit dem aktuellen Kernel befüllen (nur im laufenden Live-System)
+if [[ -b "$DEVICE" && -x /usr/local/sbin/nordlicht-bootpartition && -d /run/live/medium ]]; then
+  /usr/local/sbin/nordlicht-bootpartition --sync --geraet "$BOOTPART" || echo "Hinweis: Boot-Partition wird beim nächsten Start befüllt."
+fi
 
 echo
 echo "✅ Persistenz eingerichtet. Ab dem nächsten Start wird alles auf dem Stick gespeichert."

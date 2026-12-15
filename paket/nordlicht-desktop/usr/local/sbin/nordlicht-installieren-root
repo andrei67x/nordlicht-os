@@ -1,0 +1,398 @@
+#!/bin/bash
+# nordlicht-installieren-root – installiert Nordlicht OS fest auf die interne SSD des Macs,
+# NEBEN macOS. Gestartet vom Fenster "Auf die Mac-SSD installieren" (nordlicht-installieren).
+#
+# Voraussetzung: In macOS wurde mit dem Festplattendienstprogramm eine eigene Partition
+# angelegt ("Partitionieren" → "+" → "Partition hinzufügen", Name NORDLICHT,
+# Format "MS-DOS (FAT)" oder "ExFAT"). NUR diese Partition wird verwendet:
+#
+#   [macOS-EFI] [macOS (APFS)] [ NORDLICHT ]   →   [macOS-EFI] [macOS (APFS)] [EFI][/boot][verschlüsselt: Nordlicht]
+#
+#   nordlicht-installieren-root --suchen
+#       listet passende Partitionen: GERÄT|GRÖSSE_GB|LAUFWERK|LABEL|FORMAT
+#   nordlicht-installieren-root --partition /dev/nvme0n1p3 --benutzer NAME \
+#       --passwort-datei DATEI [--voller-name "…"] [--rechner NAME] [--dateien-uebernehmen VON] [--ja]
+#
+# Das Passwort (mind. 8 Zeichen) gilt für die Anmeldung und die Verschlüsselung.
+# Die Passwort-Datei wird sofort nach dem Lesen gelöscht.
+set -euo pipefail
+export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
+# shellcheck disable=SC1091
+. /usr/local/lib/nordlicht/modus.sh
+
+MIN_GB=20
+EFI_MB=512
+BOOT_MB=1024
+ZIEL=/run/nordlicht-ziel
+MAPPER=nordlicht-root   # gleicher Name wie in /etc/crypttab des Ziels (wichtig fürs initramfs)
+LUKS_LABEL=nordlicht-root
+
+fail() { echo; echo "✗ $*" >&2; exit 1; }
+schritt() { printf '\n▸ %s\n' "$*"; }
+
+# --- Kandidaten finden --------------------------------------------------------
+# Nur Partitionen auf internen Laufwerken (nicht USB, nicht der Start-Stick), mit dem
+# Namen NORDLICHT und einem Format, das macOS dafür anbietet. APFS wird nie angefasst.
+kandidaten() {
+  local stick="" zeile name typ tran size label fstype pk rm NAME TYPE SIZE LABEL FSTYPE PKNAME
+  stick="$(nl_stick 2>/dev/null || true)"
+  while IFS= read -r zeile; do
+    NAME="" TYPE="" SIZE=0 LABEL="" FSTYPE="" PKNAME=""
+    # lsblk -P liefert KEY="wert"-Paare; nur diese sechs Namen werden übernommen
+    while [[ "$zeile" =~ ^[[:space:]]*([A-Z]+)=\"([^\"]*)\"(.*)$ ]]; do
+      case "${BASH_REMATCH[1]}" in
+        NAME) NAME="${BASH_REMATCH[2]}" ;; TYPE) TYPE="${BASH_REMATCH[2]}" ;; SIZE) SIZE="${BASH_REMATCH[2]}" ;;
+        LABEL) LABEL="${BASH_REMATCH[2]}" ;; FSTYPE) FSTYPE="${BASH_REMATCH[2]}" ;; PKNAME) PKNAME="${BASH_REMATCH[2]}" ;;
+      esac
+      zeile="${BASH_REMATCH[3]}"
+    done
+    name="$NAME" typ="$TYPE" size="${SIZE:-0}" label="$LABEL" fstype="$FSTYPE" pk="$PKNAME"
+    [[ "$typ" == part && -n "$pk" && "$size" =~ ^[0-9]+$ ]] || continue
+    [[ "${label^^}" == NORDLICHT ]] || continue
+    case "$fstype" in vfat|exfat|hfsplus) ;; *) continue ;; esac
+    [[ -n "$stick" && "/dev/$pk" == "$stick" ]] && continue
+    tran="$(lsblk -dno TRAN "/dev/$pk" 2>/dev/null | tr -d ' ')"
+    rm="$(lsblk -dno RM "/dev/$pk" 2>/dev/null | tr -d ' ')"
+    [[ "$tran" == usb || "$rm" == 1 ]] && [[ -z "${NORDLICHT_INSTALL_TEST_EXTERN:-}" ]] && continue
+    (( size >= MIN_GB * 1000 * 1000 * 1000 )) || continue
+    printf '/dev/%s|%s|%s|%s|%s\n' "$name" "$(( size / 1000000000 ))" \
+      "$(lsblk -dno MODEL "/dev/$pk" 2>/dev/null | sed 's/ *$//' | tr '|' ' ')" "$label" "$fstype"
+  done < <(lsblk -nbP -o NAME,TYPE,SIZE,LABEL,FSTYPE,PKNAME 2>/dev/null)
+}
+
+if [[ "${1:-}" == --suchen ]]; then
+  kandidaten
+  exit 0
+fi
+
+[[ $EUID -eq 0 ]] || fail "Bitte mit sudo starten."
+
+# --- Optionen -----------------------------------------------------------------
+PART="" BENUTZER="" VOLLNAME="" RECHNER="nordlicht-mac" PWDATEI="" UEBERNEHMEN="" JA=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --partition) PART="${2:-}"; shift 2 ;;
+    --benutzer) BENUTZER="${2:-}"; shift 2 ;;
+    --voller-name) VOLLNAME="${2:-}"; shift 2 ;;
+    --rechner) RECHNER="${2:-}"; shift 2 ;;
+    --passwort-datei) PWDATEI="${2:-}"; shift 2 ;;
+    --dateien-uebernehmen) UEBERNEHMEN="${2:-}"; shift 2 ;;
+    --ja) JA=1; shift ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    *) fail "Unbekannte Option: $1" ;;
+  esac
+done
+
+# Passwort sofort einlesen und die Datei löschen
+PW=""
+if [[ -n "$PWDATEI" ]]; then
+  [[ -f "$PWDATEI" ]] || fail "Passwort-Datei fehlt."
+  IFS= read -r PW < "$PWDATEI" || true
+  shred -u "$PWDATEI" 2>/dev/null || rm -f "$PWDATEI"
+fi
+
+[[ -n "$PART" && -b "$PART" ]] || fail "Keine gültige Partition angegeben."
+[[ "$BENUTZER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "Ungültiger Benutzername (klein, ohne Leerzeichen)."
+case "$BENUTZER" in root|daemon|bin|sys|nobody|lightdm) fail "Dieser Benutzername ist reserviert." ;; esac
+[[ "$RECHNER" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || fail "Ungültiger Rechnername."
+(( ${#PW} >= 8 )) || fail "Passwort zu kurz (mindestens 8 Zeichen)."
+[[ "$PW" != *$'\n'* ]] || fail "Passwort darf keinen Zeilenumbruch enthalten."
+VOLLNAME="$(tr -d ':,=\n' <<<"${VOLLNAME:-$BENUTZER}")"
+
+nl_ist_live || fail "Installieren geht nur vom Nordlicht-Stick aus."
+[[ -d /sys/firmware/efi ]] || fail "Der Mac wurde nicht per EFI gestartet."
+# Werkzeuge: ab dem 0.8.0-ISO an Bord; ältere Sticks holen sie kurz nach (Internet nötig)
+FEHLT=()
+for c in sgdisk:gdisk rsync:rsync grub-install:grub-efi-amd64 mkfs.vfat:dosfstools cryptsetup:cryptsetup; do
+  command -v "${c%%:*}" >/dev/null || FEHLT+=("${c#*:}")
+done
+[[ -d /usr/lib/grub/x86_64-efi ]] || FEHLT+=(grub-efi-amd64-bin)
+if (( ${#FEHLT[@]} )); then
+  echo "Hole fehlende Werkzeuge: ${FEHLT[*]} …"
+  apt-get update -qq >/dev/null 2>&1 || true
+  apt-get install -y -qq --no-install-recommends "${FEHLT[@]}" >/dev/null 2>&1 \
+    || fail "Konnte ${FEHLT[*]} nicht installieren – bitte mit dem Internet verbinden (oder mit dem 0.8.0-ISO starten)."
+fi
+for c in sgdisk partx mkfs.vfat mkfs.ext4 cryptsetup rsync grub-install blkid; do
+  command -v "$c" >/dev/null || fail "Werkzeug fehlt: $c"
+done
+
+# Die Partition muss wirklich einer der Kandidaten sein – sonst wird nichts angefasst
+kandidaten | cut -d'|' -f1 | grep -x "$PART" >/dev/null \
+  || fail "$PART ist keine passende Partition (Name NORDLICHT, FAT/ExFAT, mind. ${MIN_GB} GB, interne SSD)."
+
+DISK="/dev/$(lsblk -no PKNAME "$PART" | head -n1)"
+[[ -b "$DISK" ]] || fail "Laufwerk zu $PART nicht gefunden."
+NUM="$(cat "/sys/class/block/${PART#/dev/}/partition")"
+SS="$(blockdev --getss "$DISK")"
+
+# GPT ohne Hybrid-MBR (Boot Camp älterer Macs) – sonst lieber Finger weg
+sfdisk -d "$DISK" 2>/dev/null | grep '^label: gpt' >/dev/null || fail "$DISK hat keine GPT-Partitionstabelle."
+if python3 -I - "$DISK" <<'PY'
+import sys
+with open(sys.argv[1], "rb") as f:
+    mbr = f.read(512)
+typen = [mbr[446 + 16 * i + 4] for i in range(4)]
+sys.exit(0 if any(t not in (0x00, 0xEE) for t in typen) else 1)
+PY
+then
+  fail "$DISK hat einen Hybrid-MBR (Boot Camp). Das unterstützt der Installer nicht."
+fi
+
+START="$(cat "/sys/class/block/${PART#/dev/}/start")"            # in 512-Byte-Einheiten
+LAENGE="$(cat "/sys/class/block/${PART#/dev/}/size")"
+F=$(( SS / 512 ))
+S0=$(( START / F )); S_END=$(( (START + LAENGE) / F - 1 ))       # in logischen Sektoren
+MB=$(( 1024 * 1024 / SS ))
+EFI_S=$S0;                  EFI_E=$(( EFI_S + EFI_MB * MB - 1 ))
+BOOT_S=$(( EFI_E + 1 ));    BOOT_E=$(( BOOT_S + BOOT_MB * MB - 1 ))
+ROOT_S=$(( BOOT_E + 1 ));   ROOT_E=$S_END
+(( ROOT_E - ROOT_S > 15 * 1024 * MB )) || fail "Partition zu klein."
+
+# Freie Partitionsnummern für /boot und das System
+mapfile -t BELEGT < <(sgdisk -p "$DISK" | awk '/^ *[0-9]+ /{print $1}')
+frei_nr() {
+  local n
+  for n in $(seq 1 128); do
+    [[ "$n" == "$NUM" ]] && continue
+    [[ " ${BELEGT[*]} ${*} " == *" $n "* ]] && continue
+    echo "$n"; return
+  done
+}
+NR_EFI=$NUM; NR_BOOT="$(frei_nr)"; NR_ROOT="$(frei_nr "$NR_BOOT")"
+
+GROESSE_GB=$(( LAENGE * 512 / 1000000000 ))
+MODELL="$(lsblk -dno MODEL "$DISK" | sed 's/ *$//')"
+cat <<EOF
+Nordlicht OS – Installation neben macOS
+
+  Laufwerk:    $DISK (${MODELL:-intern})
+  Partition:   $PART  „NORDLICHT“, ${GROESSE_GB} GB  → wird gelöscht und neu aufgeteilt
+  Benutzer:    $BENUTZER ($VOLLNAME), Rechner „$RECHNER“
+  Verschlüsselt mit deinem Passwort (LUKS2)
+  macOS und alle anderen Partitionen bleiben unberührt.
+EOF
+if (( ! JA )); then
+  read -rp "Jetzt installieren? Tippe JA: " a
+  [[ "$a" == JA ]] || fail "Abgebrochen – nichts verändert."
+fi
+
+# --- Aufräumen bei Fehlern ------------------------------------------------------
+PARTITIONIERT=0
+aufraeumen() {
+  local rc=$? m
+  for m in "$ZIEL/dev/pts" "$ZIEL/dev" "$ZIEL/proc" "$ZIEL/sys/firmware/efi/efivars" "$ZIEL/sys" "$ZIEL/run/udev" "$ZIEL/run" "$ZIEL/boot/efi" "$ZIEL/boot" "$ZIEL"; do
+    mountpoint -q "$m" 2>/dev/null && umount -l "$m" 2>/dev/null || true
+  done
+  [[ -e "/dev/mapper/$MAPPER" ]] && cryptsetup close "$MAPPER" 2>/dev/null || true
+  # Abgebrochen, nachdem NORDLICHT schon aufgeteilt war: alten Zustand wiederherstellen,
+  # damit man es einfach nochmal probieren kann (macOS-Partitionen waren nie betroffen)
+  if (( rc != 0 && PARTITIONIERT )); then
+    echo "  Stelle die Partition NORDLICHT wieder her …"
+    if sgdisk --load-backup="$SICHERUNG" "$DISK" >/dev/null 2>&1; then
+      partx -u "$DISK" 2>/dev/null || true; udevadm settle 2>/dev/null || true
+      wipefs -a -q "$PART" 2>/dev/null || true
+      mkfs.vfat -F 32 -n NORDLICHT "$PART" >/dev/null 2>&1 \
+        && echo "  ✓ NORDLICHT ist wieder da (leer) – die Installation kann neu starten." \
+        || echo "  ⚠ Partition wiederhergestellt, aber nicht formatiert – in macOS als MS-DOS (FAT) „NORDLICHT“ löschen."
+    else
+      echo "  ⚠ Wiederherstellen fehlgeschlagen. Sicherung: $SICHERUNG"
+    fi
+  fi
+  return 0
+}
+trap aufraeumen EXIT
+
+# --- 1. Partitionstabelle sichern und neu aufteilen ----------------------------
+schritt "Partitionstabelle sichern"
+SICHERUNG_DIR="/home/${SUDO_USER:-nordlicht}"
+[[ -d "$SICHERUNG_DIR" ]] || SICHERUNG_DIR=/root
+SICHERUNG="$SICHERUNG_DIR/Partitionstabelle-vor-Nordlicht-$(date +%Y%m%d-%H%M).gpt"
+sgdisk --backup="$SICHERUNG" "$DISK" >/dev/null
+chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$SICHERUNG" 2>/dev/null || true
+echo "  $SICHERUNG  (Wiederherstellen: sudo sgdisk --load-backup=DATEI $DISK)"
+VORHER="$(sgdisk -p "$DISK" | awk -v n="$NUM" '/^ *[0-9]+ / && $1 != n {print $1, $2, $3}')"
+VORHER_GUIDS="$(for n in "${BELEGT[@]}"; do [[ "$n" == "$NUM" ]] || sgdisk -i "$n" "$DISK" | grep -E 'unique GUID|First sector|Last sector'; done)"
+
+schritt "Partition NORDLICHT aufteilen"
+umount "$PART" 2>/dev/null || true
+for m in $(lsblk -lnpo MOUNTPOINT "$PART" | grep -v '^$'); do umount "$m" || fail "$PART ist eingehängt und lässt sich nicht lösen."; done
+wipefs -a -q "$PART" || true
+sgdisk -d "$NUM" \
+  -n "$NR_EFI:$EFI_S:$EFI_E"    -t "$NR_EFI:EF00"  -c "$NR_EFI:Nordlicht EFI" \
+  -n "$NR_BOOT:$BOOT_S:$BOOT_E" -t "$NR_BOOT:8300" -c "$NR_BOOT:Nordlicht Boot" \
+  -n "$NR_ROOT:$ROOT_S:$ROOT_E" -t "$NR_ROOT:8309" -c "$NR_ROOT:Nordlicht" \
+  "$DISK" >/dev/null || fail "Neu aufteilen fehlgeschlagen – Partitionstabelle unverändert? Sicherung: $SICHERUNG"
+PARTITIONIERT=1
+partx -u "$DISK" 2>/dev/null || true
+partx -a "$DISK" 2>/dev/null || true
+udevadm settle 2>/dev/null || true
+NACHHER="$(sgdisk -p "$DISK" | awk -v a="$NR_EFI" -v b="$NR_BOOT" -v c="$NR_ROOT" '/^ *[0-9]+ / && $1!=a && $1!=b && $1!=c {print $1, $2, $3}')"
+NACHHER_GUIDS="$(for n in "${BELEGT[@]}"; do [[ "$n" == "$NUM" ]] || sgdisk -i "$n" "$DISK" | grep -E 'unique GUID|First sector|Last sector'; done)"
+[[ "$VORHER" == "$NACHHER" && "$VORHER_GUIDS" == "$NACHHER_GUIDS" ]] \
+  || fail "Sicherheitsprüfung: andere Partitionen hätten sich verändert! Sicherung: $SICHERUNG"
+echo "  ✓ macOS-Partitionen unverändert"
+
+pdev() {   # Gerätename einer Partitionsnummer
+  local n="$1" p
+  for p in $(lsblk -lnpo NAME "$DISK"); do
+    [[ "$(cat "/sys/class/block/${p#/dev/}/partition" 2>/dev/null)" == "$n" ]] && { echo "$p"; return; }
+  done
+}
+for _ in $(seq 20); do
+  P_EFI="$(pdev "$NR_EFI")"; P_BOOT="$(pdev "$NR_BOOT")"; P_ROOT="$(pdev "$NR_ROOT")"
+  [[ -b "$P_EFI" && -b "$P_BOOT" && -b "$P_ROOT" ]] && break
+  sleep 0.5; partx -u "$DISK" 2>/dev/null || true
+done
+[[ -b "$P_EFI" && -b "$P_BOOT" && -b "$P_ROOT" ]] || fail "Neue Partitionen sind nicht aufgetaucht – Mac neu starten und Installation wiederholen."
+
+# --- 2. Formatieren & verschlüsseln --------------------------------------------
+schritt "Formatieren & verschlüsseln (das dauert einen Moment)"
+mkfs.vfat -F 32 -n NLEFI "$P_EFI" >/dev/null
+mkfs.ext4 -q -F -L nordlicht-boot "$P_BOOT"
+printf '%s' "$PW" | cryptsetup luksFormat --batch-mode --type luks2 --pbkdf argon2id \
+  --pbkdf-memory 524288 --label "$LUKS_LABEL" --key-file=- "$P_ROOT" || fail "Verschlüsselung fehlgeschlagen."
+printf '%s' "$PW" | cryptsetup open --allow-discards --key-file=- "$P_ROOT" "$MAPPER" || fail "Öffnen fehlgeschlagen."
+mkfs.ext4 -q -F -L nordlicht "/dev/mapper/$MAPPER"
+mkdir -p "$ZIEL"
+mount "/dev/mapper/$MAPPER" "$ZIEL"
+mkdir -p "$ZIEL/boot"; mount "$P_BOOT" "$ZIEL/boot"
+mkdir -p "$ZIEL/boot/efi"; mount "$P_EFI" "$ZIEL/boot/efi"
+echo "  ✓ EFI: $P_EFI · Boot: $P_BOOT · System (verschlüsselt): $P_ROOT"
+
+# --- 3. System kopieren --------------------------------------------------------
+# Das laufende System (Stick + Persistenz), also mit allen Updates und Kontor-Apps
+schritt "System kopieren"
+rsync -aHAXx --numeric-ids --info=progress2 --no-inc-recursive \
+  --exclude='/proc/*' --exclude='/sys/*' --exclude='/dev/*' --exclude='/run/*' --exclude='/tmp/*' \
+  --exclude='/mnt/*' --exclude='/media/*' --exclude='/lost+found' --exclude='/home/*' \
+  --exclude='/var/cache/apt/archives/*.deb' --exclude='/var/tmp/*' --exclude='/swapfile' \
+  --exclude='/var/lib/live' --exclude='/etc/live' --exclude='/root/.cache' \
+  / "$ZIEL/" || { rc=$?; (( rc == 24 )) || fail "Kopieren fehlgeschlagen (rsync $rc)."; }
+mkdir -p "$ZIEL"/{proc,sys,dev,run,tmp,mnt,media,home}
+chmod 1777 "$ZIEL/tmp"
+
+# --- 4. Live-Eigenheiten entfernen, festes System einrichten ---------------------
+schritt "System einrichten"
+for m in dev dev/pts proc sys; do mount --bind "/$m" "$ZIEL/$m"; done
+# Eigenes /run: Das Ziel darf den Stick nicht für ein Live-System halten (z.B. Kernel-Hooks)
+mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs "$ZIEL/run"
+mkdir -p "$ZIEL/run/udev" "$ZIEL/run/lock"
+[[ -d /run/udev ]] && mount --bind /run/udev "$ZIEL/run/udev"
+[[ -d /sys/firmware/efi/efivars ]] && mount --bind /sys/firmware/efi/efivars "$ZIEL/sys/firmware/efi/efivars" 2>/dev/null || true
+im() { chroot "$ZIEL" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive "$@"; }
+
+# live-boot & live-config raus (sonst startet das installierte System wie ein Stick)
+LIVEPAKETE="$(im dpkg-query -W -f='${Package} ${Status}\n' live-boot live-boot-initramfs-tools live-config live-config-systemd live-tools 2>/dev/null | awk '/install ok installed/{print $1}' | tr '\n' ' ')"
+# shellcheck disable=SC2086
+[[ -n "$LIVEPAKETE" ]] && im apt-get purge -y -qq $LIVEPAKETE >/dev/null
+rm -f "$ZIEL/etc/sudoers.d/live" "$ZIEL/usr/share/polkit-1/rules.d/sudo_on_live.rules" "$ZIEL/etc/polkit-1/rules.d/sudo_on_live.rules"
+for f in "$ZIEL"/etc/lightdm/lightdm.conf "$ZIEL"/etc/lightdm/lightdm.conf.d/*.conf; do
+  [[ -f "$f" ]] && sed -i -E 's/^(autologin-user(-timeout)?=.*)$/#\1/; s/^#?greeter-hide-users=.*/greeter-hide-users=false/' "$f"
+done
+# Live-Benutzer entfernen (er stammt von live-config) – das neue Konto kommt gleich
+for u in $(awk -F: '$3>=1000 && $3<60000 {print $1}' "$ZIEL/etc/passwd"); do
+  im userdel "$u" >/dev/null 2>&1 || true
+done
+# Systemkennung neu, Rechnername
+rm -f "$ZIEL/etc/machine-id" "$ZIEL/var/lib/dbus/machine-id"
+im systemd-machine-id-setup >/dev/null 2>&1 || : > "$ZIEL/etc/machine-id"
+echo "$RECHNER" > "$ZIEL/etc/hostname"
+cat > "$ZIEL/etc/hosts" <<EOF
+127.0.0.1	localhost
+127.0.1.1	$RECHNER
+::1		localhost ip6-localhost ip6-loopback
+ff02::1		ip6-allnodes
+ff02::2		ip6-allrouters
+EOF
+
+# fstab & crypttab
+U_ROOT="$(blkid -s UUID -o value "/dev/mapper/$MAPPER")"
+U_BOOT="$(blkid -s UUID -o value "$P_BOOT")"
+U_EFI="$(blkid -s UUID -o value "$P_EFI")"
+U_LUKS="$(blkid -s UUID -o value "$P_ROOT")"
+cat > "$ZIEL/etc/fstab" <<EOF
+# Nordlicht OS – installiert am $(date '+%Y-%m-%d') neben macOS
+UUID=$U_ROOT  /          ext4  errors=remount-ro,noatime  0 1
+UUID=$U_BOOT  /boot      ext4  defaults,noatime           0 2
+UUID=$U_EFI   /boot/efi  vfat  umask=0077                 0 1
+EOF
+cat > "$ZIEL/etc/crypttab" <<EOF
+# <name>       <gerät>      <schlüssel> <optionen>
+nordlicht-root UUID=$U_LUKS none        luks,discard,initramfs
+EOF
+
+# Benutzerkonto
+GRUPPEN=""
+for g in sudo adm cdrom audio dip video plugdev users netdev bluetooth lpadmin scanner render input; do
+  grep -q "^$g:" "$ZIEL/etc/group" && GRUPPEN+="${GRUPPEN:+,}$g"
+done
+im useradd -m -s /bin/bash -c "$VOLLNAME" -G "$GRUPPEN" "$BENUTZER"
+printf '%s:%s\n' "$BENUTZER" "$PW" | im chpasswd
+im passwd -l root >/dev/null 2>&1 || true
+# Bildschirmsperre an (auf dem Stick war sie ohne Passwort abgeschaltet)
+rm -f "$ZIEL/etc/skel/.config/autostart/light-locker.desktop" "$ZIEL/home/$BENUTZER/.config/autostart/light-locker.desktop"
+if [[ -n "$UEBERNEHMEN" && -d "/home/$UEBERNEHMEN" ]]; then
+  schritt "Deine Dateien & Einstellungen übernehmen"
+  rsync -aHAX --info=progress2 \
+    --exclude='.cache/' --exclude='.local/share/Trash/' --exclude='.config/autostart/light-locker.desktop' \
+    --exclude='Partitionstabelle-vor-Nordlicht-*.gpt' \
+    "/home/$UEBERNEHMEN/" "$ZIEL/home/$BENUTZER/" || true
+  [[ "$UEBERNEHMEN" != "$BENUTZER" ]] && grep -rlI --null "/home/$UEBERNEHMEN" "$ZIEL/home/$BENUTZER/.config" 2>/dev/null \
+    | xargs -0 -r sed -i "s|/home/$UEBERNEHMEN|/home/$BENUTZER|g" || true
+fi
+im chown -R "$BENUTZER:$BENUTZER" "/home/$BENUTZER"
+chmod 0750 "$ZIEL/home/$BENUTZER"
+
+# Nordlicht-Merker: installiert, Sicherheit ist eingerichtet, Begrüßung war schon
+mkdir -p "$ZIEL/etc/nordlicht" "$ZIEL/var/lib/nordlicht"
+{ echo "DATUM=$(date '+%Y-%m-%d %H:%M')"; echo "PAKET=$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"; echo "ART=neben-macos"; } > "$ZIEL/etc/nordlicht/installiert"
+date '+%Y-%m-%d %H:%M' > "$ZIEL/var/lib/nordlicht/sicherheit-eingerichtet"
+date '+%Y-%m-%d %H:%M' > "$ZIEL/var/lib/nordlicht/willkommen-gezeigt"
+rm -f "$ZIEL/var/lib/nordlicht/kernel-problem"
+
+# Kernel: Haltemarken weg, der Kernel des ISOs darf später wie jeder andere gehen
+for p in $(im apt-mark showhold 2>/dev/null); do im apt-mark unhold "$p" >/dev/null; done
+for p in $(im dpkg-query -W -f='${Package}\n' 'linux-image-*' 2>/dev/null); do im apt-mark auto "$p" >/dev/null 2>&1 || true; done
+
+# --- 5. initramfs & Bootloader -------------------------------------------------
+schritt "Startdateien erzeugen (initramfs)"
+rm -f "$ZIEL"/boot/initrd.img-*
+im update-initramfs -c -k all 2>&1 | grep -vE '^(I:|W: Possible missing firmware)' | sed 's/^/  /' || true
+ls "$ZIEL"/boot/initrd.img-* >/dev/null 2>&1 || fail "initramfs fehlt."
+for i in "$ZIEL"/boot/initrd.img-*; do
+  # grep ohne -q: liest alles, sonst bricht lsinitramfs mit SIGPIPE ab (pipefail)
+  (( $(lsinitramfs "$i" 2>/dev/null | grep -c 'sbin/cryptsetup$') > 0 )) || fail "cryptsetup fehlt im initramfs ($i)."
+done
+
+schritt "Bootloader (GRUB) einrichten"
+cat > "$ZIEL/etc/default/grub" <<'EOF'
+# Nordlicht OS – GRUB (installiert neben macOS; Auswahl beim Start mit ⌥)
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=2
+GRUB_DISTRIBUTOR="Nordlicht OS"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet intel_iommu=on iommu=pt pm_async=off"
+GRUB_CMDLINE_LINUX=""
+GRUB_DISABLE_OS_PROBER=true
+GRUB_GFXMODE=auto
+EOF
+[[ -f "$ZIEL/usr/share/backgrounds/nordlicht/grub.png" ]] && echo 'GRUB_BACKGROUND="/usr/share/backgrounds/nordlicht/grub.png"' >> "$ZIEL/etc/default/grub"
+# --removable: Macs starten nur \EFI\BOOT\BOOTX64.EFI zuverlässig (NVRAM-Einträge ignoriert
+# der Mac-Startmanager). Es landet auf UNSERER EFI-Partition, die von macOS bleibt unberührt.
+im grub-install --target=x86_64-efi --efi-directory=/boot/efi --boot-directory=/boot \
+  --bootloader-id=nordlicht --removable --no-nvram >/dev/null 2>&1 || fail "grub-install fehlgeschlagen."
+im update-grub >/dev/null 2>&1 || fail "update-grub fehlgeschlagen."
+[[ -f "$ZIEL/boot/efi/EFI/BOOT/BOOTX64.EFI" && -f "$ZIEL/boot/grub/grub.cfg" ]] || fail "Bootloader unvollständig."
+echo "  ✓ GRUB auf der Nordlicht-EFI-Partition"
+
+sync
+schritt "Fertig ✓"
+cat <<EOF
+  Nordlicht OS ist neben macOS installiert.
+
+  So startest du es:
+   1. Mac neu starten und dabei die ⌥ (Option)-Taste gedrückt halten.
+   2. Den Eintrag „EFI Boot“ der internen SSD wählen (nicht den USB-Stick).
+   3. Beim Start nach dem Passwort fragen lassen, dann mit „$BENUTZER“ anmelden.
+  Ohne ⌥ startet der Mac wie gewohnt macOS. Den USB-Stick kannst du danach abziehen.
+EOF

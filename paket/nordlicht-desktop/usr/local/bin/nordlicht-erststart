@@ -54,7 +54,18 @@ nordlicht-look --stil >/dev/null 2>&1
 # Mit Persistenz: Willkommen-Fenster genau einmal (allererster Start), danach nie
 # wieder von selbst – nur über das ⓘ im Dock oder das Menü.
 # Ohne Persistenz kann sich Nordlicht nichts merken: dann nur ein kurzer Hinweis.
-persist_on() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; }
+# Fest installiert (z.B. auf der SSD) speichert Nordlicht ohnehin alles
+persist_on() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" || ( ! -d /run/live/medium && -f /etc/nordlicht/installiert ) ]]; }
+
+# Neuer Kernel nicht hochgekommen? (vermerkt von nordlicht-bootpartition ~90 s nach dem Start)
+(
+  sleep 150
+  if [[ -s /var/lib/nordlicht/kernel-problem && ! -f "/run/user/$UID/nordlicht-kernel-hinweis" ]]; then
+    touch "/run/user/$UID/nordlicht-kernel-hinweis"
+    notify-send -i dialog-warning -t 20000 "Neuer Kernel nicht gestartet" \
+      "Kernel $(cat /var/lib/nordlicht/kernel-problem) ist beim letzten Start hängen geblieben – Nordlicht nutzt weiter den bisherigen. Im Bootmenü lässt er sich erneut probieren." 2>/dev/null
+  fi
+) &
 
 if ! persist_on; then
   [[ -f "$STATE/hinweis-gezeigt" ]] && exit 0   # pro Sitzung nur einmal (z.B. nach Ab-/Anmelden)

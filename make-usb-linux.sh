@@ -2,12 +2,12 @@
 # Schreibt das Nordlicht-ISO unter Linux auf einen USB-Stick
 # und legt direkt die Persistenz-Partition an.
 #
-#   sudo ./make-usb-linux.sh out/nordlicht-os-0.1.0-amd64.iso /dev/sdX [--size 16G]
+#   sudo ./make-usb-linux.sh out/nordlicht-os-0.8.0-amd64.iso /dev/sdX [--size 16G]
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PERSIST="$ROOT/config/includes.chroot_after_packages/usr/local/sbin/nordlicht-persistenz"
+PERSIST="$ROOT/paket/nordlicht-desktop/usr/local/sbin/nordlicht-persistenz"
 
 ISO="${1:-}"; DEV="${2:-}"; shift 2 || true
 [[ -f "$ISO" && -n "$DEV" ]] || { echo "Aufruf: sudo $0 nordlicht.iso /dev/sdX [--size 16G]"; exit 1; }

@@ -1,0 +1,245 @@
+#!/bin/bash
+# nordlicht-bootpartition – hält die Boot-Partition des Sticks (NLBOOT) aktuell.
+#
+# Der Stick startet Kernel und initramfs nicht mehr nur aus dem (schreibgeschützten)
+# ISO-Teil: Das Bootmenü des ISOs schaut zuerst auf NLBOOT nach. Dorthin kopiert dieses
+# Skript den neuesten und den vorherigen Kernel aus /boot und erzeugt das passende Menü.
+# Ein neuer Kernel gilt erst als gut, wenn Nordlicht damit einmal hochgefahren ist –
+# sonst startet beim nächsten Mal automatisch wieder der vorherige.
+#
+#   nordlicht-bootpartition --sync [--geraet DEV]   Kernel kopieren, Bootmenü erzeugen
+#   nordlicht-bootpartition --bestaetigen          erfolgreichen Start vermerken
+#   nordlicht-bootpartition --status               Überblick
+#
+# Aufgerufen von: Kernel-Installation (/etc/kernel/*.d), update-initramfs
+# (/etc/initramfs/post-update.d), nordlicht-bootpartition.timer (nach dem Start)
+# und nordlicht-persistenz. Ohne Boot-Partition tut es nichts.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+# shellcheck disable=SC1091
+. /usr/local/lib/nordlicht/modus.sh
+
+MNT=/run/nordlicht-boot
+GERAET=""
+AKTIONEN=()
+LEISE=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --sync|--bestaetigen|--status) AKTIONEN+=("${1#--}"); shift ;;
+    --geraet) GERAET="${2:-}"; shift 2 ;;
+    --leise) LEISE=1; shift ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    *) echo "Unbekannte Option: $1" >&2; exit 1 ;;
+  esac
+done
+(( ${#AKTIONEN[@]} )) || AKTIONEN=(status)
+
+sag() { (( LEISE )) || echo "$*"; }
+[[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten." >&2; exit 1; }
+# Im chroot (Installer, Paketbau) nie den Stick anfassen
+if [[ -d /proc/1/root && "$(stat -c %d:%i / 2>/dev/null)" != "$(stat -c %d:%i /proc/1/root/. 2>/dev/null)" ]]; then
+  sag "chroot – Boot-Partition bleibt unberührt."; exit 0
+fi
+
+if [[ -z "$GERAET" ]]; then
+  nl_ist_live || { sag "Kein Live-System – nichts zu tun."; exit 0; }
+  GERAET="$(nl_bootpartition || true)"
+fi
+if [[ -z "$GERAET" || ! -b "$GERAET" ]]; then
+  sag "Keine Boot-Partition auf dem Stick (ältere Persistenz) – Kernel kommen dort mit einem neuen ISO."
+  exit 0
+fi
+
+exec 8>/run/nordlicht-bootpartition.lock
+flock -w 120 8
+
+EIGENER_MOUNT=0
+einhaengen() {
+  if mountpoint -q "$MNT"; then return 0; fi
+  mkdir -p "$MNT"
+  mount -t vfat -o rw,noatime,fmask=0022,dmask=0022,flush "$GERAET" "$MNT"
+  EIGENER_MOUNT=1
+}
+aushaengen() {
+  sync
+  if (( EIGENER_MOUNT )); then umount "$MNT" 2>/dev/null || umount -l "$MNT" 2>/dev/null || true; fi
+  EIGENER_MOUNT=0
+}
+trap aushaengen EXIT
+
+ENV_DATEI="$MNT/nordlicht/grubenv"
+env_lesen() {   # gibt KEY=VALUE-Zeilen aus
+  [[ -f "$ENV_DATEI" ]] || return 0
+  grep -v '^#' "$ENV_DATEI" | tr -d '\0' | grep '=' || true
+}
+env_wert() { env_lesen | awk -F= -v k="$1" '$1==k{sub(/^[^=]*=/,""); print; exit}'; }
+env_schreiben() {   # env_schreiben KEY=VALUE … (übernimmt die übrigen Werte)
+  python3 -I - "$ENV_DATEI" "$@" <<'PY'
+import os, sys
+pfad, neu = sys.argv[1], sys.argv[2:]
+werte = {}
+try:
+    for z in open(pfad, encoding="utf-8", errors="replace"):
+        z = z.rstrip("\n")
+        if z and not z.startswith("#") and "=" in z:
+            k, v = z.split("=", 1); werte[k] = v
+except FileNotFoundError:
+    pass
+for kv in neu:
+    k, v = kv.split("=", 1); werte[k] = v
+inhalt = "# GRUB Environment Block\n" + "".join(f"{k}={v}\n" for k, v in werte.items())
+if len(inhalt) > 1024:
+    sys.exit("grubenv zu groß")
+inhalt += "#" * (1024 - len(inhalt))
+tmp = pfad + ".neu"
+with open(tmp, "w", encoding="utf-8") as f:
+    f.write(inhalt); f.flush(); os.fsync(f.fileno())
+os.replace(tmp, pfad)
+PY
+}
+
+kernel_liste() {   # alle Kernel in /boot mit initramfs, älteste zuerst
+  local f v
+  for f in /boot/vmlinuz-*; do
+    [[ -f "$f" ]] || continue
+    v="${f#/boot/vmlinuz-}"
+    [[ -f "/boot/initrd.img-$v" ]] && echo "$v"
+  done | sort -V
+}
+
+iso_kernel() {   # Kernelversion im ISO-Teil des Sticks
+  local f
+  for f in /run/live/medium/live/vmlinuz-*; do [[ -f "$f" ]] && { echo "${f#*/vmlinuz-}"; return; }; done
+}
+
+boot_parameter() {
+  local p=""
+  if [[ -s /etc/nordlicht/boot-parameter ]]; then
+    p="$(grep -v '^[[:space:]]*#' /etc/nordlicht/boot-parameter | tr '\n' ' ')"
+  elif [[ -f /run/live/medium/boot/grub/grub.cfg ]]; then
+    p="$(awk '/menuentry "Nordlicht OS starten"/{f=1; next}
+              f && $1=="linux" {for (i=3; i<=NF; i++) printf "%s ", $i; exit}' /run/live/medium/boot/grub/grub.cfg)"
+  fi
+  [[ -n "$p" ]] || p="boot=live components persistence persistence-encryption=none,lukslabel quiet locales=de_DE.UTF-8 keyboard-layouts=de keyboard-variants=mac timezone=Europe/Berlin hostname=nordlicht username=nordlicht user-fullname=Nordlicht intel_iommu=on iommu=pt pm_async=off"
+  # findiso & Co. gehören nur zum ISO-Eintrag
+  tr ' ' '\n' <<<"$p" | grep -v -e '^$' -e '^findiso=' -e '^nordlicht\.kernel=' | tr '\n' ' ' | sed 's/ $//'
+}
+
+kopieren() {   # kopieren QUELLE ZIEL – nur wenn anders; meldet 0 = geändert
+  if [[ -f "$2" ]] && cmp -s "$1" "$2"; then return 1; fi
+  cp "$1" "$2.neu"
+  sync -f "$2.neu" 2>/dev/null || sync
+  mv -f "$2.neu" "$2"
+  return 0
+}
+
+sync_aktion() {
+  local liste akt vor uuid param env_akt geaendert=0 d v
+  mapfile -t liste < <(kernel_liste)
+  if (( ${#liste[@]} == 0 )); then sag "Kein Kernel in /boot gefunden."; return 0; fi
+  akt="${liste[-1]}"
+  vor=""; (( ${#liste[@]} > 1 )) && vor="${liste[-2]}"
+  einhaengen
+  mkdir -p "$MNT/nordlicht/k"
+
+  # Veraltete Kernel zuerst entfernen (Platz für den neuen)
+  for d in "$MNT"/nordlicht/k/*/; do
+    [[ -d "$d" ]] || continue
+    v="$(basename "$d")"
+    [[ "$v" == "$akt" || "$v" == "$vor" ]] || { rm -rf "$d"; sag "  entfernt: $v"; }
+  done
+  for v in $vor $akt; do
+    mkdir -p "$MNT/nordlicht/k/$v"
+    if kopieren "/boot/vmlinuz-$v" "$MNT/nordlicht/k/$v/vmlinuz"; then [[ "$v" == "$akt" ]] && geaendert=1; sag "  kopiert: Kernel $v"; fi
+    if kopieren "/boot/initrd.img-$v" "$MNT/nordlicht/k/$v/initrd.img"; then [[ "$v" == "$akt" ]] && geaendert=1; sag "  kopiert: initramfs $v"; fi
+  done
+
+  uuid="$(blkid -s UUID -o value "$GERAET")"
+  param="$(boot_parameter)"
+  local zurueck="nl-iso>nl-iso-start"
+  [[ -n "$vor" ]] && zurueck="nl-vorher"
+  eintrag() {   # eintrag ID TITEL VERSION EXTRA
+    cat <<EOF
+menuentry "$2" --id $1 {
+	search --no-floppy --fs-uuid $uuid --set=root
+	linux	/nordlicht/k/$3/vmlinuz $param$4 nordlicht.kernel=$3
+	initrd	/nordlicht/k/$3/initrd.img
+}
+EOF
+  }
+  {
+    echo "# Nordlicht OS – Bootmenü der Boot-Partition."
+    echo "# Erzeugt von nordlicht-bootpartition am $(date '+%Y-%m-%d %H:%M'). Nicht von Hand ändern."
+    echo "set nl_aktiv=1"
+    echo "load_env --file (\$nlboot)/nordlicht/grubenv nl_neu nl_versuch"
+    echo 'if [ "$nl_neu" = "1" ]; then'
+    echo '  set nl_neu=0'
+    echo '  set nl_versuch=1'
+    echo '  save_env --file ($nlboot)/nordlicht/grubenv nl_neu nl_versuch'
+    echo '  set default=nl-aktuell'
+    echo 'elif [ "$nl_versuch" = "1" ]; then'
+    echo "  set default=\"$zurueck\""
+    echo 'else'
+    echo '  set default=nl-aktuell'
+    echo 'fi'
+    eintrag nl-aktuell "Nordlicht OS starten" "$akt" ""
+    [[ -n "$vor" ]] && eintrag nl-vorher "Nordlicht OS – vorheriger Kernel ($vor)" "$vor" ""
+    eintrag nl-nomodeset "Nordlicht OS – Grafik-Notfallmodus (nomodeset)" "$akt" " nomodeset"
+  } > "$MNT/nordlicht/boot.cfg.neu"
+  mv -f "$MNT/nordlicht/boot.cfg.neu" "$MNT/nordlicht/boot.cfg"
+
+  env_akt="$(env_wert nl_akt)"
+  if (( geaendert )) || [[ "$env_akt" != "$akt" ]]; then
+    env_schreiben nl_neu=1 nl_versuch=0 "nl_akt=$akt" "nl_vor=$vor"
+    sag "Boot-Partition: Kernel $akt wird beim nächsten Start ausprobiert${vor:+ (Rückfall: $vor)}."
+  else
+    [[ -f "$ENV_DATEI" ]] || env_schreiben nl_neu=0 nl_versuch=0 "nl_akt=$akt" "nl_vor=$vor"
+    if [[ "$(env_wert nl_neu)" == 1 ]]; then
+      sag "Boot-Partition: Kernel $akt startet beim nächsten Neustart${vor:+ (Rückfall: $vor)}."
+    else
+      sag "Boot-Partition ist aktuell (Kernel $akt${vor:+, Rückfall $vor})."
+    fi
+  fi
+  aushaengen
+}
+
+bestaetigen_aktion() {
+  local gebootet akt versuch
+  # Erst wenn die Oberfläche wirklich läuft, gilt der Start als gelungen
+  systemctl is-active -q graphical.target 2>/dev/null || systemctl is-active -q multi-user.target 2>/dev/null || return 0
+  gebootet="$(tr ' ' '\n' </proc/cmdline | sed -n 's/^nordlicht\.kernel=//p' | tail -n1)"
+  einhaengen
+  akt="$(env_wert nl_akt)"; versuch="$(env_wert nl_versuch)"
+  mkdir -p /var/lib/nordlicht
+  if [[ -n "$akt" && "$gebootet" == "$akt" ]]; then
+    [[ "$versuch" == 1 ]] && { env_schreiben nl_versuch=0; sag "Kernel $akt läuft – als gut vermerkt."; }
+    rm -f /var/lib/nordlicht/kernel-problem
+  elif [[ "$versuch" == 1 && -n "$akt" ]]; then
+    # Wir laufen auf dem Rückfall: der neue Kernel ist nicht hochgekommen
+    echo "$akt" > /var/lib/nordlicht/kernel-problem
+    sag "Kernel $akt ist nicht gestartet – Nordlicht nutzt weiter ${gebootet:-den Kernel vom Stick}."
+  fi
+  aushaengen
+}
+
+status_aktion() {
+  local liste
+  mapfile -t liste < <(kernel_liste)
+  echo "Modus:          $(nl_modus)"
+  echo "Boot-Partition: $GERAET"
+  echo "Laufender Kernel: $(uname -r)"
+  echo "Kernel im ISO:  $(iso_kernel || true)"
+  echo "Kernel in /boot: ${liste[*]:-–}"
+  einhaengen
+  echo "Auf NLBOOT:     $(ls "$MNT/nordlicht/k" 2>/dev/null | tr '\n' ' ')"
+  echo "Startzustand:   $(env_lesen | grep -E '^nl_' | tr '\n' ' ')"
+  aushaengen
+}
+
+for a in "${AKTIONEN[@]}"; do
+  case "$a" in
+    sync) sync_aktion ;;
+    bestaetigen) bestaetigen_aktion ;;
+    status) status_aktion ;;
+  esac
+done

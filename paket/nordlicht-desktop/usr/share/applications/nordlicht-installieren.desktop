@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Auf die Mac-SSD installieren
+GenericName=Nordlicht installieren
+Comment=Nordlicht OS fest neben macOS installieren
+Exec=/usr/local/bin/nordlicht-installieren
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Settings;
+Keywords=installieren;ssd;festplatte;macos;dual-boot;

@@ -15,7 +15,7 @@ SPAETER="${XDG_RUNTIME_DIR:-/tmp}/nordlicht-sicherheit-spaeter"
 ROOT_HELFER=/usr/local/sbin/nordlicht-sicherheit-root
 YAD=(yad --center --window-icon=security-high --borders=14 --name=nordlicht-sicherheit --class=NordlichtSicherheit)
 
-persist_on() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; }
+persist_on() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" || ( ! -d /run/live/medium && -f /etc/nordlicht/installiert ) ]]; }
 status() {
   if ! persist_on; then echo ohne-persistenz
   elif [[ -f "$MARKE" ]]; then echo eingerichtet

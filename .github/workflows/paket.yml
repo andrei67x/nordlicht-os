@@ -1,7 +1,8 @@
 name: Nordlicht-Paket & Updates veröffentlichen
 
-# Baut bei jeder Änderung an paket/ oder VERSION das Paket nordlicht-desktop,
-# signiert die apt-Paketquelle und veröffentlicht sie auf GitHub Pages:
+# Baut bei jeder Änderung an paket/, VERSION oder KERNEL die Pakete nordlicht-desktop
+# und nordlicht-kernel (+ passender WLAN-Treiber), signiert die apt-Paketquelle und
+# veröffentlicht sie auf GitHub Pages:
 #   https://<user>.github.io/<repo>/apt
 # Voraussetzungen (einmalig, siehe README → Updates):
 #   - Settings → Pages → Source: "GitHub Actions"
@@ -9,7 +10,7 @@ name: Nordlicht-Paket & Updates veröffentlichen
 on:
   push:
     branches: [main]
-    paths: ["paket/**", "VERSION", ".github/workflows/paket.yml"]
+    paths: ["paket/**", "VERSION", "KERNEL", ".github/workflows/paket.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +26,7 @@ jobs:
   bauen:
     runs-on: ubuntu-24.04
     container: debian:trixie
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Werkzeuge installieren
         run: |
@@ -44,6 +45,9 @@ jobs:
         env:
           BUILD_NR: ${{ github.run_number }}
         run: bash paket/build-deb.sh out
+
+      - name: Kernel-Pakete bauen (T2-Kernel aus Datei KERNEL + Broadcom-wl)
+        run: bash paket/kernel-pakete.sh out
 
       - name: Signaturschlüssel laden
         env:

@@ -3,8 +3,9 @@
 *Moin.* Ein schlankes Linux für Intel-Macs – mit hanseatischem Understatement.
 
 Ein schlankes Linux für Intel-Macs. Es basiert auf **Debian 13 „Trixie“** und nutzt **XFCE im Mac-Look**,
-also eine Menüleiste oben und ein Dock unten. Gestartet wird es **als Live-System vom USB-Stick mit Persistenz**.
-macOS auf der internen SSD bleibt unangetastet: Mit der Option-Taste wählst du beim Start, welches System hochfährt.
+also eine Menüleiste oben und ein Dock unten. Gestartet wird es **als Live-System vom USB-Stick mit Persistenz** – oder, wenn es dir gefällt,
+**fest auf der Mac-SSD neben macOS** installiert. macOS bleibt unangetastet: Mit der Option-Taste wählst
+du beim Start, welches System hochfährt.
 
 | | |
 |---|---|
@@ -26,7 +27,8 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.6.0-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.0-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+                                                              └─ optional ──▶  auf die SSD, neben macOS
 ```
 
 ## Welche Macs?
@@ -85,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.6.0-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.6.0-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.0-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.0-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.6.0-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.0-amd64.iso.sha256
 ```
 
 ---
@@ -113,17 +115,19 @@ shasum -a 256 -c nordlicht-os-0.6.0-amd64.iso.sha256
 
 | Bootmenü-Eintrag | Wofür |
 |---|---|
-| **Nordlicht OS starten** | Normalbetrieb mit Persistenz |
+| **Nordlicht OS starten** | Normalbetrieb mit Persistenz (mit dem neuesten Kernel, siehe [Updates](#-updates)) |
+| **vorheriger Kernel** | erscheint nach einem Kernel-Update – falls der neue mal zickt |
 | **ohne Persistenz (Gastmodus)** | Frisches System, nichts wird gespeichert. Gut zum Testen oder falls die Persistenz mal kaputt ist |
 | **Grafik-Notfallmodus (nomodeset)** | Bei schwarzem Bildschirm |
-| **abgesicherter Modus** | Minimal-Start zur Fehlersuche |
+| **Original vom Stick** | Untermenü mit dem Kernel, mit dem der Stick geflasht wurde (inkl. abgesichertem Modus) |
 
 ## 5. Erster Start
 
 Das **Willkommen-Fenster** begrüßt dich mit einem „Moin!“. Später erreichst du es über das ℹ️-Symbol im Dock.
 
-1. **💾 Persistenz einrichten:** Legt auf dem freien Platz des Sticks eine Partition an. Ab dem nächsten Start
-   bleiben Dateien, Einstellungen und installierte Programme erhalten.
+1. **💾 Persistenz einrichten:** Legt auf dem freien Platz des Sticks eine (verschlüsselte) Partition an, dazu eine
+   kleine Boot-Partition für Kernel-Updates. Ab dem nächsten Start bleiben Dateien, Einstellungen und
+   installierte Programme erhalten.
 2. **📶 WLAN-Firmware holen** *(nur T2-Macs)*: Apple liefert die WLAN-/Bluetooth-Firmware nur mit macOS aus.
    Das Tool liest sie direkt von deiner macOS-Partition. Mit Persistenz ist das nur einmal nötig.
    - Ist **FileVault** aktiv, wähle Option 2 (Download der macOS-Recovery bei Apple). Dafür brauchst du kurz
@@ -140,6 +144,44 @@ Das **Willkommen-Fenster** begrüßt dich mit einem „Moin!“. Später erreich
 | Ctrl + Alt + Entf | Taskmanager |
 
 ---
+
+## 💻 Auf die Mac-SSD installieren (neben macOS)
+
+Gefällt dir Nordlicht, kannst du es fest auf die interne SSD installieren – **neben macOS**.
+Es startet dann schneller als vom Stick und bekommt alle Updates, auch Kernel und Bootloader.
+Beim Einschalten wählst du mit gedrückter **⌥ (Option)**-Taste; ohne ⌥ startet wie gewohnt macOS.
+
+**1. In macOS vorbereiten (einmalig)**
+1. **Time-Machine-Backup** machen.
+2. **Festplattendienstprogramm** öffnen → links die interne SSD (den Container mit „Macintosh HD“) wählen →
+   **Partitionieren**.
+3. **+** → **„Partition hinzufügen“** (nicht „Volume“!) → Name **`NORDLICHT`**, Format **MS-DOS (FAT)**,
+   Größe **mindestens 30 GB**. Die Größe lässt sich später nicht ändern – lieber etwas großzügiger.
+4. *(nur T2-Macs)* Startsicherheit wie in [Schritt 3](#3-mac-vorbereiten-nur-t2-macs-20182020-einmalig) –
+   ist für den Stick ohnehin schon erledigt.
+
+**2. Vom Stick installieren**
+1. Vom Nordlicht-Stick starten → *Willkommen → 💻 Auf die Mac-SSD installieren*
+   (oder Startmenü → *Auf die Mac-SSD installieren*).
+2. Name, Benutzername und Passwort eingeben. Das Passwort entschlüsselt beim Start die SSD-Partition
+   und ist gleichzeitig dein Anmeldepasswort. **Vergessen = Daten weg.**
+3. Auf Wunsch übernimmt der Installer deine Dateien & Einstellungen vom Stick (samt WLAN-Zugängen und
+   Kontor-Apps). Das Kopieren dauert 10–30 Minuten.
+
+**3. Starten:** Neu starten, **⌥** halten und den Eintrag **„EFI Boot“ der internen SSD** wählen
+(nicht den des Sticks).
+
+**So bleibt macOS sicher:**
+- Der Installer nimmt **nur** die Partition namens `NORDLICHT` (FAT/ExFAT, mind. 20 GB, interne SSD).
+  APFS-Container, die macOS-EFI-Partition und USB-Laufwerke rührt er nicht an.
+- Nordlicht bekommt eine **eigene EFI-Partition** – macOS-Updates kommen sich mit Nordlicht nicht in die Quere.
+- Vorher sichert der Installer die Partitionstabelle in deinen Home-Ordner und prüft hinterher,
+  dass alle anderen Partitionen exakt gleich geblieben sind.
+- Firmware-Updates (EFI, T2-Chip) liefert Apple nur über macOS – mit Dual-Boot bekommst du sie weiterhin.
+- Macs mit **Boot Camp** (Hybrid-MBR) lehnt der Installer ab. Boot Camp selbst richtet nur Windows ein.
+
+**Wieder entfernen:** In macOS im Festplattendienstprogramm die drei Partitionen *Nordlicht EFI*,
+*Nordlicht Boot* und *Nordlicht* löschen (−) und den Platz macOS zuschlagen.
 
 ## Hanseatischer Look
 
@@ -305,7 +347,7 @@ Ein Modul kann außerdem ein `hook.chroot`-Skript (läuft beim Build im System) 
 | System-Einstellungen beim Build | `config/hooks/normal/0100-nordlicht.hook.chroot` |
 | Eigene Tools | `paket/nordlicht-desktop/usr/local/bin/` bzw. `…/usr/local/sbin/` |
 
-> Alles unter `paket/nordlicht-desktop/` wird zum Paket **nordlicht-desktop** und kommt per Update auf die Sticks (siehe [Updates](#-updates)). Was unter `config/` liegt (Paketliste, Boot, Kernel, Vorgaben für neue Benutzer), ändert sich nur mit einem neuen ISO.
+> Alles unter `paket/nordlicht-desktop/` wird zum Paket **nordlicht-desktop** und kommt per Update auf die Sticks (siehe [Updates](#-updates)). Der Kernel kommt über die Datei `KERNEL` (Paket `nordlicht-kernel`). Was unter `config/` liegt (Grund-Paketliste, Bootmenü des ISOs, Vorgaben für neue Benutzer), ändert sich nur mit einem neuen ISO – neue Programme oder Einstellungen lassen sich aber jederzeit über das Paket nachliefern.
 
 ## 🔒 Sicherheit
 
@@ -326,9 +368,13 @@ ohne Rückfrage – praktisch zum Ausprobieren, nach dem Neustart ist alles wied
 Nachträglich: *Willkommen → 🔒 Passwort & Bildschirmsperre* bzw. `nordlicht-sicherheit`.
 Status der Grundeinstellungen: `nordlicht-haerten --pruefen`.
 
+Auf der SSD installiert ist die Nordlicht-Partition ebenfalls mit LUKS2 verschlüsselt; Passwort,
+Bildschirmsperre und `sudo` mit Passwort sind dort von Anfang an eingerichtet.
+
 > **Grenzen (ehrlich):** Auf T2-Macs muss Secure Boot aus sein (der T2-Kernel ist nicht signiert) –
-> den Stick also nicht unbeaufsichtigt liegen lassen. AppArmor-Profile schaltet Debian auf
-> Live-Systemen bewusst ab. Neue Kernel (Sicherheitsupdates) kommen nur mit einem neuen ISO.
+> den Stick also nicht unbeaufsichtigt liegen lassen; ein Firmware-Passwort im Startsicherheitsdienstprogramm
+> schützt zusätzlich. AppArmor-Profile schaltet Debian auf Live-Systemen bewusst ab. Kernel und `/boot`
+> liegen unverschlüsselt (auf dem Stick auf der Boot-Partition, auf der SSD auf „Nordlicht Boot“).
 
 ## 🔄 Updates
 
@@ -342,17 +388,27 @@ selbst nach und zeigt einen Hinweis „Updates verfügbar“ mit dem Knopf *Jetz
 | T2-Pakete (Audio, Touch Bar, Lüfter, Firmware-Tool) | t2linux-Paketquelle | apt |
 | Claude Desktop / Claude Code (falls installiert) | Anthropic-Paketquellen | apt |
 | **Nordlicht selbst** (Looks, Themes, Widgets, Kontor, Willkommen, Updater) | **https://andrei67x.github.io/nordlicht-os/apt** | apt, Paket `nordlicht-desktop` |
+| **Kernel** (T2-Kernel + passender Broadcom-WLAN-Treiber) | **dieselbe Nordlicht-Paketquelle** | apt, Paket `nordlicht-kernel` |
 | Flatpak-Apps | Flathub | flatpak |
-| **Kernel & Boot** | – | nur mit neuem ISO |
 
 Im Terminal geht dasselbe mit `sudo apt update && sudo apt full-upgrade` (plus `flatpak update`)
 oder `nordlicht-aktualisieren --cli`.
 
 **Gut zu wissen:**
 - **Nur mit Persistenz** bleiben Updates erhalten. Ohne Persistenz gelten sie bis zum Neustart.
-- **Der Kernel bleibt der aus dem ISO.** Der Stick startet immer den Kernel aus dem schreibgeschützten
-  ISO-Teil, und der WLAN-Treiber ist genau für ihn gebaut. Deshalb sind die Kernel-Pakete festgehalten
-  (`apt-mark hold`). Neue Kernel kommen mit einem neuen ISO.
+- **Neue Kernel – ohne neu zu flashen** *(ab 0.8.0)*. Der ISO-Teil des Sticks ist schreibgeschützt; deshalb legt
+  „Persistenz einrichten“ zusätzlich eine kleine **Boot-Partition `NLBOOT`** an. Kommt ein neuer Kernel,
+  kopiert Nordlicht ihn samt initramfs dorthin (`nordlicht-bootpartition`), und das Bootmenü des Sticks
+  startet ihn von dort. Auf der SSD installiert läuft es ganz normal über `/boot` und GRUB.
+- **Sicher zurück:** Ein neuer Kernel gilt erst als gut, wenn Nordlicht damit einmal bis zum Desktop
+  gekommen ist. Bleibt er hängen, startet beim nächsten Einschalten automatisch wieder der vorherige,
+  und Nordlicht meldet sich mit einem Hinweis. Der Kernel, mit dem der Stick geflasht wurde, bleibt
+  immer im Untermenü *Original vom Stick*.
+- **Kernel nur im Doppelpack:** Den Kernel liefert Nordlicht selbst aus (Paket `nordlicht-kernel`), zusammen
+  mit dem dafür gebauten WLAN-Treiber `wl` für ältere Macs. Ein Kernel, für den der Treiber nicht baut,
+  wird gar nicht erst veröffentlicht.
+- **Sticks vor 0.8.0** haben keine Boot-Partition: Dort bleibt der Kernel des ISOs (festgehalten), alles andere
+  kommt weiter per Update. Einmal mit 0.8.0 neu flashen, dann nie wieder.
 - **Persistenz wächst:** Jede aktualisierte Datei landet als Kopie in der Persistenz. Der Updater prüft vorher
   den Platz (mind. 700 MB) und leert danach den Paket-Cache. Nach vielen Monaten ist ein frisches ISO die
   aufgeräumtere Lösung. Vorher den Persönlichen Ordner sichern, Etcher überschreibt den ganzen Stick.
@@ -363,8 +419,13 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.6.0-12`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.0-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
+
+**Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem
+t2linux-Repo, dahinter die Nordlicht-Revision) und pushen. Der Workflow baut `nordlicht-kernel` und den
+WLAN-Treiber dazu (`paket/kernel-pakete.sh`); baut der Treiber nicht, schlägt der Workflow fehl und
+nichts wird ausgeliefert. Das ISO nimmt beim nächsten Bau automatisch denselben Kernel.
 
 Einmalige Einrichtung für einen eigenen Fork: Repo mit **SHA-1**-Objektformat anlegen,
 unter *Settings → Secrets and variables → Actions* den privaten Signaturschlüssel als
@@ -384,6 +445,8 @@ nordlicht-os/
 ├── make-usb-macos.sh        # ISO auf Stick schreiben (macOS)
 ├── make-usb-linux.sh        # ISO + Persistenz auf Stick (Linux)
 ├── VERSION
+├── KERNEL                   # T2-Kernel, den ISO und Updates ausliefern
+├── LICENSE                  # MIT
 ├── config/                  # live-build-Konfiguration
 │   ├── archives/            # t2linux-Paketquelle (Schlüssel)
 │   ├── package-lists/       # Paketlisten
@@ -393,6 +456,7 @@ nordlicht-os/
 ├── paket/                   # Paket nordlicht-desktop + Update-Paketquelle
 │   ├── nordlicht-desktop/   # Looks, Themes, Widgets, Kontor, Updater, Wallpaper …
 │   ├── build-deb.sh         # baut das .deb (erzeugt dabei die Themes)
+│   ├── kernel-pakete.sh     # baut nordlicht-kernel + WLAN-Treiber wl
 │   ├── repo-bauen.sh        # baut die signierte apt-Paketquelle
 │   ├── paketquelle.conf     # Adresse + Fingerprint der Paketquelle
 │   └── nordlicht-archive-keyring.asc      # öffentlicher Signaturschlüssel
@@ -400,6 +464,16 @@ nordlicht-os/
 ├── extras/                  # optionale Module
 └── .github/workflows/       # ISO bauen (build-iso.yml), Updates veröffentlichen (paket.yml)
 ```
+
+## Lizenz
+
+Nordlicht OS ist **Open Source** unter der [MIT-Lizenz](LICENSE): Build-Skripte, Konfiguration, die Werkzeuge
+im Paket `nordlicht-desktop`, Wallpaper und Doku darfst du frei nutzen, ändern und weitergeben.
+
+Was im fertigen Image steckt, behält seine eigene Lizenz: Debian-Pakete (meist GPL), die aus *arc-theme*
+erzeugten Nordlicht-Themes (GPL-3.0), Papirus-Icons (GPL-3.0), IBM Plex (OFL), der t2linux-Kernel (GPL-2.0).
+**Nicht** offen ist die Hardware-Firmware (WLAN von Broadcom/Realtek, Intel-Microcode, Sound, die
+T2-WLAN-Firmware aus macOS) – ohne sie gäbe es auf Macs kein WLAN. Details: [LICENSE](LICENSE).
 
 ## Gut zu wissen
 - **Ein „EFI Boot“:** live-build legt normalerweise eine GPT *und* eine Apple Partition Map an. Macs zeigen die EFI-Partition dann doppelt. Nordlicht baut das ISO ohne Apple Partition Map (`config/nordlicht-xorriso`), seit 0.3.1.

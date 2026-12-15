@@ -7,13 +7,16 @@
 #
 # Was passiert:
 #   0. Uhr prüfen/stellen (sonst schlägt die Signaturprüfung fehl)
-#   1. Kernel des Sticks festhalten (er bootet ohnehin vom ISO-Teil, siehe README)
+#   1. Kernel: aktualisieren, wo er auch gestartet wird (installiert oder Stick mit
+#      Boot-Partition) – sonst festhalten (ältere Sticks booten nur den ISO-Kernel)
 #   2. Platz prüfen (Persistenz bzw. RAM)
 #   3. apt update + full-upgrade (Debian, Sicherheitsupdates, T2-Pakete, Claude, Nordlicht)
 #   4. Flatpak-Apps (systemweit) aktualisieren
 #   5. Paket-Cache leeren, damit die Persistenz nicht vollläuft
 set -o pipefail
 export DEBIAN_FRONTEND=noninteractive
+# shellcheck disable=SC1091
+. /usr/local/lib/nordlicht/modus.sh
 [[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten." >&2; exit 1; }
 
 exec 9>/run/nordlicht-aktualisieren.lock
@@ -63,14 +66,37 @@ uhr_stellen() {   # Mit falscher Uhr lehnt apt jede Signatur ab („Not live unt
   fi
 }
 
-kernel_festhalten() {
+kernel_festhalten() {   # nur wo neue Kernel gar nicht gestartet würden
   local k p
+  if nl_kernel_tauschbar; then
+    # Haltemarken älterer Versionen lösen – Kernel kommen jetzt über nordlicht-kernel
+    for p in $(apt-mark showhold | grep -E '^(linux-(image|headers)-|nordlicht-kernel$)'); do
+      apt-mark unhold "$p" >/dev/null && echo "  freigegeben: $p"
+    done
+    return 0
+  fi
   k="$(uname -r)"
-  for p in "linux-image-$k" "linux-headers-$k"; do
+  for p in "linux-image-$k" "linux-headers-$k" nordlicht-kernel; do
     if dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed'; then
       apt-mark showhold | grep -qx "$p" || apt-mark hold "$p" >/dev/null && echo "  festgehalten: $p"
     fi
   done
+}
+
+kernel_hinweis() {
+  case "$(nl_modus)" in
+    installiert)
+      echo "  Kernel $(uname -r) – neue Kernel kommen mit dem Update (Paket nordlicht-kernel)." ;;
+    live-persistenz)
+      if [[ -n "$(nl_bootpartition)" ]]; then
+        echo "  Kernel $(uname -r) – neue Kernel landen auf der Boot-Partition des Sticks."
+      else
+        echo "  Kernel $(uname -r) bleibt fest (Stick ohne Boot-Partition)."
+        echo "  Tipp: Mit einem neu geflashten Stick ab 0.8.0 kommen auch Kernel-Updates."
+      fi ;;
+    *)
+      echo "  Kernel $(uname -r) (ohne Persistenz gelten Updates nur bis zum Neustart)." ;;
+  esac
 }
 
 if [[ "${1:-}" == --liste ]]; then
@@ -84,15 +110,17 @@ if [[ "${1:-}" == --liste ]]; then
 fi
 
 echo "Nordlicht OS – Aktualisierung, $(date '+%d.%m.%Y %H:%M')"
-if [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; then
+if nl_ist_installiert; then
+  echo "Installiert – Updates bleiben erhalten."
+elif nl_persistenz_aktiv; then
   echo "Persistenz: aktiv – Updates bleiben erhalten."
 else
   echo "Persistenz: AUS – Updates gelten nur bis zum nächsten Neustart."
 fi
 
-schritt "Kernel festhalten"
+schritt "Kernel"
 kernel_festhalten
-echo "  Der Stick startet immer den Kernel aus dem ISO ($(uname -r)). Neue Kernel kommen mit einem neuen ISO."
+kernel_hinweis
 
 schritt "Freien Platz prüfen"
 FREI="$(df --output=avail -m / | tail -n1 | tr -d ' ')"
@@ -121,6 +149,28 @@ schritt "Pakete aktualisieren"
 apt-get -y "${APT_OPT[@]}" full-upgrade
 RC=$?
 apt-get clean
+
+# Alte Kernel aufräumen: behalten werden der laufende, die zwei neuesten und alle
+# manuell markierten (auf dem Stick der Kernel des ISOs – Rückfall im Bootmenü)
+if (( RC == 0 )) && nl_kernel_tauschbar; then
+  mapfile -t KERNEL_ALLE < <(dpkg-query -W -f='${Package} ${Status}\n' 'linux-image-*-t2-*' 2>/dev/null     | awk '/install ok installed/{print $1}' | sort -V)
+  BEHALTEN=" linux-image-$(uname -r) ${KERNEL_ALLE[*]: -2} $(apt-mark showmanual 2>/dev/null | grep '^linux-image-' | tr '\n' ' ') "
+  WEG=()
+  for p in "${KERNEL_ALLE[@]}"; do [[ "$BEHALTEN" == *" $p "* ]] || WEG+=("$p"); done
+  if (( ${#WEG[@]} )); then
+    schritt "Alte Kernel entfernen"
+    apt-get -y "${APT_OPT[@]}" purge "${WEG[@]}" && printf '  entfernt: %s\n' "${WEG[@]}"
+  fi
+fi
+# Fest installiert, aber noch ohne nordlicht-kernel (z.B. von einem älteren Stick aus installiert)
+if (( RC == 0 )) && nl_ist_installiert && ! dpkg-query -W -f='${Status}' nordlicht-kernel 2>/dev/null | grep -q 'install ok installed'; then
+  schritt "Nordlicht-Kernel einrichten"
+  apt-get -y "${APT_OPT[@]}" install nordlicht-kernel || echo "  ⚠ nordlicht-kernel ließ sich nicht installieren – beim nächsten Update erneut."
+fi
+if [[ -n "$(nl_bootpartition 2>/dev/null)" ]]; then
+  schritt "Boot-Partition des Sticks"
+  /usr/local/sbin/nordlicht-bootpartition --sync || echo "  ⚠ Boot-Partition ließ sich nicht abgleichen."
+fi
 
 if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --system 2>/dev/null)" ]]; then
   schritt "Flatpak-Apps aktualisieren (systemweit)"

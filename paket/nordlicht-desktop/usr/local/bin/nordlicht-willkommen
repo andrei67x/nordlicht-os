@@ -5,7 +5,9 @@
 
 YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-willkommen --class=NordlichtWillkommen)
 
+installiert() { [[ ! -d /run/live/medium && -f /etc/nordlicht/installiert ]]; }
 persist_status() {
+  if installiert; then echo "fest installiert 💻"; return; fi
   if [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; then
     if lsblk -rno FSTYPE 2>/dev/null | grep -qx crypto_LUKS; then echo "aktiv, verschlüsselt 🔐"; else echo "aktiv ✅"; fi
   else echo "aus"; fi
@@ -37,9 +39,14 @@ info() { "${YAD[@]}" --title="${2:-Nordlicht OS}" --image=dialog-information --w
 
 # Einmal anzeigen: die gewählte Aktion öffnet sich, das Willkommen-Fenster kommt
 # danach nicht von selbst zurück (wieder öffnen: ⓘ im Dock oder Menü).
-  ROWS=(kontor "⚓  Kontor – Apps auswählen &amp; installieren" "Open Source + Claude"
-        persist "💾  Persistenz einrichten – Daten auf dem Stick behalten" "$(persist_status)"
-        sicher  "🔒  Passwort &amp; Bildschirmsperre" "$(sicherheit_status)")
+  ROWS=(kontor "⚓  Kontor – Apps auswählen &amp; installieren" "Open Source + Claude")
+  if ! installiert; then
+    ROWS+=(persist "💾  Persistenz einrichten – Daten auf dem Stick behalten" "$(persist_status)")
+  fi
+  ROWS+=(sicher  "🔒  Passwort &amp; Bildschirmsperre" "$(sicherheit_status)")
+  if ! installiert; then
+    ROWS+=(install "💻  Auf die Mac-SSD installieren – neben macOS" "optional")
+  fi
   if is_t2; then
     ROWS+=(wifi "📶  WLAN- &amp; Bluetooth-Firmware holen (T2-Mac)" "einmalig nötig")
   fi
@@ -71,6 +78,8 @@ info() { "${YAD[@]}" --title="${2:-Nordlicht OS}" --image=dialog-information --w
         info "Persistenz läuft schon – alles wird auf dem Stick gespeichert. 👍\nWat mutt, dat mutt." "Persistenz"
       fi
       ;;
+    install)
+      exec /usr/local/bin/nordlicht-installieren ;;
     wifi)
       exec xfce4-terminal --title="T2-Firmware" --hold -x sudo /usr/local/sbin/nordlicht-t2-firmware ;;
     kontor)
@@ -92,5 +101,5 @@ info() { "${YAD[@]}" --title="${2:-Nordlicht OS}" --image=dialog-information --w
       # Version kommt aus dem installierten Paket (Updates), das ISO nennt nur den Stand beim Bauen
       PAKET="$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"
       AKTUELL="${PAKET%%-*}"; AKTUELL="${AKTUELL:-${VERSION:-}}"
-      info "<b>Nordlicht OS ${AKTUELL}</b>  (Debian ${DEBIAN:-})\n\nPaket: ${PAKET:-–} · ISO: ${VERSION:-–}\nMac-Modell: ${MODEL:-unbekannt}\nKernel: $(uname -r)\nT2-Chip: $(is_t2 && echo ja || echo nein)\nPersistenz: $(persist_status)\nExtras: ${EXTRAS:-keine}\nISO gebaut: ${BUILD_DATE:-}" "Systeminfo" ;;
+      info "<b>Nordlicht OS ${AKTUELL}</b>  (Debian ${DEBIAN:-})\n\nPaket: ${PAKET:-–} · ISO: ${VERSION:-–}\nMac-Modell: ${MODEL:-unbekannt}\nKernel: $(uname -r)\nT2-Chip: $(is_t2 && echo ja || echo nein)\nSpeicher: $(persist_status)\nExtras: ${EXTRAS:-keine}\nISO gebaut: ${BUILD_DATE:-}" "Systeminfo" ;;
   esac

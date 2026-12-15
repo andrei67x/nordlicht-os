@@ -50,11 +50,9 @@ fi
 # --- Looks & Themes ------------------------------------------------------------
 # Die Nordlicht-Themes stecken fertig im Paket nordlicht-desktop (paket/build-deb.sh)
 
-# Kernel festhalten: Der Stick bootet immer den Kernel aus dem ISO-Teil,
-# neue Kernel kommen mit einem neuen ISO (der WLAN-Treiber passt genau zu diesem)
-for p in $(dpkg-query -W -f='${Package}\n' 'linux-image-*' 'linux-headers-*' 2>/dev/null); do
-  apt-mark hold "$p" >/dev/null && echo "I: festgehalten: $p"
-done
+# Kernel: kommen ab 0.8.0 über das Paket nordlicht-kernel (siehe paket/kernel-pakete.sh).
+# Auf dem Stick landen sie auf der Boot-Partition (nordlicht-bootpartition), installiert
+# ganz normal in /boot. Festgehalten wird nur noch, wo der Kernel nicht tauschbar ist.
 
 # Papirus-Ordner in "nordic" (kühles Nordblau) statt Standardblau
 for d in /usr/share/icons/Papirus/*/places; do

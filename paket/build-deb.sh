@@ -119,11 +119,50 @@ EOF
 ln -sf /usr/lib/systemd/system/nordlicht-firewall.service \
   "$STAGE/etc/systemd/system/sysinit.target.wants/nordlicht-firewall.service"
 
+# Stick: Boot-Partition (NLBOOT) nach jedem Start bestätigen & abgleichen, und bei jeder
+# Kernel-/initramfs-Änderung neu befüllen (siehe nordlicht-bootpartition)
+mkdir -p "$STAGE/etc/systemd/system/timers.target.wants"
+cat > "$STAGE/usr/lib/systemd/system/nordlicht-bootpartition.service" <<'EOF'
+[Unit]
+Description=Nordlicht OS: Boot-Partition des Sticks bestätigen und abgleichen
+ConditionPathIsDirectory=/run/live/medium
+After=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nordlicht-bootpartition --bestaetigen --sync --leise
+EOF
+cat > "$STAGE/usr/lib/systemd/system/nordlicht-bootpartition.timer" <<'EOF'
+[Unit]
+Description=Nordlicht OS: Boot-Partition nach dem Start prüfen
+ConditionPathIsDirectory=/run/live/medium
+
+[Timer]
+OnBootSec=90s
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
+EOF
+ln -sf /usr/lib/systemd/system/nordlicht-bootpartition.timer \
+  "$STAGE/etc/systemd/system/timers.target.wants/nordlicht-bootpartition.timer"
+for d in kernel/postinst.d kernel/postrm.d initramfs/post-update.d; do
+  mkdir -p "$STAGE/etc/$d"
+  cat > "$STAGE/etc/$d/zz-nordlicht-boot" <<'EOF'
+#!/bin/sh
+# Nordlicht: neue Kernel auf die Boot-Partition des Sticks legen (ohne Stick: nichts)
+[ -x /usr/local/sbin/nordlicht-bootpartition ] || exit 0
+/usr/local/sbin/nordlicht-bootpartition --sync --leise || true
+exit 0
+EOF
+  chmod 0755 "$STAGE/etc/$d/zz-nordlicht-boot"
+done
+
 # Aufräumen & Rechte
 find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
 find "$STAGE" -type d -exec chmod 0755 {} +
 find "$STAGE" -type f -exec chmod 0644 {} +
-chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* \
+chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* "$STAGE"/etc/kernel/*/zz-nordlicht-boot "$STAGE"/etc/initramfs/post-update.d/zz-nordlicht-boot \
   "$STAGE"/usr/local/lib/nordlicht/*.py "$STAGE"/usr/local/lib/nordlicht/gsk-renderer \
   "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py
 

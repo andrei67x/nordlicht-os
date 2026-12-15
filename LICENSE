@@ -1,0 +1,41 @@
+MIT License
+
+Copyright (c) 2026 andrei67x and the Nordlicht OS contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Scope / Geltungsbereich
+
+The MIT License above covers the Nordlicht OS source code in this repository:
+build scripts, live-build configuration, hooks, the nordlicht-desktop package
+sources (scripts, widgets, looks), wallpapers and documentation.
+
+It does NOT change the licenses of third-party components that end up in the
+ISO image or are generated during the build. In particular:
+
+- Debian packages keep their own licenses (see /usr/share/doc/*/copyright in
+  the running system).
+- The Nordlicht-* GTK themes are generated from arc-theme and are therefore
+  GPL-3.0-or-later. Papirus icons: GPL-3.0. IBM Plex Sans: SIL OFL 1.1.
+- Hardware firmware (Broadcom/Realtek Wi-Fi, Intel microcode, SOF audio, and
+  the T2 Wi-Fi/Bluetooth firmware copied from macOS) is proprietary and only
+  redistributable under its vendors' terms. It is not open source.
+- The t2linux kernel and drivers are GPL-2.0 (https://t2linux.org).

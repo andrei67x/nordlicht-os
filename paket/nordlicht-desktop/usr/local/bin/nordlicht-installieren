@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# nordlicht-installieren – Nordlicht OS fest auf die Mac-SSD installieren, NEBEN macOS.
+# Führt durch die Vorbereitung in macOS, fragt Benutzer & Passwort ab und startet dann
+# nordlicht-installieren-root in einem Terminal (dort sieht man den Fortschritt).
+[[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
+# shellcheck disable=SC1091
+. /usr/local/lib/nordlicht/modus.sh
+
+ROOT_HELFER=/usr/local/sbin/nordlicht-installieren-root
+YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-installieren --class=NordlichtInstallieren)
+TITEL="Nordlicht auf die Mac-SSD installieren"
+
+fehler() { "${YAD[@]}" --title="$TITEL" --image=dialog-warning --width=480 --text="$1" --button="OK:0" 2>/dev/null; }
+esc() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<<"$1"; }
+
+if ! nl_ist_live; then
+  fehler "Nordlicht ist hier schon fest installiert. 👍"; exit 0
+fi
+if [[ ! -d /sys/firmware/efi ]]; then
+  fehler "Der Mac wurde nicht per EFI gestartet – so lässt sich nichts installieren."; exit 1
+fi
+
+# --- 1. Erklären, was vorher in macOS zu tun ist ---------------------------------
+TEXT="<big><b>Nordlicht neben macOS installieren 💻</b></big>
+
+Danach wählst du beim Einschalten mit gedrückter <b>⌥ (Option)</b>-Taste,
+ob macOS oder Nordlicht startet. Ohne ⌥ startet wie gewohnt macOS.
+Nordlicht ist dann schneller als vom Stick und bekommt alle Updates.
+
+<b>Vorher in macOS (einmalig):</b>
+ 1. <b>Time-Machine-Backup</b> machen – sicher ist sicher.
+ 2. Festplattendienstprogramm öffnen → links die interne SSD
+     („Macintosh HD“-Container) wählen → <b>Partitionieren</b>.
+ 3. Auf <b>+</b> klicken → <b>„Partition hinzufügen“</b> (nicht „Volume“!).
+ 4. Name: <b>NORDLICHT</b> · Format: <b>MS-DOS (FAT)</b> · Größe: mind. <b>30 GB</b>
+     (mehr ist besser – die Größe lässt sich später nicht ändern).
+ 5. Anwenden, dann wieder vom Nordlicht-Stick starten (⌥ beim Einschalten).
+
+Der Installer benutzt <b>nur</b> diese Partition NORDLICHT.
+macOS und deine Daten dort bleiben unberührt."
+
+"${YAD[@]}" --title="$TITEL" --image=drive-harddisk --width=620 --text="$TEXT" \
+  --button="Abbrechen:1" --button="Weiter:0" 2>/dev/null || exit 0
+
+# --- 2. Partition finden ----------------------------------------------------------
+mapfile -t KAND < <("$ROOT_HELFER" --suchen 2>/dev/null)   # braucht kein root
+if (( ${#KAND[@]} == 0 )); then
+  fehler "<b>Keine Partition „NORDLICHT“ gefunden.</b>
+
+Lege sie bitte zuerst in macOS an (Festplattendienstprogramm →
+Partitionieren → + → Partition hinzufügen, Name <b>NORDLICHT</b>,
+Format <b>MS-DOS (FAT)</b>, mindestens 30 GB) und starte dann
+wieder vom Stick.
+
+Gefunden werden nur Partitionen auf der internen SSD."
+  exit 0
+fi
+
+ZEILEN=()
+for k in "${KAND[@]}"; do
+  IFS='|' read -r dev gb modell label fs <<<"$k"
+  ZEILEN+=("$dev" "$(esc "$label")" "${gb} GB" "$(esc "${modell:-interne SSD}")" "$fs")
+done
+if (( ${#KAND[@]} == 1 )); then
+  PART="${KAND[0]%%|*}"
+else
+  PART="$("${YAD[@]}" --list --title="$TITEL" --width=620 --height=280 \
+    --text="Mehrere passende Partitionen gefunden – in welche soll Nordlicht?" \
+    --column="Gerät" --column="Name" --column="Größe" --column="Laufwerk" --column="Format" \
+    --print-column=1 --separator="" --button="Abbrechen:1" --button="Weiter:0" "${ZEILEN[@]}" 2>/dev/null)" || exit 0
+  [[ -n "$PART" ]] || exit 0
+fi
+INFO=""
+for k in "${KAND[@]}"; do [[ "${k%%|*}" == "$PART" ]] && INFO="$k"; done
+IFS='|' read -r _ GB MODELL _ _ <<<"$INFO"
+
+# --- 3. Konto & Passwort ------------------------------------------------------------
+UEBERNEHMEN_MOEGLICH=FALSE
+nl_persistenz_aktiv && UEBERNEHMEN_MOEGLICH=TRUE
+VORNAME="$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"
+[[ "$VORNAME" == Nordlicht ]] && VORNAME=""
+while true; do
+  aus="$("${YAD[@]}" --form --separator=$'\x1e' --title="$TITEL" --width=560 --image=nordlicht \
+    --text="<b>Dein Konto auf der SSD</b>\n\nDas Passwort brauchst du beim Start (Entschlüsselung) und zum Anmelden.\n<b>Vergessen = Daten weg</b> – es gibt keine Hintertür." \
+    --field="Dein Name" "${VORNAME}" \
+    --field="Benutzername (klein, ohne Leerzeichen)" "" \
+    --field="Passwort:H" "" \
+    --field="Wiederholen:H" "" \
+    --field="Rechnername" "nordlicht-mac" \
+    --field="Meine Dateien & Einstellungen vom Stick übernehmen:CHK" "$UEBERNEHMEN_MOEGLICH" \
+    --button="Abbrechen:1" --button="Weiter:0" 2>/dev/null)" || exit 0
+  IFS=$'\x1e' read -r NAME BENUTZER PW1 PW2 RECHNER UEB _ <<<"$aus"
+  [[ -z "$BENUTZER" && -n "$NAME" ]] && BENUTZER="$(tr '[:upper:]' '[:lower:]' <<<"${NAME%% *}" | sed 's/ä/ae/g; s/ö/oe/g; s/ü/ue/g; s/ß/ss/g; s/[^a-z0-9_-]//g')"
+  if ! [[ "$BENUTZER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then fehler "Bitte einen Benutzernamen aus Kleinbuchstaben (ohne Leerzeichen) angeben."; continue; fi
+  if [[ "$PW1" != "$PW2" ]]; then fehler "Die Passwörter stimmen nicht überein."; continue; fi
+  if (( ${#PW1} < 8 )); then fehler "Bitte mindestens 8 Zeichen."; continue; fi
+  if [[ "$PW1" == live || "$PW1" == nordlicht* ]]; then fehler "Bitte nicht „live“ oder „nordlicht…“ – die kennt jeder."; continue; fi
+  RECHNER="${RECHNER:-nordlicht-mac}"
+  if ! [[ "$RECHNER" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]]; then fehler "Rechnername: nur Buchstaben, Ziffern und Bindestriche."; continue; fi
+  break
+done
+
+# --- 4. Letzte Bestätigung ------------------------------------------------------------
+"${YAD[@]}" --form --title="$TITEL" --image=dialog-warning --width=560 \
+  --text="<b>Bereit zum Installieren</b>
+
+  Partition: <b>$(esc "$PART")</b> „NORDLICHT“, ${GB} GB ($(esc "${MODELL:-interne SSD}"))
+  → wird <b>gelöscht</b> und mit Nordlicht beschrieben (verschlüsselt).
+  Konto: <b>$(esc "$BENUTZER")</b> · Rechner: $(esc "$RECHNER")
+
+macOS und alle anderen Partitionen bleiben unberührt. Eine Sicherung
+der Partitionstabelle landet in deinem Home-Ordner.
+Das Kopieren dauert je nach Stick 10–30 Minuten." \
+  --field="Ich habe ein Backup meiner Daten:CHK" FALSE \
+  --button="Abbrechen:1" --button="Installieren:0" 2>/dev/null > "${XDG_RUNTIME_DIR:-/tmp}/nl-inst-ok" || exit 0
+grep -q TRUE "${XDG_RUNTIME_DIR:-/tmp}/nl-inst-ok" || { rm -f "${XDG_RUNTIME_DIR:-/tmp}/nl-inst-ok"; fehler "Bitte zuerst ein Backup machen (Time Machine) und das Häkchen setzen."; exit 0; }
+rm -f "${XDG_RUNTIME_DIR:-/tmp}/nl-inst-ok"
+
+# --- 5. Installieren im Terminal ------------------------------------------------------
+PWD_DATEI="$(mktemp -p "${XDG_RUNTIME_DIR:-/tmp}" nl-inst.XXXXXX)"
+chmod 600 "$PWD_DATEI"
+printf '%s\n' "$PW1" > "$PWD_DATEI"
+unset PW1 PW2
+ARGS=(--partition "$PART" --benutzer "$BENUTZER" --voller-name "${NAME:-$BENUTZER}" --rechner "$RECHNER" --passwort-datei "$PWD_DATEI" --ja)
+[[ "$UEB" == TRUE ]] && ARGS+=(--dateien-uebernehmen "$USER")
+BEFEHL="$(printf '%q ' sudo "$ROOT_HELFER" "${ARGS[@]}")"
+exec xfce4-terminal --title="Nordlicht wird installiert" --geometry=110x32 --hold \
+  -x bash -c "$BEFEHL; rc=\$?; rm -f $(printf '%q' "$PWD_DATEI"); echo; [ \$rc -eq 0 ] && echo 'Fenster schließen, dann neu starten (⌥ gedrückt halten).' || echo 'Installation abgebrochen – siehe oben.'; exit \$rc"

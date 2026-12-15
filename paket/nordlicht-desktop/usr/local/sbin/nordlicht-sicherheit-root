@@ -21,7 +21,7 @@ BENUTZER="${1:-}"
 AUTOLOGIN=0; [[ "${2:-}" == --autologin ]] && AUTOLOGIN=1
 [[ "$BENUTZER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && id -u "$BENUTZER" >/dev/null 2>&1 || fail "Unbekannter Benutzer."
 (( $(id -u "$BENUTZER") >= 1000 )) || fail "Nur für normale Benutzerkonten."
-[[ -n "$(ls -A /run/live/persistence 2>/dev/null)" || -n "${NORDLICHT_OHNE_PERSISTENZ_TEST:-}" ]] \
+[[ -n "$(ls -A /run/live/persistence 2>/dev/null)" || -f /etc/nordlicht/installiert || -n "${NORDLICHT_OHNE_PERSISTENZ_TEST:-}" ]] \
   || fail "Ohne Persistenz ginge das Passwort beim Neustart verloren – erst die Persistenz einrichten."
 
 IFS= read -r PW || true
