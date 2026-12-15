@@ -110,6 +110,8 @@ done
 # Fürs Entsperren beim Start: cryptsetup im initramfs und die deutsche Tastatur
 dpkg-query -W -f='${Status}' cryptsetup-initramfs 2>/dev/null | grep -q 'install ok installed' || FEHLT+=(cryptsetup-initramfs)
 command -v setupcon >/dev/null || FEHLT+=(console-setup)
+# Bildschirmsperre (ältere Sticks hatten sie noch nicht)
+command -v light-locker >/dev/null || FEHLT+=(light-locker)
 if (( ${#FEHLT[@]} )); then
   echo "Hole fehlende Werkzeuge: ${FEHLT[*]} …"
   apt-get update -qq >/dev/null 2>&1 || true

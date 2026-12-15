@@ -167,6 +167,17 @@ if (( RC == 0 )) && nl_ist_installiert && ! dpkg-query -W -f='${Status}' nordlic
   schritt "Nordlicht-Kernel einrichten"
   apt-get -y "${APT_OPT[@]}" install nordlicht-kernel || echo "  ⚠ nordlicht-kernel ließ sich nicht installieren – beim nächsten Update erneut."
 fi
+# Fest installiert: Bildschirmsperre muss da sein (von älteren Sticks aus installiert fehlte sie)
+if (( RC == 0 )) && nl_ist_installiert; then
+  if ! command -v light-locker >/dev/null; then
+    schritt "Bildschirmsperre einrichten"
+    apt-get -y "${APT_OPT[@]}" install light-locker && echo "  ✓ light-locker installiert – greift ab der nächsten Anmeldung."
+  fi
+  # Abschalt-Vermerk vom Stick (Hidden=true) in den Home-Ordnern entfernen
+  for f in /home/*/.config/autostart/light-locker.desktop; do
+    [[ -f "$f" ]] && grep -qi '^Hidden=true' "$f" && rm -f "$f" && echo "  Bildschirmsperre für $(cut -d/ -f3 <<<"$f") wieder aktiv."
+  done
+fi
 if [[ -n "$(nl_bootpartition 2>/dev/null)" ]]; then
   schritt "Boot-Partition des Sticks"
   /usr/local/sbin/nordlicht-bootpartition --sync || echo "  ⚠ Boot-Partition ließ sich nicht abgleichen."
