@@ -44,6 +44,20 @@ nl_kernel_tauschbar() {
   nl_persistenz_aktiv && [[ -n "$(nl_bootpartition)" ]]
 }
 
+nl_polkit_agent() {   # grafische Passwortabfrage für pkexec sicherstellen (XFCE startet keine eigene)
+  # Muster am Zeilenanfang verankert – sonst findet pgrep die eigene Shell, die diesen Text enthält
+  pgrep -u "$(id -u)" -f '^(/usr/[^ ]*/)?(polkit-[a-z]+-authentication-agent-1|lxpolkit|xfce-polkit)( |$)' >/dev/null 2>&1 && return 0
+  local a
+  for a in /usr/libexec/polkit-mate-authentication-agent-1 /usr/lib/x86_64-linux-gnu/polkit-mate/polkit-mate-authentication-agent-1; do
+    if [[ -x "$a" ]]; then
+      setsid -f "$a" >/dev/null 2>&1 </dev/null
+      sleep 1
+      return 0
+    fi
+  done
+  return 1
+}
+
 nl_modus() {
   if nl_ist_live; then
     if nl_persistenz_aktiv; then echo live-persistenz; else echo live; fi

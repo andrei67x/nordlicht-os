@@ -85,6 +85,8 @@ einrichten() {   # $1 = erststart?
   if sudo -n true 2>/dev/null; then
     printf '%s\n' "$pw1" | sudo -n "$ROOT_HELFER" "$USER" "${extra[@]}" >"$log" 2>&1
   else
+    # shellcheck disable=SC1091
+    . /usr/local/lib/nordlicht/modus.sh; nl_polkit_agent
     printf '%s\n' "$pw1" | pkexec "$ROOT_HELFER" "$USER" "${extra[@]}" >"$log" 2>&1
   fi
   rc=$?; unset pw1 pw2

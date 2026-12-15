@@ -23,7 +23,7 @@ persistenz() { nl_speichert; }   # fest installiert speichert Nordlicht immer
 # shellcheck disable=SC2120
 als_root() {   # sudo ohne Passwort (Live-Benutzer), sonst grafische Abfrage
   if sudo -n true 2>/dev/null; then sudo -n "$ROOT_HELFER" "$@"
-  else pkexec "$ROOT_HELFER" "$@"; fi
+  else nl_polkit_agent; pkexec "$ROOT_HELFER" "$@"; fi
 }
 
 online() { getent hosts deb.debian.org >/dev/null 2>&1; }
@@ -52,7 +52,7 @@ gui() {
   fi
   : > "$LOG"
   # Update läuft unabhängig vom Fenster weiter – Schließen bricht nichts ab
-  setsid bash -c "$(declare -f als_root alles); ROOT_HELFER='$ROOT_HELFER' CACHE='$CACHE' alles; echo \"RC=\$?\"" >>"$LOG" 2>&1 < /dev/null &
+  setsid bash -c "$(declare -f nl_polkit_agent als_root alles); ROOT_HELFER='$ROOT_HELFER' CACHE='$CACHE' alles; echo \"RC=\$?\"" >>"$LOG" 2>&1 < /dev/null &
   local pid=$!
   tail -n +1 -f --pid="$pid" "$LOG" | "${YAD[@]}" --text-info --tail --title="Nordlicht aktualisieren" \
     --width=780 --height=520 --fontname="Monospace 9" \
