@@ -107,6 +107,9 @@ for c in sgdisk:gdisk rsync:rsync grub-install:grub-efi-amd64 mkfs.vfat:dosfstoo
   command -v "${c%%:*}" >/dev/null || FEHLT+=("${c#*:}")
 done
 [[ -d /usr/lib/grub/x86_64-efi ]] || FEHLT+=(grub-efi-amd64-bin)
+# Fürs Entsperren beim Start: cryptsetup im initramfs und die deutsche Tastatur
+dpkg-query -W -f='${Status}' cryptsetup-initramfs 2>/dev/null | grep -q 'install ok installed' || FEHLT+=(cryptsetup-initramfs)
+command -v setupcon >/dev/null || FEHLT+=(console-setup)
 if (( ${#FEHLT[@]} )); then
   echo "Hole fehlende Werkzeuge: ${FEHLT[*]} …"
   apt-get update -qq >/dev/null 2>&1 || true
@@ -357,6 +360,19 @@ for p in $(im dpkg-query -W -f='${Package}\n' 'linux-image-*' 2>/dev/null); do i
 
 # --- 5. initramfs & Bootloader -------------------------------------------------
 schritt "Startdateien erzeugen (initramfs)"
+# Startvoraussetzungen wie im 0.8.0-ISO (ältere Sticks haben sie noch nicht):
+# cryptsetup + deutsches Mac-Layout im initramfs, damit die Passwortabfrage klappt
+[[ -s "$ZIEL/etc/default/keyboard" ]] || cat > "$ZIEL/etc/default/keyboard" <<'EOF'
+XKBMODEL="pc105"
+XKBLAYOUT="de"
+XKBVARIANT="mac"
+XKBOPTIONS=""
+BACKSPACE="guess"
+EOF
+mkdir -p "$ZIEL/etc/initramfs-tools/conf.d" "$ZIEL/etc/cryptsetup-initramfs"
+echo 'KEYMAP=y' > "$ZIEL/etc/initramfs-tools/conf.d/nordlicht-tastatur.conf"
+grep -qs '^CRYPTSETUP=y' "$ZIEL/etc/cryptsetup-initramfs/conf-hook" || echo 'CRYPTSETUP=y' >> "$ZIEL/etc/cryptsetup-initramfs/conf-hook"
+grep -qxs 'dm_crypt' "$ZIEL/etc/initramfs-tools/modules" || echo 'dm_crypt' >> "$ZIEL/etc/initramfs-tools/modules"
 rm -f "$ZIEL"/boot/initrd.img-*
 im update-initramfs -c -k all 2>&1 | grep -vE '^(I:|W: Possible missing firmware)' | sed 's/^/  /' || true
 ls "$ZIEL"/boot/initrd.img-* >/dev/null 2>&1 || fail "initramfs fehlt."
