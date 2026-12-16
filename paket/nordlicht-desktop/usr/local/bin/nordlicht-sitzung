@@ -1,0 +1,104 @@
+#!/usr/bin/python3 -I
+# nordlicht-sitzung – Sperren, Benutzer wechseln, Abmelden, Ruhezustand, Neu starten, Ausschalten.
+# Aufgerufen aus dem Systemmenü hinter dem Logo oben links.
+#
+#   nordlicht-sitzung sperren|wechseln|ruhe            sofort
+#   nordlicht-sitzung abmelden|neustart|aus [--sofort] mit Rückfrage (60 s, dann von selbst – wie bei macOS)
+import shutil
+import subprocess
+import sys
+
+AKTIONEN = {
+    #  Name       Titel                                   Knopf           Icon               Befehl(e)
+    "abmelden": ("Möchtest du dich jetzt abmelden?",       "Abmelden",     "system-log-out",
+                 [["xfce4-session-logout", "--logout"]]),
+    "neustart": ("Möchtest du den Computer jetzt neu starten?", "Neu starten", "system-reboot",
+                 [["xfce4-session-logout", "--reboot"], ["systemctl", "reboot"]]),
+    "aus":      ("Möchtest du den Computer jetzt ausschalten?", "Ausschalten", "system-shutdown",
+                 [["xfce4-session-logout", "--halt"], ["systemctl", "poweroff"]]),
+}
+SOFORT = {
+    "sperren":  [["xflock4"], ["light-locker-command", "-l"], ["loginctl", "lock-session"]],
+    "wechseln": [["dm-tool", "switch-to-greeter"], ["xfce4-session-logout", "--switch-user"]],
+    "ruhe":     [["xfce4-session-logout", "--suspend"], ["systemctl", "suspend"]],
+}
+SEKUNDEN = 60
+
+
+def ausfuehren(befehle):
+    for b in befehle:
+        if shutil.which(b[0]):
+            return subprocess.call(b)
+    return 1
+
+
+def rueckfrage(titel, knopf, icon):
+    """Kleiner Dialog im Nordlicht-Stil. True = ausführen."""
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+
+    GLib.set_prgname("nordlicht-sitzung")
+    dlg = Gtk.Dialog(title=knopf, modal=True)
+    dlg.set_icon_name(icon)
+    dlg.set_position(Gtk.WindowPosition.CENTER)
+    dlg.set_keep_above(True)
+    dlg.set_resizable(False)
+    dlg.set_default_size(400, -1)
+    dlg.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
+    ok = dlg.add_button(knopf, Gtk.ResponseType.OK)
+    ok.get_style_context().add_class("destructive-action" if knopf != "Abmelden" else "suggested-action")
+    dlg.set_default_response(Gtk.ResponseType.CANCEL)
+
+    box = Gtk.Box(spacing=16, margin=18)
+    bild = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.DIALOG)
+    bild.set_pixel_size(64)
+    bild.set_valign(Gtk.Align.START)
+    box.pack_start(bild, False, False, 0)
+    texte = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    t = Gtk.Label(xalign=0)
+    t.set_markup(f"<b><span size='large'>{GLib.markup_escape_text(titel)}</span></b>")
+    t.set_line_wrap(True)
+    texte.pack_start(t, False, False, 0)
+    rest = Gtk.Label(xalign=0)
+    rest.get_style_context().add_class("dim-label")
+    texte.pack_start(rest, False, False, 0)
+    box.pack_start(texte, True, True, 0)
+    dlg.get_content_area().add(box)
+
+    zaehler = {"s": SEKUNDEN}
+
+    def tick():
+        if zaehler["s"] <= 0:
+            dlg.response(Gtk.ResponseType.OK)
+            return False
+        rest.set_text(f"Das passiert automatisch in {zaehler['s']} Sekunden.")
+        zaehler["s"] -= 1
+        return True
+
+    tick()
+    GLib.timeout_add_seconds(1, tick)
+    dlg.show_all()
+    antwort = dlg.run()
+    dlg.destroy()
+    return antwort == Gtk.ResponseType.OK
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__ if __doc__ else "nordlicht-sitzung sperren|wechseln|ruhe|abmelden|neustart|aus [--sofort]")
+        return 0 if len(sys.argv) >= 2 else 2
+    aktion = sys.argv[1]
+    if aktion in SOFORT:
+        return ausfuehren(SOFORT[aktion])
+    if aktion in AKTIONEN:
+        titel, knopf, icon, befehle = AKTIONEN[aktion]
+        if "--sofort" in sys.argv or rueckfrage(titel, knopf, icon):
+            return ausfuehren(befehle)
+        return 0
+    print(f"Unbekannte Aktion: {aktion}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

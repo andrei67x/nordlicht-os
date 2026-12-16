@@ -5,6 +5,7 @@
 #   nordlicht-neuigkeiten --update LOG PID   Splash mit Fortschritt, solange das Update (PID) läuft;
 #                                            danach Ergebnis und „Was ist neu“. Exit 0 = Ende gesehen,
 #                                            1 = vorher geschlossen (Update läuft im Hintergrund weiter)
+#   nordlicht-neuigkeiten --ueber            Über Nordlicht (Version, Mac, Prozessor, Speicher)
 #   nordlicht-neuigkeiten --nach-update      beim Anmelden: nur zeigen, wenn es Ungesehenes gibt
 #   nordlicht-neuigkeiten --test-update [--fehler]   Splash mit erfundenem Ablauf ansehen
 #
@@ -125,11 +126,56 @@ def aenderungen():
     return liste, wann
 
 
+def systeminfo(was):
+    def lies(pfad):
+        try:
+            return Path(pfad).read_text(errors="replace").strip()
+        except OSError:
+            return ""
+    try:
+        if was == "version":
+            rel = dict(z.split("=", 1) for z in lies("/etc/nordlicht-release").splitlines() if "=" in z)
+            paket = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "nordlicht-desktop"],
+                                   capture_output=True, text=True, timeout=5).stdout.strip()
+            v = paket.split("-")[0] if paket else rel.get("VERSION", "")
+            return f"{v}  ·  Paket {paket}" if paket else v
+        if was == "modell":
+            name, ver = lies("/sys/class/dmi/id/product_name"), lies("/sys/class/dmi/id/product_version")
+            return f"{name} ({ver})" if name and ver and ver not in name and len(ver) < 20 else name
+        if was == "cpu":
+            for z in lies("/proc/cpuinfo").splitlines():
+                if z.startswith("model name"):
+                    n = re.sub(r"\s+", " ", z.split(":", 1)[1]).strip()
+                    return f"{n} · {os.cpu_count()} Kerne"
+            return ""
+        if was == "ram":
+            for z in lies("/proc/meminfo").splitlines():
+                if z.startswith("MemTotal:"):
+                    return f"{round(int(z.split()[1]) / 1048576)} GB"
+            return ""
+        if was == "platte":
+            st = os.statvfs("/")
+            frei, gesamt = st.f_bavail * st.f_frsize / 1e9, st.f_blocks * st.f_frsize / 1e9
+            return f"{frei:.0f} GB frei von {gesamt:.0f} GB"
+        if was == "grafik":
+            aus = subprocess.run(["lspci"], capture_output=True, text=True, timeout=5).stdout
+            for z in aus.splitlines():
+                if re.search(r"VGA|3D controller|Display controller", z):
+                    return re.sub(r"\s*\(rev [0-9a-f]+\)", "", z.split(": ", 1)[-1])[:60]
+            return ""
+        if was == "debian":
+            os_rel = dict(z.split("=", 1) for z in lies("/etc/os-release").splitlines() if "=" in z)
+            return os_rel.get("PRETTY_NAME", "").strip('"')
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ""
+    return ""
+
+
 # ----------------------------------------------------------------- Fenster ---
 class Fenster(Gtk.Window):
     def __init__(self, modus, log=None, pid=None, test_fehler=False):
-        super().__init__(title="Nordlicht aktualisieren" if modus == "update" else "Was ist neu")
-        self.set_icon_name("nordlicht-aktualisieren")
+        super().__init__(title={"update": "Nordlicht aktualisieren", "ueber": "Über Nordlicht"}.get(modus, "Was ist neu"))
+        self.set_icon_name("nordlicht" if modus == "ueber" else "nordlicht-aktualisieren")
         self.modus, self.log, self.pid = modus, log, pid
         self.test_fehler = test_fehler
         self.ende_gesehen = False
@@ -185,6 +231,8 @@ class Fenster(Gtk.Window):
                 GLib.timeout_add(250, self._lesen)
             else:
                 self._test_ablauf()
+        elif modus == "ueber":
+            self.stapel.add_named(self._seite_ueber(), "ueber")
         else:
             self.stapel.add_named(self._seite_ergebnis(rc=None), "ergebnis")
             als_gesehen_merken()
@@ -405,6 +453,35 @@ class Fenster(Gtk.Window):
             als_gesehen_merken()
         return False
 
+    # ------------------------------------------------------------- Über
+    def _seite_ueber(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=44, margin_end=44, margin_bottom=22)
+        box.pack_start(self._logo(112), False, False, 0)
+        box.pack_start(self._label("Nordlicht OS", "nl-titel", 0.5), False, False, 4)
+        version = systeminfo("version")
+        box.pack_start(self._label(f"Version {version}" if version else "", "nl-untertitel", 0.5), False, False, 0)
+        gitter = Gtk.Grid(column_spacing=16, row_spacing=7, margin_top=16, halign=Gtk.Align.CENTER)
+        zeilen = [("Mac", systeminfo("modell")), ("Prozessor", systeminfo("cpu")),
+                  ("Arbeitsspeicher", systeminfo("ram")), ("Speicher", systeminfo("platte")),
+                  ("Grafik", systeminfo("grafik")), ("System", systeminfo("debian")),
+                  ("Kernel", os.uname().release)]
+        for i, (k, v) in enumerate(z for z in zeilen if z[1]):
+            gitter.attach(self._label(k, "nl-karte-titel", 1.0, wrap=False), 0, i, 1, 1)
+            w = self._label(v, "nl-karte-text", 0.0, wrap=False)
+            w.set_ellipsize(Pango.EllipsizeMode.END)
+            w.set_max_width_chars(38)
+            w.set_selectable(True)
+            gitter.attach(w, 1, i, 1, 1)
+        box.pack_start(gitter, False, False, 0)
+        knoepfe = Gtk.Box(spacing=10, margin_top=18, halign=Gtk.Align.CENTER)
+        for text, befehl in (("Was ist neu", ["nordlicht-neuigkeiten"]), ("Nach Updates suchen …", ["nordlicht-aktualisieren"])):
+            b = Gtk.Button(label=text)
+            b.connect("clicked", lambda _b, c=befehl: (subprocess.Popen(c, start_new_session=True), self.close()))
+            knoepfe.pack_start(b, False, False, 0)
+        box.pack_start(knoepfe, False, False, 0)
+        box.pack_end(self._label("Moin. Freie Software auf Debian-Basis, gemacht in Hamburg.", "nl-klein", 0.5), False, False, 0)
+        return box
+
     # ---------------------------------------------------------- Ergebnis
     def _seite_ergebnis(self, rc):
         aussen = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -551,6 +628,8 @@ def main():
     args = sys.argv[1:]
     if args[:1] == ["--update"] and len(args) >= 3:
         fenster = Fenster("update", log=args[1], pid=int(args[2]))
+    elif args[:1] == ["--ueber"]:
+        fenster = Fenster("ueber")
     elif args[:1] == ["--test-update"]:
         fenster = Fenster("update", test_fehler="--fehler" in args)
     elif args[:1] == ["--nach-update"]:

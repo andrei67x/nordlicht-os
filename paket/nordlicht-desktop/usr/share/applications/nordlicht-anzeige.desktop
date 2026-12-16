@@ -3,6 +3,6 @@ Type=Application
 Name=Bildschirm & Skalierung
 Comment=Skalierung von Text, Menüleiste, Dock und Widgets einstellen
 Exec=nordlicht-anzeige
-Icon=preferences-desktop-display
+Icon=nordlicht-anzeige
 Categories=Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
 OnlyShowIn=XFCE;

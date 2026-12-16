@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nach Updates suchen …
+Icon=nordlicht-aktualisieren
+Exec=nordlicht-aktualisieren
+Terminal=false
+Categories=X-Nordlicht-System;
+StartupNotify=false

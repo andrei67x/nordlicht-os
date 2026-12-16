@@ -279,6 +279,14 @@ scrollbar slider:hover {{ background-color: {rgba(akz, 0.7)}; }}
 }}
 .xfce4-panel.background label, .xfce4-panel.background image,
 .xfce4-panel.panel label, .xfce4-panel.panel image {{ color: {r['leiste_text']}; }}
+/* Menüs, die aus der Leiste aufgehen (Systemmenü am Logo): Text wie in normalen Menüs,
+   nicht die helle Leistenschrift */
+menu menuitem label, .menu menuitem label, .context-menu menuitem label,
+.xfce4-panel.background menu menuitem label, .xfce4-panel.panel menu menuitem label {{ color: {r['text']}; }}
+menu menuitem:disabled label, .xfce4-panel.background menu menuitem:disabled label,
+.xfce4-panel.panel menu menuitem:disabled label {{ color: {r['leise']}; }}
+menu menuitem:hover label, .xfce4-panel.background menu menuitem:hover label,
+.xfce4-panel.panel menu menuitem:hover label {{ color: {r['auf_akzent']}; }}
 
 /* Whisker-Menü */
 #whiskermenu-window, .whiskermenu-window {{ border-radius: 16px; }}

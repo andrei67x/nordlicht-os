@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Neu starten …
+Icon=system-reboot
+Exec=nordlicht-sitzung neustart
+Terminal=false
+Categories=X-Nordlicht-System;
+StartupNotify=false

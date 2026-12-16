@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Apps
+GenericName=Alle Programme
+Comment=Alle Programme als Übersicht – suchen und starten (auch mit ⌘ + Leertaste)
+Exec=xfce4-appfinder
+Icon=nordlicht-apps
+Terminal=false
+NoDisplay=true
+Categories=System;
+StartupNotify=false

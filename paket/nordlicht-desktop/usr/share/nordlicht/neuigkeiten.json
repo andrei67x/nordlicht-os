@@ -2,25 +2,74 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.1",
+      "datum": "Dezember 2026",
+      "titel": "Systemmenü",
+      "einleitung": "Oben links gibt es jetzt nur noch das Systemmenü – wie das Apfel-Menü beim Mac. Programme findest du im Dock.",
+      "punkte": [
+        {
+          "icon": "nordlicht",
+          "titel": "Logo = Systemmenü",
+          "text": "Über Nordlicht, Einstellungen, Kontor, Updates, Sperren, Benutzer wechseln, Abmelden, Ruhezustand, Neu starten, Ausschalten."
+        },
+        {
+          "icon": "nordlicht-apps",
+          "titel": "Apps im Dock",
+          "text": "Die neue Apps-Kachel zeigt alle Programme als Raster mit Suche und Kategorien."
+        },
+        {
+          "icon": "system-search",
+          "titel": "⌘ + Leertaste",
+          "text": "Öffnet die App-Übersicht mit Suche: tippen, Enter, fertig."
+        },
+        {
+          "icon": "system-shutdown",
+          "titel": "Mit Rückfrage",
+          "text": "Abmelden, Neu starten und Ausschalten fragen kurz nach und passieren sonst nach 60 Sekunden von selbst."
+        }
+      ]
+    },
+    {
       "version": "0.8.5",
       "datum": "Dezember 2026",
       "titel": "Leuchtsignal",
       "einleitung": "Ein neuer Anstrich für das ganze System: eigene Designsprache, eigene Icons und Widgets, die du frei platzieren kannst.",
       "punkte": [
-        {"icon": "nordlicht-looks", "titel": "Designsprache „Leuchtsignal“",
-         "text": "Kräftigere Farben, weiche Tiefe und Glas-Menüs – in allen acht Looks, hell und dunkel."},
-        {"icon": "org.xfce.thunar", "titel": "Eigenes Icon-Pack",
-         "text": "Jede App hat jetzt ein eigenes, gut erkennbares Icon. Ordner tragen die Farbe deines Looks."},
-        {"icon": "nordlicht", "titel": "Neues Logo",
-         "text": "Das Polarlicht-„N“ mit Signalstern – im Panel, im Bootmenü und beim Anmelden."},
-        {"icon": "nordlicht-widgets", "titel": "Widgets frei platzieren",
-         "text": "Ziehen, im Raster einrasten, Größe ändern. Rechtsklick oder das Zahnrad öffnet die Einstellungen."},
-        {"icon": "seahorse", "titel": "Schlüsselbund ab Werk",
-         "text": "WLAN- und App-Passwörter liegen sicher im GNOME-Schlüsselbund und werden beim Anmelden entsperrt."},
-        {"icon": "nordlicht-aktualisieren", "titel": "Updates mit Übersicht",
-         "text": "Dieses Fenster: Fortschritt beim Aktualisieren und danach, was sich geändert hat."},
-        {"icon": "org.xfce.panel", "titel": "Aufgeräumte Menüleiste",
-         "text": "Das verwirrende Fenster-Menü neben dem Logo ist weg; die Dateien-Seitenleiste ist flach und ruhig."}
+        {
+          "icon": "nordlicht-looks",
+          "titel": "Designsprache „Leuchtsignal“",
+          "text": "Kräftigere Farben, weiche Tiefe und Glas-Menüs – in allen acht Looks, hell und dunkel."
+        },
+        {
+          "icon": "org.xfce.thunar",
+          "titel": "Eigenes Icon-Pack",
+          "text": "Jede App hat jetzt ein eigenes, gut erkennbares Icon. Ordner tragen die Farbe deines Looks."
+        },
+        {
+          "icon": "nordlicht",
+          "titel": "Neues Logo",
+          "text": "Das Polarlicht-„N“ mit Signalstern – im Panel, im Bootmenü und beim Anmelden."
+        },
+        {
+          "icon": "nordlicht-widgets",
+          "titel": "Widgets frei platzieren",
+          "text": "Ziehen, im Raster einrasten, Größe ändern. Rechtsklick oder das Zahnrad öffnet die Einstellungen."
+        },
+        {
+          "icon": "seahorse",
+          "titel": "Schlüsselbund ab Werk",
+          "text": "WLAN- und App-Passwörter liegen sicher im GNOME-Schlüsselbund und werden beim Anmelden entsperrt."
+        },
+        {
+          "icon": "nordlicht-aktualisieren",
+          "titel": "Updates mit Übersicht",
+          "text": "Dieses Fenster: Fortschritt beim Aktualisieren und danach, was sich geändert hat."
+        },
+        {
+          "icon": "org.xfce.panel",
+          "titel": "Aufgeräumte Menüleiste",
+          "text": "Das verwirrende Fenster-Menü neben dem Logo ist weg; die Dateien-Seitenleiste ist flach und ruhig."
+        }
       ]
     }
   ]

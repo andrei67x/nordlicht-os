@@ -1,0 +1,27 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+  "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- Nordlicht: Systemmenü hinter dem Logo oben links (wie das Apfel-Menü).
+     Programme gibt es über die Apps-Kachel im Dock und ⌘ + Leertaste. -->
+<Menu>
+  <Name>Nordlicht</Name>
+  <AppDir>/usr/share/nordlicht/systemmenue</AppDir>
+  <Include>
+    <Category>X-Nordlicht-System</Category>
+  </Include>
+  <Layout>
+    <Filename>nl-ueber.desktop</Filename>
+    <Separator/>
+    <Filename>nl-einstellungen.desktop</Filename>
+    <Filename>nl-kontor.desktop</Filename>
+    <Filename>nl-updates.desktop</Filename>
+    <Filename>nl-neu.desktop</Filename>
+    <Separator/>
+    <Filename>nl-sperren.desktop</Filename>
+    <Filename>nl-wechseln.desktop</Filename>
+    <Filename>nl-abmelden.desktop</Filename>
+    <Separator/>
+    <Filename>nl-ruhe.desktop</Filename>
+    <Filename>nl-neustart.desktop</Filename>
+    <Filename>nl-aus.desktop</Filename>
+  </Layout>
+</Menu>

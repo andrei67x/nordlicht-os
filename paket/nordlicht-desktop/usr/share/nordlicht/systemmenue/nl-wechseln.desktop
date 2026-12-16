@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Benutzer wechseln …
+Icon=system-switch-user
+Exec=nordlicht-sitzung wechseln
+Terminal=false
+Categories=X-Nordlicht-System;
+StartupNotify=false

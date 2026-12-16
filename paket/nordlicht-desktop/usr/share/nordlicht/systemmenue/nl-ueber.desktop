@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Über Nordlicht
+Icon=nordlicht
+Exec=nordlicht-neuigkeiten --ueber
+Terminal=false
+Categories=X-Nordlicht-System;
+StartupNotify=false

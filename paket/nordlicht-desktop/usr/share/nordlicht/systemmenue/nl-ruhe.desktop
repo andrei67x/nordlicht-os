@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ruhezustand
+Icon=system-suspend
+Exec=nordlicht-sitzung ruhe
+Terminal=false
+Categories=X-Nordlicht-System;
+StartupNotify=false

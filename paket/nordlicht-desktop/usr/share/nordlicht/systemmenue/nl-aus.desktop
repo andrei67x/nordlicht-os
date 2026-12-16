@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ausschalten …
+Icon=system-shutdown
+Exec=nordlicht-sitzung aus
+Terminal=false
+Categories=X-Nordlicht-System;
+StartupNotify=false

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Abmelden …
+Icon=system-log-out
+Exec=nordlicht-sitzung abmelden
+Terminal=false
+Categories=X-Nordlicht-System;
+StartupNotify=false

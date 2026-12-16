@@ -979,6 +979,28 @@ def m_funke(k):
     return kachel(k, "#ff9a6b", "#d9532b", s)
 
 
+def m_appraster(k):
+    """Apps-Übersicht im Dock: Raster aus bunten Mini-Kacheln."""
+    farben = (("#ff8a8a", "#e23d5a"), ("#ffd36b", "#f08a0c"), ("#7fe3a8", "#1f9d5c"),
+              ("#83c5ff", "#2a6fe0"), ("#c9a6ff", "#7a3fe0"), ("#ff9ad0", "#d6337f"),
+              ("#7ff0e0", "#119e8c"), ("#ffb38a", "#e0561f"), ("#a9b8ff", "#4652d6"))
+    s = ""
+    for i, (a, b) in enumerate(farben):
+        x, y = 29 + (i % 3) * 25, 29 + (i // 3) * 25
+        s += rr(x, y, 20, 20, 6, k.lin([(0, a), (1, b)])) + rr(x + 3, y + 2.5, 14, 4, 2, "#ffffff", 'opacity=".35"')
+    return kachel(k, "#3a4a7a", "#141b33", gruppe(s, f'filter="{k.schatten(1.6, 2, .35)}"'), halo=.16)
+
+
+def m_neuigkeiten(k):
+    s = gruppe(papier(k, 30, 24, 60, 80, 7), f'filter="{k.schatten()}"')
+    s += rr(38, 34, 44, 18, 4, k.lin(AURORA, x2=1, y2=0))
+    for i, w in enumerate((40, 32, 42, 28)):
+        s += rr(38, 60 + i * 9, w, 3.4, 1.7, "#c5d0df")
+    s += gruppe(pfad(stern_d(92, 38, 17, 11, 8, -90), k.lin([(0, "#ffe27a"), (1, "#f59e0b")]))
+                + pfad(funkel_d(92, 38, 7), "#ffffff"), f'filter="{k.schatten(1.6, 2, .3)}"')
+    return kachel(k, "#59c9ff", "#2a5fd8", s)
+
+
 def m_ordner_app(k, oben, unten):
     """Kategorie-Symbol: Raster aus Kacheln."""
     s = ""
@@ -1113,6 +1135,8 @@ APPS = [
     (m_usb,                    ["org.xfce.volman", "usb-creator", "mintstick"]),
     (P(m_laufwerk, "#8b93ff", "#3d32c4", pfeil=True), ["nordlicht-installieren", "system-installer", "calamares"]),
     (m_widgets,                ["nordlicht-widgets"]),
+    (m_appraster,              ["nordlicht-apps", "view-app-grid"]),
+    (m_neuigkeiten,            ["nordlicht-neuigkeiten"]),
     (m_wetter,                 ["gnome-weather", "org.gnome.Weather", "weather"]),
     (P(m_schild, zeichen="haken"), ["nordlicht-sicherheit", "preferences-system-privacy", "security-high"]),
     # Dateien, Terminal, Editor

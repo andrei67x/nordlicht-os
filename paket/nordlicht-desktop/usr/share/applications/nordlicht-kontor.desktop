@@ -4,6 +4,6 @@ Name=Kontor
 GenericName=Apps installieren
 Comment=Open-Source-Apps (und Claude) an Bord holen
 Exec=/usr/local/bin/nordlicht-kontor
-Icon=system-software-install
+Icon=nordlicht-kontor
 Categories=System;Settings;PackageManager;
 StartupWMClass=NordlichtKontor

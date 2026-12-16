@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bildschirm sperren
+Icon=system-lock-screen
+Exec=nordlicht-sitzung sperren
+Terminal=false
+Categories=X-Nordlicht-System;
+StartupNotify=false

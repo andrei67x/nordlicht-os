@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Was ist neu
+Icon=nordlicht-neuigkeiten
+Exec=nordlicht-neuigkeiten
+Terminal=false
+Categories=X-Nordlicht-System;
+StartupNotify=false

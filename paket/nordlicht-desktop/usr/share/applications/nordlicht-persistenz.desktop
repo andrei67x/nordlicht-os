@@ -3,5 +3,5 @@ Type=Application
 Name=Persistenz einrichten
 Comment=Daten dauerhaft auf dem USB-Stick speichern
 Exec=xfce4-terminal --title="Persistenz einrichten" --hold -x sudo /usr/local/sbin/nordlicht-persistenz
-Icon=drive-removable-media
+Icon=nordlicht-persistenz
 Categories=System;

@@ -27,7 +27,7 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.8.5-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.5.1-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
                                                               └─ optional ──▶  auf die SSD, neben macOS
 ```
 
@@ -87,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.8.5-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.8.5-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.5.1-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.5.1-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.8.5-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.5.1-amd64.iso.sha256
 ```
 
 ---
@@ -153,10 +153,19 @@ Wie bei macOS nach dem Auspacken führt ein Assistent im Vollbild Schritt für S
   Benutzerkonto; das vorübergehende Einrichtungskonto wird anschließend gelöscht.
 - Alles lässt sich später ändern: Looks, Widgets, Kontor und Einstellungen findest du im Menü.
 
+### Systemmenü & Apps
+
+Wie beim Mac: Das **Logo oben links** ist das Systemmenü – *Über Nordlicht* (Version, Mac-Modell,
+Prozessor, Speicher), Systemeinstellungen, Kontor, Updates, *Was ist neu*, Bildschirm sperren, Benutzer
+wechseln, Abmelden, Ruhezustand, Neu starten und Ausschalten. Abmelden, Neu starten und Ausschalten fragen
+kurz nach (nach 60 Sekunden passiert es von selbst). Programme stecken in der **Apps-Kachel** im Dock
+(Raster mit Suche und Kategorien) und hinter **⌘ + Leertaste**.
+Dateien: `usr/share/nordlicht/systemmenue/` (Menü), `nordlicht-sitzung`, `nordlicht-neuigkeiten --ueber`.
+
 ### Tastenkürzel
 | Kürzel | Aktion |
 |---|---|
-| ⌘ + Leertaste | App-Menü (wie Spotlight) |
+| ⌘ + Leertaste | App-Suche (wie Spotlight) |
 | ⌘ + E | Dateien |
 | ⌘ + T | Terminal |
 | ⇧ + ⌘ + 3 / 4 | Screenshot ganzer Bildschirm / Bereich |
@@ -181,7 +190,7 @@ Beim Einschalten wählst du mit gedrückter **⌥ (Option)**-Taste; ohne ⌥ sta
 
 **2. Vom Stick installieren**
 1. Vom Nordlicht-Stick starten → *Willkommen → 💻 Auf die Mac-SSD installieren*
-   (oder Startmenü → *Auf die Mac-SSD installieren*).
+   (oder Apps-Kachel im Dock → *Auf die Mac-SSD installieren*).
 2. Ein Passwort für die Verschlüsselung festlegen – du gibst es bei jedem Start ein.
    **Vergessen = Daten weg.**
 3. Auf Wunsch nimmt der Installer deine Dateien & Einstellungen vom Stick mit (samt WLAN-Zugängen und
@@ -217,7 +226,7 @@ Tastatur, WLAN, Look und Apps. Mitgenommene Dateien vom Stick landen in diesem K
 ### 🎨 Nordlicht Looks – Theme-Presets
 
 Ein **Look** schaltet mit einem Klick alles zusammen um: Fenster-Theme, Fensterleisten, Icons, Schrift, Menüleiste, Dock, Hintergrund, Terminalfarben und Hell/Dunkel für GTK4-Apps (z.B. App-Store).
-Öffnen: Startmenü → **Nordlicht Looks**, oder im Willkommen-Fenster „🎨 Look wechseln“.
+Öffnen: Apps-Kachel im Dock → **Nordlicht Looks**, oder im Willkommen-Fenster „🎨 Look wechseln“.
 
 | Look | Stil |
 |---|---|
@@ -307,7 +316,7 @@ Die Widgets sind **frei platzierbare Karten** auf dem Schreibtisch, in der Menü
 | ⚓ **Moin-Spruch** | Ein norddeutscher Spruch pro Tag | lokal |
 | 📝 **Notiz** | Eigener Text mit Überschrift | lokal |
 
-Ab Werk sind Uhr, Wetter, Kalender und Tide rechts gestapelt. Startmenü → **Nordlicht Widgets**: Widgets an- und abhaken,
+Ab Werk sind Uhr, Wetter, Kalender und Tide rechts gestapelt. Apps-Kachel im Dock → **Nordlicht Widgets**: Widgets an- und abhaken,
 **Neu anordnen**, **Ort** fürs Wetter, Feiertage und die Menüleiste (Wetter, CPU/RAM).
 
 > **Zur Tide:** PEGELONLINE liefert nur Messwerte, keine Vorhersage. Die amtlichen Vorhersagen des BSH sind gebührenpflichtig. Die Zeiten für das nächste Hoch- und Niedrigwasser werden deshalb aus dem gemessenen Tideverlauf geschätzt (± ca. 20–30 min, bei Wind und Oberwasser auch mehr). **Keine Navigationshilfe.** Amtlich ist der [Gezeitenkalender des BSH](https://gezeiten.bsh.de).
@@ -413,7 +422,7 @@ ohne Rückfrage – praktisch zum Ausprobieren, nach dem Neustart ist alles wied
 |---|---|
 | 🔐 **Verschlüsselte Persistenz** | „Persistenz einrichten“ legt die Partition mit **LUKS2** an. Beim Start fragt Nordlicht nach der Passphrase (deutsche Mac-Tastatur, auch die interne T2-Tastatur). Ohne sie ist ein verlorener Stick nicht lesbar. **Vergessen = Daten weg.** |
 | 🔑 **Passwort** | Beim ersten Start mit Persistenz fragt der Einrichtungsassistent danach (später: *Passwort & Bildschirmsperre*): danach fragen Anmeldung, `sudo`, Updates und Kontor nach dem Passwort. |
-| 🔐 **Schlüsselbund** | GNOME Keyring ist Standard: Passwörter von Browsern, WLAN, Mail & Co. liegen verschlüsselt im Schlüsselbund und werden bei der Anmeldung mit deinem Passwort entsperrt. Verwalten: Startmenü → *Passwörter und Schlüssel* (Seahorse). Passwort ändern mit `passwd`, dann zieht der Schlüsselbund mit. |
+| 🔐 **Schlüsselbund** | GNOME Keyring ist Standard: Passwörter von Browsern, WLAN, Mail & Co. liegen verschlüsselt im Schlüsselbund und werden bei der Anmeldung mit deinem Passwort entsperrt. Verwalten: Apps-Kachel im Dock → *Passwörter und Schlüssel* (Seahorse). Passwort ändern mit `passwd`, dann zieht der Schlüsselbund mit. |
 | 🖥️ **Bildschirmsperre** | sperrt beim Zuklappen, im Ruhezustand und nach 5–30 Minuten Inaktivität. |
 | 🧱 **Firewall** | eingehend zu, ausgehend offen; LocalSend & Syncthing nur aus dem Heimnetz. Eigene Freigaben: `/etc/nordlicht/firewall.d/*.nft` |
 | 📦 **Paketquellen** | Nordlicht-Updates signiert; die T2-Quelle darf nur T2-Pakete liefern (Signed-By + Pinning); Debian über HTTPS. |
@@ -432,7 +441,7 @@ Bildschirmsperre und `sudo` mit Passwort sind dort von Anfang an eingerichtet.
 
 ## 🔄 Updates
 
-Nordlicht OS aktualisiert sich über **eine** Stelle: Startmenü → **Nordlicht aktualisieren**
+Nordlicht OS aktualisiert sich über **eine** Stelle: Apps-Kachel im Dock → **Nordlicht aktualisieren**
 (oder im Willkommen-Fenster „🔄 Nordlicht aktualisieren“). Einmal am Tag schaut das System
 selbst nach und zeigt einen Hinweis „Updates verfügbar“ mit dem Knopf *Jetzt aktualisieren*.
 
@@ -473,7 +482,7 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.8.5-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.5.1-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
 **Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem
