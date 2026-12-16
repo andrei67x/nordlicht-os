@@ -18,7 +18,7 @@ import json
 import shutil
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 MARKE_START = "/* ==== Nordlicht Leuchtsignal ==== */"
 MARKE_ENDE = "/* ==== Ende Leuchtsignal ==== */"
@@ -376,55 +376,60 @@ def _ss(w, h, f=4):
 
 
 def _runter(im, w, h):
-    return im.resize((w, h), Image.LANCZOS)
+    # Box-Filter (Mittelwert der Teilpixel): saubere Kantenglättung ohne die hellen/dunklen
+    # Ringe, die LANCZOS an harten Kanten erzeugt (sah an den Ampel-Knöpfen „ausgefranst“ aus)
+    f = im.width // w
+    if f >= 1 and im.width == w * f and im.height == h * f:
+        return im.reduce(f)
+    return im.resize((w, h), Image.BOX)
 
 
 AMPEL = {"close": ("#ff6159", "#e0443e"), "hide": ("#ffbd2e", "#dea123"), "maximize": ("#28c941", "#1aab29")}
 
 
 def knopf(art, zustand, faktor, titel_h, leiste, dunkel_leiste):
-    """Ampel-Knopf: glänzender Kreis, beim Überfahren mit Zeichen."""
-    w, h = round(22 * faktor), titel_h
+    """Ampel-Knopf: gestochen scharfer Kreis mit leichtem Verlauf, beim Überfahren mit Zeichen.
+    Mitte und Rand liegen auf ganzen Pixeln (gerade Breite, ganzzahliger Radius) – sonst wird
+    jede Kante zur Hälfte gedeckt und wirkt unscharf."""
+    w, h = 2 * round(11 * faktor), titel_h
     im, f = _ss(w, h)
     d = ImageDraw.Draw(im)
-    r = 6.5 * faktor * f
-    cx, cy = w * f / 2, h * f / 2
+    r = round(6 * faktor) * f
+    cx, cy = (w // 2) * f, (h // 2) * f
     if zustand == "inactive":
-        grau = "#ffffff" if dunkel_leiste else "#2f3a48"
-        c1 = c2 = None
-        farbe = hx(grau) + (60 if dunkel_leiste else 50,)
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=farbe)
-    else:
-        a, b = AMPEL[art]
-        if zustand == "pressed":
-            a, b = hell(a, -0.1), hell(b, -0.1)
-        # Verlauf von oben nach unten
-        for i in range(int(2 * r) + 1):
-            t = i / (2 * r)
-            c = hx(mischen(a, b, t))
-            y = cy - r + i
-            dx = (r * r - (y - cy) ** 2) ** 0.5 if abs(y - cy) <= r else 0
-            d.line([(cx - dx, y), (cx + dx, y)], fill=c + (255,))
-        # Rand und Glanz
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=hx(hell(b, -0.15)) + (150,), width=max(1, int(0.6 * f * faktor)))
-        gl = Image.new("RGBA", im.size, (0, 0, 0, 0))
-        dg = ImageDraw.Draw(gl)
-        dg.ellipse([cx - r * 0.62, cy - r * 0.86, cx + r * 0.62, cy - r * 0.05], fill=(255, 255, 255, 95))
-        gl = gl.filter(ImageFilter.GaussianBlur(1.2 * f * faktor))
-        im = Image.alpha_composite(im, gl)
-        d = ImageDraw.Draw(im)
-        if zustand in ("prelight", "pressed"):
-            zc = (70, 20, 10, 200) if art == "close" else (90, 60, 0, 200) if art == "hide" else (0, 70, 10, 200)
-            lw = max(1, round(1.5 * f * faktor))
-            k = r * 0.42
-            if art == "close":
-                d.line([(cx - k, cy - k), (cx + k, cy + k)], fill=zc, width=lw)
-                d.line([(cx - k, cy + k), (cx + k, cy - k)], fill=zc, width=lw)
-            elif art == "hide":
-                d.line([(cx - k * 1.15, cy), (cx + k * 1.15, cy)], fill=zc, width=lw)
-            else:
-                d.line([(cx - k * 1.15, cy), (cx + k * 1.15, cy)], fill=zc, width=lw)
-                d.line([(cx, cy - k * 1.15), (cx, cy + k * 1.15)], fill=zc, width=lw)
+        farbe = (hx("#ffffff") + (70,)) if dunkel_leiste else (hx("#2f3a48") + (55,))
+        d.ellipse([cx - r, cy - r, cx + r - 1, cy + r - 1], fill=farbe)
+        return _runter(im, w, h)
+    a, b = AMPEL[art]
+    if zustand == "pressed":
+        a, b = hell(a, -0.12), hell(b, -0.12)
+    # Verlauf als Maske auf einen exakten Kreis
+    verlauf = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    dv = ImageDraw.Draw(verlauf)
+    for i in range(2 * r):
+        dv.line([(cx - r, cy - r + i), (cx + r, cy - r + i)], fill=hx(mischen(a, b, i / (2 * r))) + (255,))
+    maske = Image.new("L", im.size, 0)
+    ImageDraw.Draw(maske).ellipse([cx - r, cy - r, cx + r - 1, cy + r - 1], fill=255)
+    im.paste(verlauf, (0, 0), maske)
+    # feine, dunklere Innenkante (deckend, nur 1 Pixel breit – kein Halbtransparenz-Kranz)
+    kante = Image.new("L", im.size, 0)
+    dk = ImageDraw.Draw(kante)
+    dk.ellipse([cx - r, cy - r, cx + r - 1, cy + r - 1], fill=255)
+    dk.ellipse([cx - r + f, cy - r + f, cx + r - 1 - f, cy + r - 1 - f], fill=0)
+    im.paste(Image.new("RGBA", im.size, hx(hell(b, -0.18)) + (255,)), (0, 0), kante.point(lambda v: v * 0.55))
+    d = ImageDraw.Draw(im)
+    if zustand in ("prelight", "pressed"):
+        zc = (90, 25, 15, 230) if art == "close" else (110, 70, 0, 230) if art == "hide" else (0, 85, 15, 230)
+        lw = max(f, round(1.4 * faktor) * f)
+        k = r * 0.40
+        if art == "close":
+            d.line([(cx - k, cy - k), (cx + k, cy + k)], fill=zc, width=lw)
+            d.line([(cx - k, cy + k), (cx + k, cy - k)], fill=zc, width=lw)
+        elif art == "hide":
+            d.line([(cx - k * 1.15, cy), (cx + k * 1.15, cy)], fill=zc, width=lw)
+        else:
+            d.line([(cx - k * 1.15, cy), (cx + k * 1.15, cy)], fill=zc, width=lw)
+            d.line([(cx, cy - k * 1.15), (cx, cy + k * 1.15)], fill=zc, width=lw)
     return _runter(im, w, h)
 
 

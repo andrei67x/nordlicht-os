@@ -139,6 +139,12 @@ if [[ ! -f "$STATE/launchpad-0852" ]]; then
       xfconf-query -c xfce4-keyboard-shortcuts -p "$k" -s 'nordlicht-apps' ;;
   esac
 fi
+# --- Einmalig (0.8.5.3): Fenster ruckelfrei verschieben – Bildsynchronisation über GLX ---
+if [[ ! -f "$STATE/vsync-0853" ]]; then
+  touch "$STATE/vsync-0853"
+  xfconf-query -c xfwm4 -p /general/vblank_mode >/dev/null 2>&1 \
+    || { xfconf-query -c xfwm4 -p /general/vblank_mode -n -t string -s glx 2>/dev/null; xfwm4 --replace >/dev/null 2>&1 & }
+fi
 # Launchpad schon im Hintergrund laden – dann geht es beim ersten Klick sofort auf
 command -v nordlicht-apps >/dev/null && (sleep 20; nordlicht-apps --vorladen >/dev/null 2>&1) &
 

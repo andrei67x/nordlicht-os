@@ -296,6 +296,7 @@ class Pinsel:
         self.rgba(farbe or self.f["text"], alpha)
         self.cr.move_to(x, y - grund)
         PangoCairo.show_layout(self.cr, lay)
+        self.cr.new_path()   # Stift nicht am Text stehen lassen – sonst verbindet das nächste arc() dorthin
         return b
 
     def kopf(self, x, y, w, links, rechts=""):
@@ -318,6 +319,7 @@ class Pinsel:
     # ---- Wettersymbole ----
     def sonne(self, cx, cy, r, c):
         cr = self.cr
+        cr.new_path()   # sonst zieht arc() eine Linie vom letzten Textende hierher
         g = cairo.RadialGradient(cx, cy, 0, cx, cy, r * 1.1)
         g.add_color_stop_rgba(0, 1, 0.85, 0.35, 0.55)
         g.add_color_stop_rgba(1, 1, 0.75, 0.2, 0)
@@ -337,6 +339,7 @@ class Pinsel:
 
     def mond(self, cx, cy, r, c):
         cr = self.cr
+        cr.new_path()   # sonst zieht arc() eine Linie vom letzten Textende hierher
         self.rgba(c)
         cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
         cr.arc(cx, cy, r * 0.55, 0, 2 * math.pi)
@@ -359,6 +362,7 @@ class Pinsel:
 
     def wetter_symbol(self, art, cx, cy, r, tag="1"):
         cr = self.cr
+        cr.new_path()
         hell = self.f["text"]
         gelb = (0.99, 0.79, 0.24)
         if art == "klar":
@@ -395,6 +399,7 @@ class Pinsel:
                     cr.fill()
             elif art == "gewitter":
                 self.rgba(gelb)
+                cr.new_path()
                 for px, py in ((0.05, 0.3), (-0.18, 0.66), (0.02, 0.62), (-0.12, 0.95), (0.25, 0.5), (0.05, 0.54)):
                     cr.line_to(cx + r * px, cy + r * py)
                 cr.close_path()

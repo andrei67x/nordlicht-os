@@ -479,7 +479,7 @@ class Fenster(Gtk.Window):
             b.connect("clicked", lambda _b, c=befehl: (subprocess.Popen(c, start_new_session=True), self.close()))
             knoepfe.pack_start(b, False, False, 0)
         box.pack_start(knoepfe, False, False, 0)
-        box.pack_end(self._label("Moin. Freie Software auf Debian-Basis, gemacht in Hamburg.", "nl-klein", 0.5), False, False, 0)
+        box.pack_end(self._label("Moin Linux · freie Software auf Debian-Basis, gemacht in Hamburg", "nl-klein", 0.5), False, False, 0)
         return box
 
     # ---------------------------------------------------------- Ergebnis

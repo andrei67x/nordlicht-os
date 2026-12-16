@@ -23,7 +23,27 @@ from pathlib import Path
 
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "nordlicht" / "widgets"
 CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "nordlicht" / "widgets.conf"
-UA = "NordlichtOS/0.5 (nordlicht-widgets; Debian-Live fuer Intel-Macs)"
+def _version():
+    """Version des installierten Pakets (wächst mit Updates), sonst die des ISOs."""
+    try:
+        import subprocess
+        v = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "nordlicht-desktop"],
+                           capture_output=True, text=True, timeout=5).stdout.strip()
+        if v:
+            return v.split("-")[0]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        for z in open("/etc/nordlicht-release", encoding="utf-8"):
+            if z.startswith("VERSION="):
+                return z.split("=", 1)[1].strip().strip('"') or "dev"
+    except OSError:
+        pass
+    return "dev"
+
+
+# met.no verlangt eine eindeutige Kennung mit Kontakt – sonst drohen Sperren
+UA = f"NordlichtOS/{_version()} (nordlicht-widgets; +https://github.com/andrei67x/nordlicht-os)"
 PEGEL_UUID = "d488c5cc-4de9-4631-8ce1-0db0e700b546"   # HAMBURG ST. PAULI, Elbe km 623,1
 PEGEL_API = "https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/" + PEGEL_UUID
 TIDE_PERIODE = timedelta(hours=12, minutes=25)        # halbtägige Mondgezeit (M2)

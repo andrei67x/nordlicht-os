@@ -2,6 +2,34 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.3",
+      "datum": "Dezember 2026",
+      "titel": "Feinschliff",
+      "einleitung": "Pflege-Update: kleine Fehler behoben, Fenster laufen ruhiger.",
+      "punkte": [
+        {
+          "icon": "gnome-weather",
+          "titel": "Wetter-Widget repariert",
+          "text": "Der falsche Strich quer durchs Wettersymbol ist weg (auch bei Feiertagspunkten im Kalender)."
+        },
+        {
+          "icon": "org.xfce.xfwm4",
+          "titel": "Scharfe Fensterknöpfe",
+          "text": "Die Ampel-Knöpfe sind jetzt pixelgenau gezeichnet – ohne ausgefransten Rand."
+        },
+        {
+          "icon": "preferences-desktop-display",
+          "titel": "Ruhigeres Verschieben",
+          "text": "Fenster ruckeln beim Ziehen weniger (Bildsynchronisation über GLX, TearFree auf Radeon-Grafik)."
+        },
+        {
+          "icon": "nordlicht",
+          "titel": "Moin Linux",
+          "text": "Neue Tagline im Bootmenü und unter „Über Nordlicht“."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.2",
       "datum": "Dezember 2026",
       "titel": "Launchpad",

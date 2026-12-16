@@ -53,7 +53,7 @@ echo "Ladung: ${NAMEN[*]}"
 # --- Anthropic-Paketquellen (wie in der offiziellen Doku) ------------------
 anthropic_key_ok() {
   command -v gpg >/dev/null || return 0      # gpg fehlt: Schlüssel liegt geprüft im Image
-  gpg --show-keys --with-colons "$ANTHROPIC_KEY" 2>/dev/null | grep -q "fpr:::::::::$ANTHROPIC_FPR:"
+  grep -q "fpr:::::::::$ANTHROPIC_FPR:" < <(gpg --show-keys --with-colons "$ANTHROPIC_KEY" 2>/dev/null)
 }
 if [[ $DESKTOP -eq 1 || $CODE -eq 1 ]]; then
   schritt "Offizielle Anthropic-Paketquellen einrichten"

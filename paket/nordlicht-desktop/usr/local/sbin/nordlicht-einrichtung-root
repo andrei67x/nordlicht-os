@@ -40,7 +40,7 @@ case "$AKTION" in
     loc="${1:-}"
     case "$loc" in de_DE.UTF-8|en_US.UTF-8|en_GB.UTF-8|ro_RO.UTF-8|fr_FR.UTF-8|es_ES.UTF-8|it_IT.UTF-8|nl_NL.UTF-8|pl_PL.UTF-8) ;;
       *) fail "Unbekannte Sprache: $loc" ;; esac
-    if ! locale -a 2>/dev/null | grep -qix "${loc/UTF-8/utf8}"; then
+    if ! grep -qix "${loc/UTF-8/utf8}" < <(locale -a 2>/dev/null); then
       grep -q "^# *$loc UTF-8" /etc/locale.gen && sed -i "s/^# *$loc UTF-8/$loc UTF-8/" /etc/locale.gen
       grep -q "^$loc UTF-8" /etc/locale.gen || echo "$loc UTF-8" >> /etc/locale.gen
       locale-gen >/dev/null || fail "locale-gen fehlgeschlagen"

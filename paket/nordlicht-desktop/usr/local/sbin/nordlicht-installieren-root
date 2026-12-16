@@ -90,6 +90,9 @@ done
 PW=""
 if [[ -n "$PWDATEI" ]]; then
   [[ -f "$PWDATEI" ]] || fail "Passwort-Datei fehlt."
+  # nur die Wegwerf-Datei aus nordlicht-installieren (mktemp nl-inst.*) – nie einen beliebigen Pfad,
+  # denn sie wird gleich als root gelöscht
+  [[ ! -L "$PWDATEI" && "$(basename "$PWDATEI")" == nl-inst.* ]] || fail "Ungültige Passwort-Datei."
   IFS= read -r PW < "$PWDATEI" || true
   shred -u "$PWDATEI" 2>/dev/null || rm -f "$PWDATEI"
 fi

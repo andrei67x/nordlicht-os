@@ -13,7 +13,7 @@ set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten."; exit 1; }
 
-if ! lspci -n 2>/dev/null | grep -qiE '106b:180[12]'; then
+if ! grep -qiE '106b:180[12]' < <(lspci -n 2>/dev/null); then
   echo "Kein T2-Mac erkannt – dein WLAN sollte ohne extra Firmware laufen. 🙂"
   exit 0
 fi
@@ -56,7 +56,7 @@ modprobe    brcmfmac     2>/dev/null || true
 modprobe -r hci_bcm4377  2>/dev/null || true
 modprobe    hci_bcm4377  2>/dev/null || true
 
-if journalctl -k -b --no-pager 2>/dev/null | grep -qiE 'brcmfmac.*(Firmware: |firmware version)'; then
+if grep -qiE 'brcmfmac.*(Firmware: |firmware version)' < <(journalctl -k -b --no-pager 2>/dev/null); then
   echo "✅ Firmware geladen – WLAN sollte jetzt im Netzwerk-Symbol oben rechts auftauchen."
 else
   echo "Firmware kopiert. Falls WLAN noch fehlt: einmal neu starten."
