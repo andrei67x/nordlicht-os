@@ -38,7 +38,7 @@ done
 [[ -f "$STATE/erststart-fertig" ]] && touch "$STATE/kuerzel-gesetzt"   # ältere Installationen: schon gesetzt
 if [[ ! -f "$STATE/kuerzel-gesetzt" ]]; then
   sc() { xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/$1" -n -t string -s "$2"; }
-  sc '<Super>space'        'xfce4-appfinder'
+  sc '<Super>space'        'nordlicht-apps'
   sc '<Super>e'            'thunar'
   sc '<Super>t'            'xfce4-terminal'
   sc '<Shift><Super>3'     'xfce4-screenshooter -f'
@@ -104,7 +104,7 @@ if [[ ! -f "$STATE/system-0851" ]]; then
   # ⌘ + Leertaste: Suche statt Whisker-Menü (nur wenn noch die alte Belegung drin ist)
   k='/commands/custom/<Super>space'
   [[ "$(xfconf-query -c xfce4-keyboard-shortcuts -p "$k" 2>/dev/null)" == xfce4-popup-whiskermenu ]] \
-    && xfconf-query -c xfce4-keyboard-shortcuts -p "$k" -s 'xfce4-appfinder'
+    && xfconf-query -c xfce4-keyboard-shortcuts -p "$k" -s 'nordlicht-apps'
   # App-Übersicht: Icon-Raster, mittig, schließt beim Wegklicken (eigene Einstellungen bleiben)
   af() { xfconf-query -c xfce4-appfinder -p "$1" >/dev/null 2>&1 || xfconf-query -c xfce4-appfinder -p "$1" -n -t "$2" -s "$3"; }
   af /icon-view bool true; af /item-icon-size uint 4; af /category-icon-size uint 1; af /always-center bool true
@@ -130,6 +130,18 @@ if [[ ! -f "$STATE/system-0851" ]]; then
     (sleep 3; gsettings set "$schema" dock-items "$items" 2>/dev/null) &
   fi
 fi
+# --- Einmalig (0.8.5.2): ⌘ + Leertaste öffnet das Nordlicht-Launchpad statt des App-Finders ---
+if [[ ! -f "$STATE/launchpad-0852" ]]; then
+  touch "$STATE/launchpad-0852"
+  k='/commands/custom/<Super>space'
+  case "$(xfconf-query -c xfce4-keyboard-shortcuts -p "$k" 2>/dev/null)" in
+    xfce4-appfinder|"xfce4-appfinder -c"|xfce4-popup-whiskermenu)
+      xfconf-query -c xfce4-keyboard-shortcuts -p "$k" -s 'nordlicht-apps' ;;
+  esac
+fi
+# Launchpad schon im Hintergrund laden – dann geht es beim ersten Klick sofort auf
+command -v nordlicht-apps >/dev/null && (sleep 20; nordlicht-apps --vorladen >/dev/null 2>&1) &
+
 (( ${panel_neu:-0} )) && (sleep 1; xfce4-panel -r >/dev/null 2>&1) &
 
 # --- Vorgaben aus dem Einrichtungsassistenten (SSD: einmal für das neue Konto) ---

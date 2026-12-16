@@ -1,0 +1,493 @@
+#!/usr/bin/python3 -I
+# nordlicht-apps – das Launchpad von Nordlicht OS: alle Programme als Raster über dem Desktop.
+#
+#   nordlicht-apps             öffnen bzw. wieder schließen (Apps-Kachel im Dock, ⌘ + Leertaste)
+#   nordlicht-apps --vorladen  nur im Hintergrund starten (beim Anmelden), nichts zeigen
+#   nordlicht-apps --beenden   Hintergrund-Prozess beenden
+#
+# Tippen sucht sofort (Name, Beschreibung, Stichwörter), Enter startet den ersten Treffer,
+# Pfeiltasten wandern durchs Raster, Esc oder ein Klick daneben schließt.
+# Rechtsklick auf eine App: „Im Dock behalten“.
+# Nach dem ersten Start bleibt das Programm unsichtbar im Hintergrund – danach geht es sofort auf.
+import locale
+import os
+import sys
+import unicodedata
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("GdkX11", "3.0")
+from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk, Pango  # noqa: E402
+
+APP_ID = "org.nordlicht.Apps"
+DOCK = Path.home() / ".config" / "plank" / "dock1" / "launchers"
+
+# Kategorien (Reihenfolge = Chips); eine App landet in der ersten passenden
+KATEGORIEN = [
+    ("internet", "Internet", {"Network", "WebBrowser", "Email", "Chat", "InstantMessaging", "FileTransfer", "P2P"}),
+    ("buero", "Büro", {"Office", "WordProcessor", "Spreadsheet", "Presentation", "Calendar", "ContactManagement",
+                       "Finance", "Viewer", "Scanning", "Education", "Dictionary"}),
+    ("grafik", "Grafik", {"Graphics", "Photography", "2DGraphics", "VectorGraphics", "RasterGraphics"}),
+    ("medien", "Medien", {"AudioVideo", "Audio", "Video", "Player", "Recorder", "Music"}),
+    ("entwicklung", "Entwicklung", {"Development", "IDE", "RevisionControl", "Debugger"}),
+    ("spiele", "Spiele", {"Game"}),
+    ("einstellungen", "Einstellungen", {"Settings", "DesktopSettings", "HardwareSettings", "X-XFCE-SettingsDialog",
+                                        "X-XFCE-PersonalSettings", "X-XFCE-HardwareSettings", "X-XFCE-SystemSettings"}),
+    ("system", "System", {"System", "Monitor", "PackageManager", "Security", "TerminalEmulator", "FileManager",
+                          "Filesystem", "Emulator"}),
+    ("zubehoer", "Zubehör", {"Utility", "Accessories", "TextEditor", "Archiving", "Compression", "Calculator"}),
+]
+
+CSS = b"""
+.nl-lp { background-color: transparent; }
+.nl-lp-suche { min-height: 38px; min-width: 380px; border-radius: 999px; padding: 0 16px;
+               font-size: 12pt; color: white; caret-color: white;
+               background-color: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.22);
+               box-shadow: 0 6px 24px rgba(0,0,0,0.25); }
+.nl-lp-suche:focus { border-color: rgba(255,255,255,0.45); box-shadow: 0 0 0 3px rgba(94,242,176,0.25), 0 6px 24px rgba(0,0,0,0.25); }
+.nl-lp-suche image { color: rgba(255,255,255,0.8); }
+.nl-lp-chip { border-radius: 999px; padding: 3px 14px; min-height: 24px; color: rgba(255,255,255,0.85);
+              background-image: none; background-color: rgba(255,255,255,0.08);
+              border: 1px solid rgba(255,255,255,0.12); box-shadow: none; font-size: 10pt; }
+.nl-lp-chip:hover { background-color: rgba(255,255,255,0.18); }
+.nl-lp-chip:checked { color: #0b1020; font-weight: 700; border-color: transparent;
+              background-image: linear-gradient(to right, #5ef2b0, #3cc8f0, #a07bff); }
+.nl-lp-chip:checked label { color: #0b1020; }
+.nl-lp-chip label { color: rgba(255,255,255,0.9); }
+flowbox.nl-lp-raster { background-color: transparent; }
+flowbox.nl-lp-raster flowboxchild { border-radius: 18px; padding: 10px 4px 8px 4px; background-color: transparent;
+              outline: none; }
+flowbox.nl-lp-raster flowboxchild:hover { background-color: rgba(255,255,255,0.10); }
+flowbox.nl-lp-raster flowboxchild:selected, flowbox.nl-lp-raster flowboxchild:focus {
+              background-color: rgba(255,255,255,0.20); background-image: none;
+              box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); }
+.nl-lp-name { color: white; font-size: 10pt; text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
+.nl-lp-leer { color: rgba(255,255,255,0.85); font-size: 13pt; }
+.nl-lp-leer-klein { color: rgba(255,255,255,0.6); font-size: 10pt; }
+.nl-lp-knopf { border-radius: 999px; padding: 4px 16px; color: white;
+              background-image: none; background-color: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.2); }
+.nl-lp-knopf label { color: white; }
+scrolledwindow.nl-lp-scroll, scrolledwindow.nl-lp-scroll viewport { background-color: transparent; }
+scrolledwindow.nl-lp-scroll scrollbar { background-color: transparent; border: none; }
+scrolledwindow.nl-lp-scroll scrollbar slider { background-color: rgba(255,255,255,0.35); min-width: 6px; }
+"""
+
+
+def falten(text):
+    """Klein, ohne Akzente: „Übersicht“ findet man auch mit „ubersicht“."""
+    text = (text or "").casefold().replace("ß", "ss")
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
+class App:
+    """Eine App aus den .desktop-Dateien."""
+
+    def __init__(self, info):
+        self.info = info
+        self.name = info.get_display_name() or info.get_name() or ""
+        self.id = info.get_id() or ""
+        kats = set((info.get_categories() or "").split(";")) - {""}
+        self.kategorie = next((k for k, _t, menge in KATEGORIEN if kats & menge), "zubehoer")
+        teile = [self.name, info.get_generic_name() or "", info.get_description() or "",
+                 " ".join(info.get_keywords() or []), os.path.basename(info.get_executable() or ""), self.id]
+        self.suchtext = falten(" ".join(teile))
+        self.name_f = falten(self.name)
+
+    def treffer(self, wörter):
+        return all(w in self.suchtext for w in wörter)
+
+    def rang(self, wörter):
+        """Kleiner = besser: Name beginnt mit dem Suchwort vor Treffern im Rest."""
+        if not wörter:
+            return 0
+        w = wörter[0]
+        if self.name_f.startswith(w):
+            return 0
+        if any(t.startswith(w) for t in self.name_f.split()):
+            return 1
+        return 2 if w in self.name_f else 3
+
+
+class Launchpad(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Apps")
+        self.set_icon_name("nordlicht-apps")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_type_hint(Gdk.WindowTypeHint.NORMAL)
+        self.get_style_context().add_class("nl-lp")
+        screen = self.get_screen()
+        if screen.get_rgba_visual() is not None and screen.is_composited():
+            self.set_visual(screen.get_rgba_visual())
+        self.set_app_paintable(True)
+        self.connect("draw", self._hintergrund)
+        self.connect("key-press-event", self._taste)
+        self.connect("focus-out-event", self._fokus_weg)
+        self.connect("delete-event", lambda *_: self.verstecken() or True)
+
+        self.hg = None          # verschwommenes Bildschirmfoto
+        self.kategorie = None   # None = alle
+        self.menue_offen = False
+        self.apps = []
+
+        aussen = Gtk.EventBox(visible_window=False)
+        aussen.connect("button-press-event", self._klick_daneben)
+        self.add(aussen)
+        spalte = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, halign=Gtk.Align.CENTER,
+                         margin_top=44, margin_bottom=36)
+        aussen.add(spalte)
+
+        self.suche = Gtk.SearchEntry(placeholder_text="Suchen", halign=Gtk.Align.CENTER)
+        self.suche.get_style_context().add_class("nl-lp-suche")
+        self.suche.connect("search-changed", lambda *_: self._filtern())
+        self.suche.connect("activate", lambda *_: self._ersten_starten())
+        self.suche.connect("stop-search", lambda *_: self.verstecken())
+        spalte.pack_start(self.suche, False, False, 0)
+
+        self.chips = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        spalte.pack_start(self.chips, False, False, 0)
+
+        self.raster = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True,
+                                  activate_on_single_click=True, row_spacing=6, column_spacing=6,
+                                  valign=Gtk.Align.START)
+        self.raster.get_style_context().add_class("nl-lp-raster")
+        self.raster.connect("child-activated", lambda _f, k: self._starten(k.app))
+        self.raster.set_filter_func(self._sichtbar)
+        self.raster.set_sort_func(self._sortieren)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.scroll.get_style_context().add_class("nl-lp-scroll")
+        self.scroll.add(self.raster)
+        self.stapel = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
+        self.stapel.add_named(self.scroll, "raster")
+        self.stapel.add_named(self._leer_seite(), "leer")
+        spalte.pack_start(self.stapel, True, True, 0)
+        self.spalte = spalte
+
+        self.monitor = Gio.AppInfoMonitor.get()
+        self.monitor.connect("changed", lambda *_: GLib.timeout_add(600, self._neu_einlesen))
+        self._neu_einlesen()
+
+    # ------------------------------------------------------------ Daten
+    def _neu_einlesen(self):
+        try:
+            locale.setlocale(locale.LC_COLLATE, "")
+        except locale.Error:
+            pass
+        self.apps = sorted((App(i) for i in Gio.AppInfo.get_all() if i.should_show() and i.get_id() != "nordlicht-apps.desktop"),
+                           key=lambda a: locale.strxfrm(a.name.casefold()))
+        for k in self.raster.get_children():
+            self.raster.remove(k)
+        for nr, a in enumerate(self.apps):
+            self.raster.add(self._kachel(a, nr))
+        self._chips_bauen()
+        self.raster.show_all()
+        self._filtern()
+        return False
+
+    def _kachel(self, a, nr):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        icon = a.info.get_icon() or Gio.ThemedIcon.new("application-x-executable")
+        bild = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.DIALOG)
+        bild.set_pixel_size(self.icon_groesse())
+        box.pack_start(bild, False, False, 0)
+        name = Gtk.Label(label=a.name, justify=Gtk.Justification.CENTER, max_width_chars=14, lines=2,
+                         ellipsize=Pango.EllipsizeMode.END)
+        name.set_line_wrap(True)
+        name.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        name.get_style_context().add_class("nl-lp-name")
+        box.pack_start(name, False, False, 0)
+        ev = Gtk.EventBox()
+        ev.add(box)
+        ev.connect("button-press-event", self._rechtsklick, a)
+        kind = Gtk.FlowBoxChild()
+        kind.add(ev)
+        kind.app, kind.nr = a, nr
+        kind.set_tooltip_text(a.info.get_description() or a.name)
+        return kind
+
+    def _chips_bauen(self):
+        for c in self.chips.get_children():
+            self.chips.remove(c)
+        vorhanden = {a.kategorie for a in self.apps}
+        self._chip_knoepfe = {}
+        erster = None
+        for key, titel in [(None, "Alle")] + [(k, t) for k, t, _m in KATEGORIEN if k in vorhanden]:
+            b = Gtk.RadioButton.new_with_label_from_widget(erster, titel)
+            b.set_mode(False)
+            b.get_style_context().add_class("nl-lp-chip")
+            b.connect("toggled", self._chip, key)
+            erster = erster or b
+            self.chips.pack_start(b, False, False, 0)
+            self._chip_knoepfe[key] = b
+        self.kategorie = None
+        self.chips.show_all()
+
+    # ----------------------------------------------------------- Filter
+    def _woerter(self):
+        return falten(self.suche.get_text()).split()
+
+    def _sichtbar(self, kind):
+        a = kind.app
+        w = self._woerter()
+        if w:
+            return a.treffer(w)   # Suche geht über alle Kategorien
+        return self.kategorie is None or a.kategorie == self.kategorie
+
+    def _sortieren(self, k1, k2):
+        w = self._woerter()
+        if w:
+            r1, r2 = k1.app.rang(w), k2.app.rang(w)
+            if r1 != r2:
+                return r1 - r2
+        return k1.nr - k2.nr
+
+    def _filtern(self):
+        self.raster.invalidate_filter()
+        self.raster.invalidate_sort()
+        sichtbar = [k for k in self.raster.get_children() if self._sichtbar(k)]
+        self.chips.set_sensitive(not self._woerter())
+        if sichtbar:
+            self.stapel.set_visible_child_name("raster")
+            erster = min(sichtbar, key=lambda k: (k.app.rang(self._woerter()), k.nr)) if self._woerter() else None
+            if erster is not None:
+                self.raster.select_child(erster)
+            else:
+                self.raster.unselect_all()
+        else:
+            self.leer_text.set_text(f"Keine App für „{self.suche.get_text().strip()}“")
+            self.stapel.set_visible_child_name("leer")
+        self.scroll.get_vadjustment().set_value(0)
+
+    def _chip(self, knopf, key):
+        if knopf.get_active():
+            self.kategorie = key
+            self._filtern()
+
+    def _leer_seite(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.START, margin_top=60)
+        self.leer_text = Gtk.Label()
+        self.leer_text.get_style_context().add_class("nl-lp-leer")
+        box.pack_start(self.leer_text, False, False, 0)
+        hinweis = Gtk.Label(label="Im Kontor gibt es noch mehr Apps zum Installieren.")
+        hinweis.get_style_context().add_class("nl-lp-leer-klein")
+        box.pack_start(hinweis, False, False, 0)
+        knopf = Gtk.Button(label="Kontor öffnen", halign=Gtk.Align.CENTER)
+        knopf.get_style_context().add_class("nl-lp-knopf")
+        knopf.connect("clicked", lambda *_: self._befehl(["nordlicht-kontor"]))
+        box.pack_start(knopf, False, False, 6)
+        return box
+
+    # ---------------------------------------------------------- Starten
+    def _starten(self, a):
+        ctx = Gdk.Display.get_default().get_app_launch_context()
+        try:
+            a.info.launch([], ctx)
+        except GLib.Error as e:
+            print(f"Konnte {a.name} nicht starten: {e.message}", file=sys.stderr)
+        self.verstecken()
+
+    def _ersten_starten(self):
+        sel = self.raster.get_selected_children()
+        kinder = sel or [k for k in self.raster.get_children() if self._sichtbar(k)]
+        if kinder:
+            self._starten(kinder[0].app if sel else min(kinder, key=lambda k: (k.app.rang(self._woerter()), k.nr)).app)
+
+    def _befehl(self, cmd):
+        try:
+            Gio.Subprocess.new(cmd, Gio.SubprocessFlags.NONE)
+        except GLib.Error:
+            pass
+        self.verstecken()
+
+    # ------------------------------------------------------- Rechtsklick
+    def _rechtsklick(self, _w, ev, a):
+        if ev.type != Gdk.EventType.BUTTON_PRESS or ev.button != 3:
+            return False
+        menue = Gtk.Menu()
+        datei = a.info.get_filename() or ""
+        im_dock = any(p.read_text(errors="ignore").find(datei) >= 0 for p in DOCK.glob("*.dockitem")) if DOCK.is_dir() else False
+        eintrag = Gtk.MenuItem(label="Schon im Dock" if im_dock else "Im Dock behalten")
+        eintrag.set_sensitive(bool(datei) and not im_dock)
+        eintrag.connect("activate", lambda *_: self._ins_dock(a))
+        menue.append(eintrag)
+        starten = Gtk.MenuItem(label="Öffnen")
+        starten.connect("activate", lambda *_: self._starten(a))
+        menue.append(starten)
+        menue.show_all()
+        self.menue_offen = True
+        menue.connect("deactivate", lambda *_: setattr(self, "menue_offen", False))
+        menue.attach_to_widget(self, None)
+        menue.popup_at_pointer(ev)
+        return True
+
+    def _ins_dock(self, a):
+        DOCK.mkdir(parents=True, exist_ok=True)
+        name = Path(a.id).stem or "app"
+        ziel = DOCK / f"{name}.dockitem"
+        ziel.write_text(f"[PlankDockItemPreferences]\nLauncher=file://{a.info.get_filename()}\n", encoding="utf-8")
+
+    # ----------------------------------------------------- Ein/Ausblenden
+    def icon_groesse(self):
+        mon = self._monitor_geometrie()
+        return 80 if mon.height >= 1000 else 64
+
+    def _monitor_geometrie(self):
+        anz = Gdk.Display.get_default()
+        seat = anz.get_default_seat()
+        mon = None
+        if seat and seat.get_pointer():
+            _s, x, y = seat.get_pointer().get_position()
+            mon = anz.get_monitor_at_point(x, y)
+        mon = mon or anz.get_primary_monitor() or anz.get_monitor(0)
+        return mon.get_geometry()
+
+    def zeigen(self):
+        geo = self._monitor_geometrie()
+        self.hg = self._foto(geo)
+        self.move(geo.x, geo.y)
+        self.set_default_size(geo.width, geo.height)
+        self.resize(geo.width, geo.height)
+        spalten = max(4, min(8, (geo.width - 160) // 150))
+        self.raster.set_min_children_per_line(spalten)
+        self.raster.set_max_children_per_line(spalten)
+        self.spalte.set_size_request(min(geo.width - 120, spalten * 150), -1)
+        self.suche.set_text("")
+        if None in getattr(self, "_chip_knoepfe", {}):
+            self._chip_knoepfe[None].set_active(True)
+        self._filtern()
+        self.set_opacity(0.0)
+        self.show_all()
+        self.fullscreen()
+        # Fokus mit X-Server-Zeit anfordern – sonst blockiert der Fokus-Schutz von xfwm die Tastatur
+        win = self.get_window()
+        try:
+            ts = GdkX11.x11_get_server_time(win)
+        except (TypeError, AttributeError):
+            ts = Gtk.get_current_event_time()
+        self.present_with_time(ts)
+        if win is not None:
+            win.focus(ts)
+        self.suche.grab_focus()
+        self._einblenden(0)
+
+    def _einblenden(self, schritt):
+        self.set_opacity(min(1.0, (schritt + 1) / 6))
+        if schritt < 5:
+            GLib.timeout_add(18, self._einblenden, schritt + 1)
+        return False
+
+    def verstecken(self):
+        self.hide()
+        self.unfullscreen()
+        self.hg = None
+
+    def _foto(self, geo):
+        """Bildschirmfoto des Monitors, stark verwischt (Herunter- und wieder Hochskalieren)."""
+        try:
+            wurzel = Gdk.get_default_root_window()
+            pb = Gdk.pixbuf_get_from_window(wurzel, geo.x, geo.y, geo.width, geo.height)
+            if pb is None:
+                return None
+            w, h = pb.get_width(), pb.get_height()
+            klein = pb.scale_simple(max(1, w // 10), max(1, h // 10), GdkPixbuf.InterpType.BILINEAR)
+            kleiner = klein.scale_simple(max(1, w // 40), max(1, h // 40), GdkPixbuf.InterpType.BILINEAR)
+            klein = kleiner.scale_simple(max(1, w // 10), max(1, h // 10), GdkPixbuf.InterpType.BILINEAR)
+            return klein.scale_simple(w, h, GdkPixbuf.InterpType.BILINEAR)
+        except (GLib.Error, TypeError, AttributeError):
+            return None
+
+    def _hintergrund(self, widget, cr):
+        alloc = widget.get_allocation()
+        cr.set_operator(1)   # SOURCE: deckt auch ohne Compositing alles ab
+        if self.hg is not None:
+            cr.save()
+            cr.scale(alloc.width / self.hg.get_width(), alloc.height / self.hg.get_height())
+            Gdk.cairo_set_source_pixbuf(cr, self.hg, 0, 0)
+            cr.paint()
+            cr.restore()
+            cr.set_operator(2)   # OVER: dunkle Tönung darüber
+            cr.set_source_rgba(0.04, 0.06, 0.13, 0.50)
+        else:
+            cr.set_source_rgba(0.04, 0.06, 0.13, 0.90)
+        cr.paint()
+        cr.set_operator(2)
+        return False
+
+    # ----------------------------------------------------------- Eingabe
+    def _taste(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            if self.suche.get_text():
+                self.suche.set_text("")
+            else:
+                self.verstecken()
+            return True
+        if ev.keyval in (Gdk.KEY_Down, Gdk.KEY_Up) and self.suche.has_focus():
+            kinder = self.raster.get_selected_children() or [k for k in self.raster.get_children() if self._sichtbar(k)][:1]
+            if kinder:
+                kinder[0].grab_focus()
+                return True
+        if self.raster.get_focus_child() is not None and Gdk.keyval_to_unicode(ev.keyval) >= 32:
+            self.suche.grab_focus_without_selecting()
+            return self.suche.handle_event(ev)
+        return False
+
+    def _klick_daneben(self, _w, ev):
+        """Klick links/rechts neben oder unter dem Inhalt schließt (wie beim Launchpad)."""
+        if ev.button != 1:
+            return False
+        a = self.spalte.get_allocation()
+        x, y = ev.x, ev.y
+        innen = a.x <= x <= a.x + a.width and a.y <= y <= a.y + a.height
+        if not innen:
+            self.verstecken()
+            return True
+        return False
+
+    def _fokus_weg(self, *_):
+        if not self.menue_offen:
+            GLib.timeout_add(120, lambda: (not self.is_active() and not self.menue_offen and self.verstecken()) and False)
+        return False
+
+
+class Anwendung(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.fenster = None
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.hold()   # im Hintergrund weiterlaufen – nächstes Öffnen geht sofort
+
+    def do_command_line(self, cmd):
+        args = cmd.get_arguments()[1:]
+        if "--beenden" in args:
+            self.release()
+            self.quit()
+            return 0
+        if self.fenster is None:
+            self.fenster = Launchpad(self)
+        if "--vorladen" in args:
+            return 0
+        if self.fenster.get_visible():
+            self.fenster.verstecken()
+        else:
+            self.fenster.zeigen()
+        return 0
+
+
+def main():
+    GLib.set_prgname("nordlicht-apps")
+    return Anwendung().run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -2,6 +2,34 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.2",
+      "datum": "Dezember 2026",
+      "titel": "Launchpad",
+      "einleitung": "Alle Programme auf einen Blick – über dem verschwommenen Desktop, mit Suche und Kategorien.",
+      "punkte": [
+        {
+          "icon": "nordlicht-apps",
+          "titel": "Nordlicht-Launchpad",
+          "text": "Apps-Kachel im Dock oder ⌘ + Leertaste: alle Programme als großes Raster."
+        },
+        {
+          "icon": "system-search",
+          "titel": "Sofort suchen",
+          "text": "Einfach lostippen – Enter startet den besten Treffer, Esc schließt."
+        },
+        {
+          "icon": "applications-other",
+          "titel": "Kategorien",
+          "text": "Internet, Büro, Grafik, Medien, Entwicklung, Einstellungen, System – ein Klick filtert."
+        },
+        {
+          "icon": "plank",
+          "titel": "Im Dock behalten",
+          "text": "Rechtsklick auf eine App legt sie dauerhaft ins Dock."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.1",
       "datum": "Dezember 2026",
       "titel": "Systemmenü",
