@@ -183,12 +183,20 @@ EOF
       alt="$(cat "$U/benutzer" 2>/dev/null || echo nordlicht)"
       if cp -a "$U/home/." "/home/$ben/"; then
         rm -f "/home/$ben/.config/autostart/light-locker.desktop"
+        # Schlüsselbund vom Stick hat das alte Passwort: behalten, aber nicht als Anmelde-Schlüsselbund
+        kr="/home/$ben/.local/share/keyrings"
+        if [[ -f "$kr/login.keyring" ]]; then
+          mv -f "$kr/login.keyring" "$kr/vom-stick.keyring"
+        fi
         grep -rlI --null "/home/$alt" "/home/$ben/.config" 2>/dev/null | xargs -0 -r sed -i "s|/home/$alt|/home/$ben|g" || true
         rm -rf "$U"
       else
         echo "Hinweis: Nicht alle Dateien vom Stick ließen sich übernehmen – sie liegen noch in $U/home." >&2
       fi
     fi
+    # Anmelde-Schlüsselbund als Standard (PAM legt ihn beim ersten Anmelden mit dem Passwort an)
+    mkdir -p "/home/$ben/.local/share/keyrings"; chmod 700 "/home/$ben/.local/share/keyrings"
+    printf 'login' > "/home/$ben/.local/share/keyrings/default"
     chown -R "$ben:$ben" "/home/$ben"; chmod 0750 "/home/$ben"
     # Gerätename
     alt_rechner="$(cat /etc/hostname 2>/dev/null)"
@@ -266,8 +274,9 @@ EOF
     ben="$(cat /var/lib/nordlicht/einrichtung-benutzer 2>/dev/null)"
     [[ -n "$ben" ]] && getent passwd "$ben" >/dev/null || fail "Erst ein Konto anlegen."
     rm -f "$AKTIV" "$LIGHTDM_EINR" "$SITZUNG" "$SUDOERS"
-    # Einmal direkt anmelden (das Passwort wurde gerade eben gesetzt); danach normaler Login
-    printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\nautologin-session=xfce\n' "$ben" > "$LIGHTDM_ERST"
+    # Danach zur normalen Anmeldung: Mit dem Passwort entsperrt PAM auch den GNOME-Schlüsselbund
+    # (eine automatische Anmeldung kennt das Passwort nicht – der Schlüsselbund bliebe zu).
+    rm -f "$LIGHTDM_ERST"
     systemd-run --no-block --collect --unit=nordlicht-einrichtung-ende \
       /usr/local/sbin/nordlicht-einrichtung-root aufraeumen "$ben" >/dev/null 2>&1 \
       || { /usr/local/sbin/nordlicht-einrichtung-root aufraeumen "$ben" & disown; }
@@ -278,12 +287,7 @@ EOF
     ben="${1:-}"
     sleep 1
     systemctl restart lightdm
-    for _ in $(seq 90); do
-      loginctl list-sessions --no-legend 2>/dev/null | awk '{print $3}' | grep -qx "$ben" && break
-      sleep 1
-    done
-    sleep 5
-    rm -f "$LIGHTDM_ERST"
+    sleep 3
     pkill -KILL -u "$EINR_USER" 2>/dev/null; sleep 1
     userdel -r "$EINR_USER" >/dev/null 2>&1 || userdel "$EINR_USER" >/dev/null 2>&1 || true
     ;;

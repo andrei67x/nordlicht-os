@@ -47,6 +47,44 @@ if [[ ! -f "$STATE/kuerzel-gesetzt" ]]; then
   touch "$STATE/kuerzel-gesetzt"
 fi
 
+# --- Einmalig: GNOME-Schlüsselbund mit der Sitzung starten (gespeicherte Passwörter, SSH-Schlüssel) ---
+if [[ ! -f "$STATE/schluesselbund-an" ]]; then
+  xfconf-query -c xfce4-session -p /compat/LaunchGNOME -n -t bool -s true 2>/dev/null
+  touch "$STATE/schluesselbund-an"
+fi
+# Der Anmelde-Schlüsselbund (von PAM mit dem Passwort entsperrt) ist der Standard –
+# sonst fragen Apps nach einem zweiten Schlüsselbund mit eigenem Passwort
+if [[ ! -e "$HOME/.local/share/keyrings/default" ]]; then
+  mkdir -p -m 700 "$HOME/.local/share/keyrings"
+  printf 'login' > "$HOME/.local/share/keyrings/default"
+fi
+
+# --- Einmalig nach dem Update auf 0.8.5: Look neu anwenden ---
+# (Designsprache „Leuchtsignal“, eigenes Icon-Pack, Fensterleisten, Dock; eigenes Hintergrundbild bleibt)
+if [[ ! -f "$STATE/design-085" && -s "$STATE/look" ]]; then
+  touch "$STATE/design-085"
+  (sleep 4; NL_OHNE_HINTERGRUND=1 nordlicht-look --anwenden "$(cat "$STATE/look")" >/dev/null 2>&1) &
+fi
+
+# --- Einmalig (0.8.5): Fenster-/Arbeitsflächen-Menü neben dem Logo aus der Menüleiste nehmen ---
+if [[ ! -f "$STATE/panel-085" ]]; then
+  touch "$STATE/panel-085"
+  geaendert=0
+  for panel in $(xfconf-query -c xfce4-panel -p /panels 2>/dev/null | grep -E '^[0-9]+$'); do
+    behalten=(); weg=0
+    for p in $(xfconf-query -c xfce4-panel -p "/panels/panel-$panel/plugin-ids" 2>/dev/null | grep -E '^[0-9]+$'); do
+      if [[ "$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$p" 2>/dev/null)" == windowmenu ]]; then
+        xfconf-query -c xfce4-panel -p "/plugins/plugin-$p" -r -R 2>/dev/null
+        geaendert=1; weg=1
+      else
+        behalten+=(-t int -s "$p")
+      fi
+    done
+    (( weg && ${#behalten[@]} )) && xfconf-query -c xfce4-panel -p "/panels/panel-$panel/plugin-ids" --force-array "${behalten[@]}" 2>/dev/null
+  done
+  (( geaendert )) && (sleep 1; xfce4-panel -r >/dev/null 2>&1) &
+fi
+
 # --- Vorgaben aus dem Einrichtungsassistenten (SSD: einmal für das neue Konto) ---
 if [[ -f /etc/nordlicht/einrichtung.conf && ! -f "$STATE/einrichtung-angewendet" ]]; then
   E_LOOK="$(sed -n 's/^LOOK=//p' /etc/nordlicht/einrichtung.conf)"
@@ -61,6 +99,9 @@ if [[ -f /etc/nordlicht/einrichtung.conf && ! -f "$STATE/einrichtung-angewendet"
   [[ -n "$E_ORT" ]] && nordlicht-widgets --ort "$E_ORT" >/dev/null 2>&1
   [[ "$E_WIDGETS" == aus ]] && nordlicht-widgets --aus >/dev/null 2>&1
 fi
+
+# --- Nach einem Update (z.B. im Terminal oder automatisch): einmal zeigen, was neu ist ---
+command -v nordlicht-neuigkeiten >/dev/null && (sleep 8; nordlicht-neuigkeiten --nach-update >/dev/null 2>&1) &
 
 # Lesbarkeits-Regeln des aktiven Looks (Menüleiste, Kästchen, Desktop-Schrift)
 nordlicht-look --stil >/dev/null 2>&1

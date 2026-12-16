@@ -11,7 +11,7 @@ du beim Start, welches System hochfährt.
 |---|---|
 | **Basis** | Debian 13 (stable), ohne „Recommends“, also nur das Nötigste |
 | **Kernel** | t2linux-Kernel (LTS), läuft auf T2-Macs (2018–2020) **und** älteren Intel-Macs (2012–2017) |
-| **Oberfläche** | XFCE 4.20 im Hanse-Look: eigenes Theme „Nordlicht-Hanse“ (Elbblau & Nachtblau), Plank-Dock, Papirus-Icons in Nordblau, Inter-Schrift, Fenster-Buttons links |
+| **Oberfläche** | XFCE 4.20 im Hanse-Look: eigenes Theme „Nordlicht-Hanse“ (Elbblau & Nachtblau), Plank-Dock, eigenes Icon-Pack „Leuchtsignal“, Inter-Schrift, Fenster-Buttons links |
 | **Apps** | Das **Kontor** bietet bei der ersten Anmeldung über 50 Open-Source-Apps zur Auswahl an, dazu optional **Claude** |
 | **Größe** | ca. 1 GB ISO, startet ab 2 GB RAM, flüssig ab 4 GB |
 | **WLAN** | Broadcom-`wl` fest eingebaut (MacBook Air 2013–2017, MacBook Pro 2012–2015). T2-Macs: Firmware per Willkommen-Fenster |
@@ -27,7 +27,7 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.8.0-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.5-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
                                                               └─ optional ──▶  auf die SSD, neben macOS
 ```
 
@@ -87,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.8.0-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.8.0-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.5-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.5-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.8.0-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.5-amd64.iso.sha256
 ```
 
 ---
@@ -211,7 +211,7 @@ Tastatur, WLAN, Look und Apps. Mitgenommene Dateien vom Stick landen in diesem K
 | **Farben** | Elbblau `#1f5f99` (Akzent), Nachtblau `#122b45` (Menüleiste & Fensterleisten), Signalrot `#c8102e` (Logo) |
 | **Theme** | „Nordlicht-Hanse“ und drei weitere Varianten werden beim Build aus Arc (GPL-3.0) erzeugt, siehe `paket/nordlicht-desktop/usr/local/lib/nordlicht/hanse-theme.py`. Neue Farbvariante = eine Zeile in `VARIANTEN` |
 | **Hintergründe** | „Elbnacht“, „Nordlicht“, „Speicherstadt“ (Abendrot) und „Ostsee“ (Strand & Dünen). Wechseln per Look oder Rechtsklick auf den Desktop |
-| **Logo** | Nordstern mit roter Nordspitze über der Elbwelle (`nordlicht.svg`) |
+| **Logo** | Leuchtendes Polarlicht-„N“ mit Signalstern auf Nachthimmel-Kachel (`nordlicht.svg`, erzeugt von `design/icons-gen.py`) |
 | **Sprache** | „Moin!“ statt „Hallo“, Arbeitsflächen „Hafen“ & „Deck“, im Terminal ein norddeutscher Spruch (`nordlicht-schnack`) |
 
 ### 🎨 Nordlicht Looks – Theme-Presets
@@ -256,40 +256,72 @@ Die Quellen der Hintergründe liegen als SVG unter `src/wallpapers/`.
 
 > IBM Plex Sans gibt es in Debian 13 nicht als Paket. Der Build lädt deshalb Version 1.1.0 direkt von IBM (SIL OFL 1.1, per SHA-256 geprüft). Ohne Internet nimmt „Hafen“ automatisch Inter.
 
+### ✨ Designsprache & Icon-Pack „Leuchtsignal“
+
+Lebhaft statt flach: kräftige Akzente mit Verlauf, Glas und Tiefe, ein leuchtender Fokusring und
+Space Grotesk für Überschriften. Alle Looks sprechen nur **Farbrollen** an (Fläche, Karte, Text,
+Akzent, Leiste …, siehe `usr/share/nordlicht/designsprache/rollen.json`). Formen, Schatten und
+Bewegung sind deshalb überall gleich – hell wie dunkel.
+
+| | |
+|---|---|
+| **Fenster** | Radien 8/12/18 px, Knöpfe mit Lichtkante, Hauptaktion als leuchtender Verlauf, Schalter & Regler mit Glow, Menüs & Popover aus Glas |
+| **Fensterleisten** | Ampel-Knöpfe, Leuchtlinie im Akzent, Titel in Space Grotesk – in 1×, 1,5× und 2× für Retina |
+| **Dock & Leiste** | Dock aus getöntem Glas, Menüleiste mit Akzent-Kante |
+| **Icons** | Eigenes Icon-Pack: Squircle-Kacheln mit kräftigem Verlauf, Lichtkante, Leuchthof und farbigem Schatten – darauf für jede App ein eigenes, gegenständliches Motiv (Ordner, Terminal, Umschlag, Zahnrad …), damit man sie sofort erkennt. Ordner tragen die Akzentfarbe des Looks, Dateitypen eine farbige Plakette. Rund 600 Icon-Namen; Symbole der Menüleiste und Seltenes kommen von Papirus |
+| **Anmeldung** | Glas-Karte im Look „Hanse dunkel“ |
+
+Erzeugt wird alles beim Paketbau: `design/leuchtsignal-gen.py` (GTK 3/4, xfwm4, Plank) und
+`design/icons-gen.py` (Icon-Themes `Nordlicht` und `Nordlicht-<Look>`). Alle Motive sind dort im Code
+gezeichnet – keine fremden Vorlagen oder Logos. Ein neues App-Icon ist eine Zeichenfunktion `m_…` plus
+eine Zeile in `APPS`; `icons-gen.py --vorschau bild.svg` zeigt alle Motive auf einen Blick.
+Schrift: Space Grotesk (SIL OFL 1.1).
+
+### 🆕 Updates mit Übersicht
+
+„Nordlicht aktualisieren“ zeigt einen Splash mit Logo, Fortschrittsbalken und den einzelnen Schritten
+(Details auf Wunsch). Das Fenster darf geschlossen werden – das Update läuft weiter. Danach steht dort,
+**was neu ist**: die Neuerungen der Nordlicht-Version (`usr/share/nordlicht/neuigkeiten.json`) und alle
+aktualisierten Pakete mit alter → neuer Version (`/var/lib/nordlicht/letztes-update.tsv`). Wer im
+Terminal oder automatisch aktualisiert, bekommt die Neuigkeiten einmal beim nächsten Anmelden;
+jederzeit wieder über **Was ist neu** im Menü (`nordlicht-neuigkeiten`).
+
 ### 🧩 Widgets
 
-Rechts auf dem Schreibtisch sitzt eine **Widget-Seitenleiste**, in der Menüleiste oben steht das **Wetter**. Alles passt sich dem aktiven Look an: Bei Hafen eckig mit Messing-Linie, bei Sorbet rund, bei Polarnacht aus Glas.
+Die Widgets sind **frei platzierbare Karten** auf dem Schreibtisch, in der Menüleiste oben steht das **Wetter**.
+
+- **Verschieben:** Karte mit der Maus ziehen – sie rastet in ein **Raster** ein (die Rasterpunkte erscheinen beim Ziehen).
+- **Größe ändern:** an der Ecke rechts unten ziehen, oder Rechtsklick → *Größe* (Klein bis Sehr groß).
+- **Anpassen:** Rechtsklick → *Anpassen …* oder das **⚙ Zahnrad** oben rechts (erscheint beim Darüberfahren):
+  Stil (*Glas*, *Fläche*, *Leuchtend*, *Ohne Karte*), Farbe (Look-Akzent, 11 kräftige Farben oder eigene),
+  Deckkraft, Ecken, Leuchtlinie und je Widget eigene Optionen (z.B. Sekunden, Vorhersage-Tage, KW, Pegelkurve).
+- **Mehr davon:** Rechtsklick → *Widget hinzufügen* oder *Doppeln* (z.B. zwei Uhren oder Notizen).
 
 | Widget | Zeigt | Daten |
 |---|---|---|
-| 🕰️ **Uhr & Datum** | Uhrzeit, Wochentag, KW, Sonnenauf-/-untergang, Feiertag | lokal berechnet |
-| ⛅ **Wetter** | Jetzt + 4 Tage, gefühlte Temperatur, Wind | [Open-Meteo](https://open-meteo.com) (CC BY 4.0), Ersatz: [MET Norway](https://api.met.no) |
+| 🕰️ **Uhr & Datum** | Uhrzeit (optional Sekunden/12 h), Wochentag, KW, Sonnenauf-/-untergang, Feiertag | lokal berechnet |
+| ⛅ **Wetter** | Jetzt + bis zu 4 Tage, gefühlte Temperatur, Wind | [Open-Meteo](https://open-meteo.com) (CC BY 4.0), Ersatz: [MET Norway](https://api.met.no) |
 | 📅 **Kalender** | Monat mit KW, heute markiert, Feiertage (Hamburg) | lokal berechnet |
 | 🌊 **Tide St. Pauli** | Pegel live, Flut/Ebbe, nächstes Hoch-/Niedrigwasser (ca.), Kurve ±12 h, Sturmflut-Hinweis | [WSV PEGELONLINE](https://www.pegelonline.wsv.de) (DL-DE Zero 2.0) |
-| 📊 **System** | Prozessor, Speicher, Akku, Speicherplatz, WLAN | lokal |
+| 📊 **System** | Prozessor, Speicher, Akku, Speicherplatz, WLAN (einzeln abwählbar) | lokal |
 | ⚓ **Moin-Spruch** | Ein norddeutscher Spruch pro Tag | lokal |
+| 📝 **Notiz** | Eigener Text mit Überschrift | lokal |
 
-Ab Werk sind Uhr, Wetter, Kalender und Tide an. Einstellen kannst du das über Startmenü → **Nordlicht Widgets** oder im Willkommen-Fenster:
-- Widgets an- und abhaken, **Reihenfolge** ändern (▲/▼)
-- **Seite** links oder rechts, **Größe** klein, normal oder groß
-- **Ort** fürs Wetter: gilt für Widget und Menüleiste
-- Feiertage im Kalender an/aus
-- **Menüleiste:** Wetter und CPU/RAM einzeln an/aus
-
-Ist der Bildschirm zu niedrig (z.B. 13" mit 900 px), verkleinert sich die Seitenleiste automatisch.
+Ab Werk sind Uhr, Wetter, Kalender und Tide rechts gestapelt. Startmenü → **Nordlicht Widgets**: Widgets an- und abhaken,
+**Neu anordnen**, **Ort** fürs Wetter, Feiertage und die Menüleiste (Wetter, CPU/RAM).
 
 > **Zur Tide:** PEGELONLINE liefert nur Messwerte, keine Vorhersage. Die amtlichen Vorhersagen des BSH sind gebührenpflichtig. Die Zeiten für das nächste Hoch- und Niedrigwasser werden deshalb aus dem gemessenen Tideverlauf geschätzt (± ca. 20–30 min, bei Wind und Oberwasser auch mehr). **Keine Navigationshilfe.** Amtlich ist der [Gezeitenkalender des BSH](https://gezeiten.bsh.de).
 
 Im Terminal:
 
 ```bash
-nordlicht-widgets --widgets uhr wetter tide system   # Auswahl & Reihenfolge
+nordlicht-widgets --widgets uhr wetter tide system   # Auswahl
 nordlicht-widgets --ort "Lübeck"                     # Wetter-Ort (Widget + Menüleiste)
 nordlicht-widgets --menueleiste last an              # CPU/RAM oben anzeigen
 nordlicht-widgets --aus | --an | --status
 ```
 
-Technik: Die Seitenleiste ist ein einzelnes [Conky](https://github.com/brndnmtthws/conky)-Fenster. Gezeichnet wird mit Lua/Cairo (`/usr/local/lib/nordlicht/widgets/widgets.lua`), die Daten holt `daten.py` im Hintergrund und legt sie in `~/.cache/nordlicht/widgets/` ab. Die Farben pro Look stehen als `WIDGET_*`-Schlüssel in der `.look`-Datei.
+Technik: Jedes Widget ist ein eigenes, rahmenloses GTK-Fenster, gezeichnet mit Cairo/Pango (`/usr/local/lib/nordlicht/widgets/host.py`). Lage, Größe und Stil stehen in `~/.config/nordlicht/widgets.json`, die Daten holt `daten.py` im Hintergrund nach `~/.cache/nordlicht/widgets/`. Die Grundfarben pro Look stehen als `WIDGET_*`-Schlüssel in der `.look`-Datei.
 
 ## ⚓ Das Kontor – Apps an Bord holen
 
@@ -381,6 +413,7 @@ ohne Rückfrage – praktisch zum Ausprobieren, nach dem Neustart ist alles wied
 |---|---|
 | 🔐 **Verschlüsselte Persistenz** | „Persistenz einrichten“ legt die Partition mit **LUKS2** an. Beim Start fragt Nordlicht nach der Passphrase (deutsche Mac-Tastatur, auch die interne T2-Tastatur). Ohne sie ist ein verlorener Stick nicht lesbar. **Vergessen = Daten weg.** |
 | 🔑 **Passwort** | Beim ersten Start mit Persistenz fragt der Einrichtungsassistent danach (später: *Passwort & Bildschirmsperre*): danach fragen Anmeldung, `sudo`, Updates und Kontor nach dem Passwort. |
+| 🔐 **Schlüsselbund** | GNOME Keyring ist Standard: Passwörter von Browsern, WLAN, Mail & Co. liegen verschlüsselt im Schlüsselbund und werden bei der Anmeldung mit deinem Passwort entsperrt. Verwalten: Startmenü → *Passwörter und Schlüssel* (Seahorse). Passwort ändern mit `passwd`, dann zieht der Schlüsselbund mit. |
 | 🖥️ **Bildschirmsperre** | sperrt beim Zuklappen, im Ruhezustand und nach 5–30 Minuten Inaktivität. |
 | 🧱 **Firewall** | eingehend zu, ausgehend offen; LocalSend & Syncthing nur aus dem Heimnetz. Eigene Freigaben: `/etc/nordlicht/firewall.d/*.nft` |
 | 📦 **Paketquellen** | Nordlicht-Updates signiert; die T2-Quelle darf nur T2-Pakete liefern (Signed-By + Pinning); Debian über HTTPS. |
@@ -440,7 +473,7 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.8.0-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.5-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
 **Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem
@@ -492,7 +525,8 @@ Nordlicht OS ist **Open Source** unter der [MIT-Lizenz](LICENSE): Build-Skripte,
 im Paket `nordlicht-desktop`, Wallpaper und Doku darfst du frei nutzen, ändern und weitergeben.
 
 Was im fertigen Image steckt, behält seine eigene Lizenz: Debian-Pakete (meist GPL), die aus *arc-theme*
-erzeugten Nordlicht-Themes (GPL-3.0), Papirus-Icons (GPL-3.0), IBM Plex (OFL), der t2linux-Kernel (GPL-2.0).
+erzeugten Nordlicht-Themes (GPL-3.0), Papirus-Icons (GPL-3.0), Space Grotesk und IBM Plex (OFL),
+der t2linux-Kernel (GPL-2.0). Das Nordlicht-Icon-Pack ist eigenes Werk und steht wie der Rest unter MIT.
 **Nicht** offen ist die Hardware-Firmware (WLAN von Broadcom/Realtek, Intel-Microcode, Sound, die
 T2-WLAN-Firmware aus macOS) – ohne sie gäbe es auf Macs kein WLAN. Details: [LICENSE](LICENSE).
 

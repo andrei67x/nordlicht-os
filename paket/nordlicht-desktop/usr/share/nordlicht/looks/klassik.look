@@ -1,15 +1,15 @@
 NAME=🔹 Arc Klassik
 BESCHREIBUNG=Das originale Arc-Theme, schlicht und neutral
 REIHENFOLGE=90
-GTK_THEME=Arc
-WM_THEME=Arc
-ICON_THEME=Papirus
+GTK_THEME=Nordlicht-Klassik
+WM_THEME=Nordlicht-Klassik
+ICON_THEME=Nordlicht-Klassik
 CURSOR_THEME=Adwaita
 FONT=Inter 10
 WALLPAPER=/usr/share/backgrounds/nordlicht/nordlicht.jpg
 PANEL_FARBE=
 PANEL_DUNKEL=false
-DOCK_THEME=Transparent
+DOCK_THEME=Nordlicht-Klassik
 DUNKEL=false
 VORSCHAU=/usr/share/nordlicht/looks/vorschau/klassik.png
 # Widgets (Seitenleiste)

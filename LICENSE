@@ -34,7 +34,8 @@ ISO image or are generated during the build. In particular:
 - Debian packages keep their own licenses (see /usr/share/doc/*/copyright in
   the running system).
 - The Nordlicht-* GTK themes are generated from arc-theme and are therefore
-  GPL-3.0-or-later. Papirus icons: GPL-3.0. IBM Plex Sans: SIL OFL 1.1.
+  GPL-3.0-or-later. Papirus icons: GPL-3.0. IBM Plex Sans and Space Grotesk: SIL OFL 1.1.
+  The Nordlicht icon pack and logo are original work of this project (MIT).
 - Hardware firmware (Broadcom/Realtek Wi-Fi, Intel microcode, SOF audio, and
   the T2 Wi-Fi/Bluetooth firmware copied from macOS) is proprietary and only
   redistributable under its vendors' terms. It is not open source.

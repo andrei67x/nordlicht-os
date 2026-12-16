@@ -1,0 +1,210 @@
+{
+  "_info": "Nordlicht-Designsprache „Leuchtsignal“: Farbrollen je Look. Themes, Icons und Widgets lesen nur diese Rollen. akzent_hell = Leuchtfarbe (Fokus, Glanz, Widgets auf dunklem Grund).",
+  "looks": {
+    "hanse": {
+      "theme": "Nordlicht-Hanse",
+      "modus": "hell",
+      "flaeche": "#f4f7fa",
+      "karte": "#ffffff",
+      "text": "#122b45",
+      "leise": "#4d6177",
+      "linie": "#d5dee8",
+      "akzent": "#1f5f99",
+      "akzent_hell": "#4f9be0",
+      "auf_akzent": "#ffffff",
+      "leiste": "#122b45",
+      "leiste_text": "#e6eef7",
+      "leiste_dunkel": true,
+      "papirus": "Papirus"
+    },
+    "hanse-dunkel": {
+      "theme": "Nordlicht-Hanse-Dunkel",
+      "modus": "dunkel",
+      "flaeche": "#0e1d2e",
+      "karte": "#152a40",
+      "text": "#e6eef7",
+      "leise": "#9fb3c8",
+      "linie": "#24405e",
+      "akzent": "#3a86c8",
+      "akzent_hell": "#5aa6ea",
+      "auf_akzent": "#ffffff",
+      "leiste": "#0a1726",
+      "leiste_text": "#e6eef7",
+      "leiste_dunkel": true,
+      "papirus": "Papirus-Dark"
+    },
+    "speicherstadt": {
+      "theme": "Nordlicht-Speicherstadt",
+      "modus": "hell",
+      "flaeche": "#f8f3ef",
+      "karte": "#ffffff",
+      "text": "#2e1a16",
+      "leise": "#6e5550",
+      "linie": "#eadfd8",
+      "akzent": "#a63a2b",
+      "akzent_hell": "#f08a68",
+      "auf_akzent": "#ffffff",
+      "leiste": "#4a2620",
+      "leiste_text": "#f8ebe5",
+      "leiste_dunkel": true,
+      "papirus": "Papirus"
+    },
+    "ostsee": {
+      "theme": "Nordlicht-Ostsee",
+      "modus": "hell",
+      "flaeche": "#f7f4ee",
+      "karte": "#ffffff",
+      "text": "#15353a",
+      "leise": "#50686b",
+      "linie": "#e3ddd0",
+      "akzent": "#1b7f8c",
+      "akzent_hell": "#2fb4c4",
+      "auf_akzent": "#ffffff",
+      "leiste": "#f4f1ea",
+      "leiste_text": "#15353a",
+      "leiste_dunkel": false,
+      "papirus": "Papirus-Light"
+    },
+    "hafen": {
+      "theme": "Nordlicht-Hafen",
+      "modus": "hell",
+      "flaeche": "#eef1f3",
+      "karte": "#ffffff",
+      "text": "#1b2b3a",
+      "leise": "#4a5866",
+      "linie": "#d3dbe2",
+      "akzent": "#9c3b2a",
+      "akzent_hell": "#c9a227",
+      "auf_akzent": "#ffffff",
+      "leiste": "#0f2a44",
+      "leiste_text": "#eef1f3",
+      "leiste_dunkel": true,
+      "papirus": "Papirus"
+    },
+    "sorbet": {
+      "theme": "Nordlicht-Sorbet",
+      "modus": "hell",
+      "flaeche": "#fbf8f3",
+      "karte": "#ffffff",
+      "text": "#2a2622",
+      "leise": "#6b635b",
+      "linie": "#e9e3da",
+      "akzent": "#b04f2c",
+      "akzent_hell": "#f0855e",
+      "auf_akzent": "#ffffff",
+      "leiste": "#f3ece2",
+      "leiste_text": "#2a2622",
+      "leiste_dunkel": false,
+      "papirus": "Papirus-Light"
+    },
+    "polarnacht": {
+      "theme": "Nordlicht-Polarnacht",
+      "modus": "dunkel",
+      "flaeche": "#0e1422",
+      "karte": "#141c2e",
+      "text": "#e6f0ff",
+      "leise": "#9fb0c8",
+      "linie": "#26324a",
+      "akzent": "#6c4ff0",
+      "akzent_hell": "#8f7bff",
+      "auf_akzent": "#ffffff",
+      "leiste": "#0a0f1c",
+      "leiste_text": "#e6f0ff",
+      "leiste_dunkel": true,
+      "papirus": "Papirus-Dark"
+    },
+    "klassik": {
+      "theme": "Arc",
+      "modus": "hell",
+      "flaeche": "#f5f6f7",
+      "karte": "#ffffff",
+      "text": "#2f343f",
+      "leise": "#5c616c",
+      "linie": "#dcdfe3",
+      "akzent": "#5294e2",
+      "akzent_hell": "#79b0f0",
+      "auf_akzent": "#ffffff",
+      "leiste": "#e7e8eb",
+      "leiste_text": "#2f343f",
+      "leiste_dunkel": false,
+      "papirus": "Papirus"
+    }
+  },
+  "kategorien": {
+    "_info": "Farbpaare der Icon-Kategorien (Verlauf von a nach b). sys folgt dem Akzent des Looks.",
+    "net": [
+      "#22d3ee",
+      "#2563eb"
+    ],
+    "komm": [
+      "#a78bfa",
+      "#4f46e5"
+    ],
+    "dev": [
+      "#34d399",
+      "#0e7490"
+    ],
+    "office": [
+      "#fbbf24",
+      "#ea580c"
+    ],
+    "media": [
+      "#f472b6",
+      "#f97316"
+    ],
+    "grafik": [
+      "#c084fc",
+      "#db2777"
+    ],
+    "store": [
+      "#a3e635",
+      "#059669"
+    ],
+    "ai": [
+      "#fb7185",
+      "#c2410c"
+    ],
+    "tools": [
+      "#2dd4bf",
+      "#4f46e5"
+    ],
+    "sicher": [
+      "#818cf8",
+      "#3730a3"
+    ],
+    "spiele": [
+      "#fb7185",
+      "#9333ea"
+    ],
+    "wissen": [
+      "#fcd34d",
+      "#b45309"
+    ],
+    "geraet": [
+      "#a5b4cf",
+      "#475a7e"
+    ],
+    "rot": [
+      "#fb7185",
+      "#dc2626"
+    ]
+  },
+  "status": {
+    "erfolg": "#22c55e",
+    "warnung": "#f59e0b",
+    "fehler": "#dc2626",
+    "info": "#38bdf8"
+  },
+  "form": {
+    "radius_s": 8,
+    "radius_m": 12,
+    "radius_l": 18,
+    "bedienhoehe": 40,
+    "raster": 4
+  },
+  "schrift": {
+    "titel": "Space Grotesk",
+    "text": "Inter",
+    "zahlen": "IBM Plex Mono"
+  }
+}

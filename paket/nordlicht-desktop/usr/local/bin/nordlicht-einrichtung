@@ -138,8 +138,8 @@ T = {
     "einrichten": ("Einrichten", "Set up"),
     "fertig_titel": ("Nordlicht wird eingerichtet …", "Setting up Nordlicht …"),
     "fertig": ("Fertig! ⚓", "All done! ⚓"),
-    "fertig_text_ssd": ("Gleich startet dein Desktop. Ab jetzt meldest du dich mit deinem Passwort an.",
-                        "Your desktop starts in a moment. From now on, log in with your password."),
+    "fertig_text_ssd": ("Gleich erscheint die Anmeldung: Melde dich mit deinem neuen Passwort an – damit wird auch dein Schlüsselbund für gespeicherte Passwörter entsperrt.",
+                        "The login screen appears next: sign in with your new password – this also unlocks your keyring for saved passwords."),
     "fertig_text_stick": ("Viel Spaß mit Nordlicht! Die Sprache gilt ab der nächsten Anmeldung.",
                           "Enjoy Nordlicht! The language applies from your next login."),
     "starten": ("Nordlicht starten", "Start Nordlicht"),
@@ -227,19 +227,27 @@ def touchpads():
 
 
 CSS = b"""
-.karte { background-color: rgba(248,250,252,0.96); border-radius: 22px; padding: 34px 44px; }
-.titel { font-size: 24pt; font-weight: 700; color: #102a43; }
+.karte { background-color: rgba(248,250,252,0.95); border-radius: 22px; padding: 34px 44px;
+         border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 24px 70px rgba(4,14,28,0.45); }
+.titel { font-family: "Space Grotesk", "Inter", sans-serif; font-size: 25pt; font-weight: 700; color: #102a43; }
 .text  { font-size: 12pt; color: #334e68; }
 .klein { font-size: 10pt; color: #627d98; }
 .fehler { font-size: 10.5pt; color: #b42318; }
 .ok { font-size: 11pt; color: #1f7a4d; font-weight: 600; }
 .punkt { color: #bcccdc; font-size: 15pt; }
-.punkt-an { color: #1f6fb2; font-size: 15pt; }
-.haupt { background-image: none; background-color: #1f6fb2; color: white; font-weight: 700; padding: 8px 26px; border-radius: 10px; }
-.haupt:disabled { background-color: #9fb3c8; }
-.lookkarte { border-radius: 12px; padding: 8px; }
+.punkt-an { color: #1f6fb2; font-size: 15pt; text-shadow: 0 0 6px rgba(79,155,224,0.8); }
+.haupt { background-image: linear-gradient(to bottom, #3f8fd8, #1f5f99); color: white; font-weight: 700;
+         padding: 8px 28px; border-radius: 12px; border: none;
+         box-shadow: inset 0 1px rgba(255,255,255,0.3), 0 6px 18px rgba(31,95,153,0.45); }
+.haupt:hover { background-image: linear-gradient(to bottom, #4c9be3, #2368a8); box-shadow: inset 0 1px rgba(255,255,255,0.3), 0 8px 24px rgba(31,95,153,0.55); }
+.haupt:disabled { background-image: none; background-color: #9fb3c8; box-shadow: none; }
+.haupt label { color: white; }
+.lookkarte { border-radius: 14px; padding: 8px; }
+entry { border-radius: 10px; min-height: 30px; }
+entry:focus { box-shadow: 0 0 0 3px rgba(31,111,178,0.3); border-color: #1f6fb2; }
+switch:checked { background-image: linear-gradient(to right, #3f8fd8, #1f5f99); box-shadow: 0 0 10px rgba(79,155,224,0.5); }
 row:selected .text, flowboxchild:selected .text { color: #ffffff; }
-flowboxchild:selected { background-color: #1f6fb2; border-radius: 12px; }
+row:selected, flowboxchild:selected { background-image: linear-gradient(to right, #3f8fd8, #1f5f99); border-radius: 12px; }
 """
 
 

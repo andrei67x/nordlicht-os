@@ -29,7 +29,7 @@ als_root() {   # sudo ohne Passwort (Live-Benutzer), sonst grafische Abfrage
 online() { getent hosts deb.debian.org >/dev/null 2>&1; }
 
 alles() {
-  als_root
+  als_root "$@"
   local rc=$?
   if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --user 2>/dev/null)" ]]; then
     printf '\n▸ Flatpak-Apps aktualisieren (eigene)\n'
@@ -52,20 +52,29 @@ gui() {
   fi
   : > "$LOG"
   # Update läuft unabhängig vom Fenster weiter – Schließen bricht nichts ab
-  setsid bash -c "$(declare -f nl_polkit_agent als_root alles); ROOT_HELFER='$ROOT_HELFER' CACHE='$CACHE' alles; echo \"RC=\$?\"" >>"$LOG" 2>&1 < /dev/null &
+  setsid bash -c "$(declare -f nl_polkit_agent als_root alles); ROOT_HELFER='$ROOT_HELFER' CACHE='$CACHE' alles --fortschritt; echo \"RC=\$?\"" >>"$LOG" 2>&1 < /dev/null &
   local pid=$!
-  tail -n +1 -f --pid="$pid" "$LOG" | "${YAD[@]}" --text-info --tail --title="Nordlicht aktualisieren" \
-    --width=780 --height=520 --fontname="Monospace 9" \
-    --text="<b>Nordlicht OS wird aktualisiert …</b>  Das Fenster darf offen bleiben oder geschlossen werden." \
-    --button="Schließen:0" >/dev/null 2>&1
+  # Update-Fenster (Splash mit Fortschritt, danach „Was ist neu“); Exit 0 = Ergebnis wurde gezeigt
+  local gesehen=1
+  if [[ -x /usr/local/bin/nordlicht-neuigkeiten ]] && nordlicht-neuigkeiten --update "$LOG" "$pid"; then
+    gesehen=0
+  elif [[ ! -x /usr/local/bin/nordlicht-neuigkeiten ]]; then
+    tail -n +1 -f --pid="$pid" "$LOG" | grep --line-buffered -v -E '^(@nl |dlstatus:|pmstatus:)' \
+      | "${YAD[@]}" --text-info --tail --title="Nordlicht aktualisieren" \
+      --width=780 --height=520 --fontname="Monospace 9" \
+      --text="<b>Nordlicht OS wird aktualisiert …</b>  Das Fenster darf offen bleiben oder geschlossen werden." \
+      --button="Schließen:0" >/dev/null 2>&1
+  fi
   wait "$pid" 2>/dev/null
   local rc
   rc="$(sed -n 's/^RC=//p' "$LOG" | tail -n1)"
-  if [[ "$rc" == 0 ]]; then
+  if [[ "$rc" == 0 && $gesehen == 0 ]]; then
+    command -v nordlicht-widgets >/dev/null && nordlicht-widgets --neu >/dev/null 2>&1
+  elif [[ "$rc" == 0 ]]; then
     notify-send -i system-software-update -a "Nordlicht OS" "Aktualisierung fertig ⚓" \
       "Alles auf dem neuesten Stand.$( [[ -f /run/reboot-required ]] && echo ' Bitte neu starten.')" 2>/dev/null
     command -v nordlicht-widgets >/dev/null && nordlicht-widgets --neu >/dev/null 2>&1
-  elif [[ -n "$rc" ]]; then
+  elif [[ -n "$rc" && $gesehen != 0 ]]; then
     notify-send -u critical -i dialog-error -a "Nordlicht OS" "Aktualisierung fehlgeschlagen" \
       "Details: $LOG" 2>/dev/null
   fi

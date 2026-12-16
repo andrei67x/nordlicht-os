@@ -35,6 +35,14 @@ for p in "$STAGE"/usr/share/nordlicht/themes/*/preset.json; do
   ln -sf "/usr/share/nordlicht/themes/$id/wallpaper.png" "$STAGE/usr/share/backgrounds/nordlicht/$id.png"
 done
 
+echo "==> Designsprache Leuchtsignal (GTK, Fensterleisten, Dock)"
+python3 -I "$STAGE/usr/local/lib/nordlicht/design/leuchtsignal-gen.py" "$STAGE/usr/share/themes" \
+  --rollen "$STAGE/usr/share/nordlicht/designsprache/rollen.json" --plank "$STAGE/usr/share/plank/themes"
+
+echo "==> Icon-Pack Leuchtsignal (eigene Motive)"
+python3 -I "$STAGE/usr/local/lib/nordlicht/design/icons-gen.py" "$STAGE/usr/share/icons" \
+  --rollen "$STAGE/usr/share/nordlicht/designsprache/rollen.json"
+
 echo "==> Paketquelle"
 if [[ -f "$HIER/paketquelle.conf" && -f "$HIER/nordlicht-archive-keyring.asc" ]]; then
   # shellcheck disable=SC1091
@@ -190,7 +198,7 @@ Maintainer: Nordlicht OS <andrei67x@users.noreply.github.com>
 Section: x11
 Priority: optional
 Installed-Size: $GROESSE
-Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, conky-all, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit, python3-gi, gir1.2-gtk-3.0, xinput, x11-xkb-utils
+Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit, python3-gi, gir1.2-gtk-3.0, xinput, x11-xkb-utils, python3-gi-cairo, gir1.2-pango-1.0, gnome-keyring, libpam-gnome-keyring, seahorse, libsecret-tools
 Recommends: network-manager, libnotify-bin, flatpak, spice-vdagent
 Homepage: https://github.com/andrei67x/nordlicht-os
 Description: Nordlicht OS – Desktop, Looks, Widgets und Werkzeuge
@@ -202,7 +210,9 @@ cat > "$STAGE/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-  gtk-update-icon-cache -f -q /usr/share/icons/hicolor 2>/dev/null || true
+  for t in /usr/share/icons/hicolor /usr/share/icons/Nordlicht /usr/share/icons/Nordlicht-*; do
+    [ -d "$t" ] && gtk-update-icon-cache -f -q "$t" 2>/dev/null || true
+  done
   update-desktop-database -q /usr/share/applications 2>/dev/null || true
   fc-cache -s >/dev/null 2>&1 || true
   # Im laufenden System sofort wirksam (beim ISO-Bau gibt es kein laufendes systemd)

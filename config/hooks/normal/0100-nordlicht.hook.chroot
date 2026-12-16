@@ -77,3 +77,6 @@ BASHRC
 
 # Etwas Platz sparen
 rm -rf /usr/share/doc/*/changelog* /var/cache/apt/*.bin
+
+# Schlüsselbund-Ordner in der Vorlage nur für den Besitzer (git kennt keine Ordnerrechte)
+chmod 700 /etc/skel/.local/share/keyrings 2>/dev/null || true

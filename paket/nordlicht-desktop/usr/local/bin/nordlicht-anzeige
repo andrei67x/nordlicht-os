@@ -166,6 +166,8 @@ anpassen() {   # anpassen [erzwingen]
 
   # Retina-Faktor und Textgröße (GTK-Apps übernehmen das sofort)
   setzen xsettings /Gdk/WindowScalingFactor int "$hidpi" && { geaendert=1; plank_neu=1; }
+  # Fensterleisten in passender Auflösung (Leuchtsignal liefert -xhdpi für Retina)
+  command -v nordlicht-look >/dev/null && nordlicht-look --fensterleisten >/dev/null 2>&1
   setzen xsettings /Xft/DPI int "$xft" && geaendert=1
   setzen xsettings /Gtk/CursorThemeSize int "$(( (24 * xft / 96 + 1) / 2 * 2 * hidpi ))" && geaendert=1
 

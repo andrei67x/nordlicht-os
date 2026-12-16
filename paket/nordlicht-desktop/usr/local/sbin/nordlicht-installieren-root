@@ -385,6 +385,12 @@ if [[ -n "$UEBERNEHMEN" && -d "/home/$UEBERNEHMEN" ]]; then
     "/home/$UEBERNEHMEN/" "$ZIEL/home/$BENUTZER/" || true
   [[ "$UEBERNEHMEN" != "$BENUTZER" ]] && grep -rlI --null "/home/$UEBERNEHMEN" "$ZIEL/home/$BENUTZER/.config" 2>/dev/null \
     | xargs -0 -r sed -i "s|/home/$UEBERNEHMEN|/home/$BENUTZER|g" || true
+  # Schlüsselbund vom Stick hat das Stick-Passwort: behalten, aber nicht als Anmelde-Schlüsselbund
+  if [[ -f "$ZIEL/home/$BENUTZER/.local/share/keyrings/login.keyring" ]]; then
+    mv -f "$ZIEL/home/$BENUTZER/.local/share/keyrings/login.keyring" "$ZIEL/home/$BENUTZER/.local/share/keyrings/vom-stick.keyring"
+  fi
+  mkdir -p "$ZIEL/home/$BENUTZER/.local/share/keyrings"; chmod 700 "$ZIEL/home/$BENUTZER/.local/share/keyrings"
+  printf 'login' > "$ZIEL/home/$BENUTZER/.local/share/keyrings/default"
 fi
 im chown -R "$BENUTZER:$BENUTZER" "/home/$BENUTZER"
 chmod 0750 "$ZIEL/home/$BENUTZER"

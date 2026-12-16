@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# nordlicht-widgets – Widgets für Nordlicht OS (Seitenleiste + Menüleiste).
+# nordlicht-widgets – Widgets für Nordlicht OS (frei platzierbar auf dem Schreibtisch + Menüleiste).
 #
 #   nordlicht-widgets                    Einstellungsfenster
 #   nordlicht-widgets --an | --aus       Seitenleiste ein-/ausschalten
@@ -8,7 +8,8 @@
 #   nordlicht-widgets --menueleiste wetter|last an|aus
 #   nordlicht-widgets --status
 #
-# Widgets: uhr wetter kalender tide system spruch
+# Widgets: uhr wetter kalender tide system spruch (+ notiz, über Rechtsklick → Widget hinzufügen)
+# Lage, Größe & Stil: ~/.config/nordlicht/widgets.json (verwaltet von widgets/host.py)
 # Einstellungen: ~/.config/nordlicht/widgets.conf
 # Fenster wachsen mit der Schriftgröße mit (siehe ui.sh)
 [[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
@@ -17,7 +18,7 @@ export LC_NUMERIC=C
 CONF="$HOME/.config/nordlicht/widgets.conf"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht/widgets"
 LIB=/usr/local/lib/nordlicht/widgets
-PIDF="$CACHE/conky.pid"
+PIDF="$CACHE/widgets.pid"
 ALLE="uhr wetter kalender tide system spruch"
 declare -A NAME=([uhr]="🕰️ Uhr &amp; Datum" [wetter]="⛅ Wetter" [kalender]="📅 Kalender"
                  [tide]="🌊 Tide St. Pauli" [system]="📊 System" [spruch]="⚓ Moin-Spruch")
@@ -71,128 +72,28 @@ skala_hidpi() {
   [[ "$s" =~ ^[0-9]+$ ]] && (( s > 0 )) && echo "$s" || echo 1
 }
 
-laufzeit_schreiben() {
-  local lf schrift groesse s hidpi
-  lf="$(look_datei)"
-  hidpi="$(skala_hidpi)"
-  case "${C[GROESSE]}" in klein) groesse=0.88 ;; gross|groß) groesse=1.15 ;; *) groesse=1 ;; esac
-  s="$(awk -v a="$hidpi" -v b="$groesse" 'BEGIN{printf "%.3f", a*b}')"
-  schrift="$(look_wert "$lf" WIDGET_SCHRIFT)"
-  if [[ -z "$schrift" ]]; then
-    schrift="$(look_wert "$lf" FONT | sed -E 's/ [0-9.]+$//')"
-    [[ -n "$schrift" && -n "$(fc-list "$schrift" 2>/dev/null)" ]] || schrift=Inter
-  elif [[ -z "$(fc-list "$schrift" 2>/dev/null)" ]]; then
-    schrift=Inter
-  fi
-  mkdir -p "$CACHE"
-  cat > "$CACHE/laufzeit.conf" <<EOF
-WIDGETS=${C[WIDGETS]}
-SKALA=$s
-ORT_NAME=${C[ORT_NAME]}
-FEIERTAGE=${C[FEIERTAGE]}
-SCHRIFT=$schrift
-KARTE=$(look_wert "$lf" WIDGET_KARTE)
-DECKKRAFT=$(look_wert "$lf" WIDGET_DECKKRAFT)
-TEXT=$(look_wert "$lf" WIDGET_TEXT)
-GEDAEMPFT=$(look_wert "$lf" WIDGET_GEDAEMPFT)
-AKZENT=$(look_wert "$lf" WIDGET_AKZENT)
-LINIE=$(look_wert "$lf" WIDGET_LINIE)
-RAND=$(look_wert "$lf" WIDGET_RAND)
-RADIUS=$(look_wert "$lf" WIDGET_RADIUS)
-EOF
-  # Fenstergröße – richtet sich nach dem Bildschirm, auf dem die Widgets stehen:
-  # Auflösung (logische Höhe), Textgröße (Xft-DPI) und Platz zwischen Menüleiste und Dock.
-  local w h=0 n=0 x oben ausr mon bw bh kopf=0 dpi panel dock
-  for x in ${C[WIDGETS]}; do
-    [[ -n "${HOEHE[$x]:-}" ]] || continue
-    h=$(( h + HOEHE[$x] )); n=$(( n + 1 ))
-  done
-  # Hauptbildschirm (mit *), sonst der erste:  "0: +*Virtual-1 1920/301x1200/188+0+0  Virtual-1"
-  mon="$(xrandr --listmonitors 2>/dev/null | awk 'NR>1 { gsub(":","",$1); if ($2 ~ /\*/) { print $1, $3; f=1; exit } if (!e) e=$1" "$3 } END { if (!f && e) print e }')"
-  kopf="${mon%% *}"; mon="${mon#* }"
-  bw="$(sed -E 's#^([0-9]+)/.*#\1#' <<<"$mon")"
-  bh="$(sed -E 's#^[0-9]+/[0-9]+x([0-9]+)/.*#\1#' <<<"$mon")"
-  [[ "$bw" =~ ^[0-9]+$ ]] || bw=0
-  [[ "$bh" =~ ^[0-9]+$ ]] || bh=0
-  [[ "$kopf" =~ ^[0-9]+$ ]] || kopf=0
-  dpi="$(xfconf-query -c xsettings -p /Xft/DPI 2>/dev/null)"
-  [[ "$dpi" =~ ^[0-9]+$ ]] && (( dpi >= 48 )) || dpi=96
-  panel="$(xfconf-query -c xfce4-panel -p /panels/panel-1/size 2>/dev/null)"
-  [[ "$panel" =~ ^[0-9]+$ ]] || panel=28
-  dock="$(dconf read /net/launchpad/plank/docks/dock1/icon-size 2>/dev/null)"
-  [[ "$dock" =~ ^[0-9]+$ ]] || dock=44
-  oben=$(( (panel + 8) * hidpi ))
-  s="$(awk -v a="$hidpi" -v g="$groesse" -v bw="$bw" -v bh="$bh" -v dpi="$dpi" \
-          -v h="$h" -v n="$n" -v o="$oben" -v dock="$dock" 'BEGIN{
-        # Grundgröße: wächst mit der Auflösung (1000 px Höhe = 1) und mit der Textgröße
-        f = 1
-        if (bh > 0) { f = (bh / a) / 1000; if (f < 0.85) f = 0.85; if (f > 1.5) f = 1.5 }
-        t = dpi / 96; if (t > f) f = t
-        s = a * g * f
-        # nicht breiter als ein gutes Viertel des Bildschirms
-        if (bw > 0 && 312 * s > 0.27 * bw) s = 0.27 * bw / 312
-        # Höhe: zwischen Menüleiste und Dock passen
-        roh = h + (n > 0 ? n - 1 : 0) * 12 + 14
-        frei = bh - o - (dock * 1.4 + 24) * a
-        if (bh > 0 && roh * s > frei) s = frei / roh
-        if (s < 0.65 * a) s = 0.65 * a
-        printf "%.3f", s }')"
-  sed -i "s/^SKALA=.*/SKALA=$s/" "$CACHE/laufzeit.conf"
-  w="$(awk -v s="$s" 'BEGIN{printf "%d", 312*s}')"
-  h="$(awk -v h="$h" -v n="$n" -v s="$s" 'BEGIN{printf "%d", (h + (n>0?n-1:0)*12 + 14)*s}')"
-  echo "BILDSCHIRM=${bw}x${bh}" >> "$CACHE/laufzeit.conf"
-  [[ "${C[SEITE]}" == links ]] && ausr=top_left || ausr=top_right
-  cat > "$CACHE/conky.conf" <<EOF
--- automatisch erzeugt von nordlicht-widgets – Änderungen gehen verloren
-conky.config = {
-  lua_load = '$LIB/widgets.lua',
-  lua_draw_hook_pre = 'nordlicht',
-  own_window = true,
-  own_window_type = 'normal',
-  own_window_hints = 'undecorated,below,sticky,skip_taskbar,skip_pager',
-  own_window_class = 'NordlichtWidgets',
-  own_window_title = 'Nordlicht Widgets',
-  own_window_argb_visual = true,
-  own_window_argb_value = 0,
-  own_window_transparent = false,
-  double_buffer = true,
-  background = false,
-  update_interval = 2,
-  cpu_avg_samples = 2,
-  no_buffers = true,
-  draw_shades = false,
-  draw_outline = false,
-  draw_borders = false,
-  alignment = '$ausr',
-  xinerama_head = $kopf,
-  gap_x = $(( 8 * hidpi )),
-  gap_y = $oben,
-  minimum_width = $w, maximum_width = $w,
-  minimum_height = $h,
-}
-conky.text = [[]]
-EOF
-}
-
 # ------------------------------------------------------------ Seitenleiste ---
 laeuft() { [[ -f "$PIDF" ]] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
 
 stoppen() {
   if laeuft; then kill "$(cat "$PIDF")" 2>/dev/null; sleep 0.5; fi
   rm -f "$PIDF"
+  # ältere Seitenleiste (conky) aufräumen
+  pkill -u "$(id -u)" -f -- "conky -q -c $CACHE/conky.conf" 2>/dev/null || true
 }
 
 starten() {
   mkdir -p "$CACHE"
-  exec 8>"$CACHE/start.lock"; flock -w 15 8   # nie zwei Seitenleisten gleichzeitig
+  exec 8>"$CACHE/start.lock"; flock -w 15 8   # nie zwei Widget-Prozesse gleichzeitig
   stoppen
-  pkill -u "$(id -u)" -f -- "conky -q -c $CACHE/conky.conf" 2>/dev/null
-  [[ "${C[AN]}" == true && -n "${C[WIDGETS]// /}" ]] || return 0
-  command -v conky >/dev/null || { echo "conky fehlt" >&2; return 1; }
-  laufzeit_schreiben
-  setsid conky -q -c "$CACHE/conky.conf" >/dev/null 2>&1 8>&- &
+  [[ "${C[AN]}" == true ]] || { flock -u 8; exec 8>&-; return 0; }
+  setsid python3 -I "$LIB/host.py" >"$CACHE/host.log" 2>&1 8>&- &
   echo $! > "$PIDF"
   flock -u 8; exec 8>&-
+}
+
+neu_laden() {   # Look gewechselt: ohne Neustart neu zeichnen
+  if laeuft; then kill -USR1 "$(cat "$PIDF")" 2>/dev/null; else starten; fi
 }
 
 # -------------------------------------------------------------- Menüleiste ---
@@ -287,17 +188,16 @@ einstellungen_gui() {
   case "${C[GROESSE]}" in klein) groesse="^klein!normal!groß" ;; groß|gross) groesse="klein!normal!^groß" ;; *) groesse="klein!^normal!groß" ;; esac
   [[ "${C[FEIERTAGE]}" == aus ]] && ft="Hamburg!^aus" || ft="^Hamburg!aus"
   aus="$("${YAD[@]}" --form --title="Widget-Einstellungen" --width=440 \
-    --text="<b>Seitenleiste &amp; Menüleiste</b>" \
-    --field="Seite:CB" "$seite" \
-    --field="Größe:CB" "$groesse" \
+    --text="<b>Widgets &amp; Menüleiste</b>" \
+    --field="Neu anordnen an der Seite:CB" "$seite" \
     --field="Ort fürs Wetter" "${C[ORT_NAME]}" \
     --field="Feiertage im Kalender:CB" "$ft" \
     --field="Wetter in der Menüleiste:CHK" "${C[MENUE_WETTER]^^}" \
     --field="CPU und RAM in der Menüleiste:CHK" "${C[MENUE_LAST]^^}" \
     --button="Abbrechen:1" --button="Übernehmen:0" 2>/dev/null)" || return 1
   local s g o f mw ml
-  IFS='|' read -r s g o f mw ml _ <<<"$aus"
-  C[SEITE]="$s"; C[GROESSE]="${g/groß/gross}"
+  IFS='|' read -r s o f mw ml _ <<<"$aus"
+  C[SEITE]="$s"
   [[ "$f" == aus ]] && C[FEIERTAGE]=aus || C[FEIERTAGE]=HH
   C[MENUE_WETTER]="${mw,,}"; C[MENUE_LAST]="${ml,,}"
   if [[ -n "$o" && "$o" != "${C[ORT_NAME]}" ]]; then
@@ -316,9 +216,9 @@ gui() {
       rows+=("$(aktiv "$w" && echo TRUE || echo FALSE)" "${NAME[$w]}" "$w")
     done
     aus="$("${YAD[@]}" --list --checklist --title="Nordlicht Widgets" --width=460 --height=470 \
-      --text="<big><b>Widgets 🧩</b></big>\nHäkchen setzen, was in der Seitenleiste erscheinen soll.\nStil &amp; Farben kommen vom aktiven Look." \
+      --text="<big><b>Widgets 🧩</b></big>\nHäkchen setzen, was auf dem Schreibtisch erscheinen soll.\n\n<small>Ziehen zum Verschieben · Ecke unten rechts für die Größe\nRechtsklick oder ⚙ zum Anpassen (Stil, Farbe, Inhalt)</small>" \
       --column="An:CHK" --column=Widget --column=id:HD --print-all --separator="|" \
-      --button="Seitenleiste aus:4" --button="Reihenfolge …:3" --button="Einstellungen …:2" --button="Übernehmen:0" \
+      --button="Alle aus:4" --button="Neu anordnen:3" --button="Einstellungen …:2" --button="Übernehmen:0" \
       "${rows[@]}" 2>/dev/null)"; rc=$?
     local neu=()
     if [[ $rc == 0 || $rc == 2 || $rc == 3 ]]; then
@@ -332,7 +232,7 @@ gui() {
     case $rc in
       0) conf_schreiben; starten; menueleiste_anwenden; return 0 ;;
       2) einstellungen_gui && { conf_schreiben; starten; menueleiste_anwenden; } ;;
-      3) reihenfolge_gui; conf_schreiben; starten ;;
+      3) conf_schreiben; rm -f "$HOME/.config/nordlicht/widgets.json"; starten ;;
       4) C[AN]=false; conf_schreiben; stoppen; return 0 ;;
       *) return 0 ;;
     esac
@@ -349,7 +249,7 @@ case "${1:-}" in
                    starten ;;
   --an)            C[AN]=true; conf_schreiben; starten ;;
   --aus)           C[AN]=false; conf_schreiben; stoppen ;;
-  --neu)           starten ;;
+  --neu)           neu_laden ;;
   --stop)          stoppen ;;
   --ort)           ort_setzen "${2:-}" || { echo "Ort nicht gefunden: ${2:-}" >&2; exit 1; }
                    plugin_props; xfce4-panel -r >/dev/null 2>&1 & ;;

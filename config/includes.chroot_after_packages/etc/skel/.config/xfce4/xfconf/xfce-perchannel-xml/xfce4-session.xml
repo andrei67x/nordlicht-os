@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-session" version="1.0">
+  <property name="compat" type="empty">
+    <!-- GNOME-Schlüsselbund (gespeicherte Passwörter, SSH) mit der Sitzung starten -->
+    <property name="LaunchGNOME" type="bool" value="true"/>
+  </property>
+</channel>

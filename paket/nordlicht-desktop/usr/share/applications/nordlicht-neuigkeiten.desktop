@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Was ist neu
+GenericName=Neuigkeiten in Nordlicht OS
+Comment=Neuerungen der aktuellen Nordlicht-Version und die zuletzt aktualisierten Pakete
+Exec=nordlicht-neuigkeiten
+Icon=nordlicht
+Terminal=false
+Categories=System;
+Keywords=Neu;Neuigkeiten;Änderungen;Changelog;Version;Update;
+StartupNotify=false

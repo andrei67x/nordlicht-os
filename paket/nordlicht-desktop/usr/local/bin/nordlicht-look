@@ -7,6 +7,7 @@
 #   nordlicht-look --modus hell|dunkel|auto   Fenster-Modus für Looks mit dunkler Variante (Hanse);
 #                                        auto: abends dunkel, morgens hell (Sonnenzeiten)
 #   nordlicht-look --speichern "Name"    aktuellen Look als eigenes Preset sichern
+#   nordlicht-look --fensterleisten      Fensterleisten passend zur Skalierung (HiDPI) wählen
 #   nordlicht-look --stil                Lesbarkeit (Menüleiste, Kästchen, Desktop-Schrift) auffrischen
 #   nordlicht-look --importieren DATEI   .look-Datei übernehmen
 #   nordlicht-look --exportieren ID ZIEL .look-Datei weitergeben
@@ -171,6 +172,22 @@ auto_wache_starten() {   # läuft nur bei Modus „auto“ und Looks mit dunkler
   (setsid "$0" --auto-wache >/dev/null 2>&1 &)
 }
 
+# Fensterleisten passend zur Skalierung (Leuchtsignal liefert -hdpi/-xhdpi mit) und Titel in Space Grotesk
+fensterleisten() {
+  local wm="${1:-$(xfconf-query -c xfwm4 -p /general/theme 2>/dev/null)}" s basis
+  basis="${wm%-xhdpi}"; basis="${basis%-hdpi}"
+  s="$(xfconf-query -c xsettings -p /Gdk/WindowScalingFactor 2>/dev/null)"
+  if [[ "$s" =~ ^[0-9]+$ ]] && (( s >= 2 )) && [[ -d "/usr/share/themes/$basis-xhdpi/xfwm4" ]]; then
+    wm="$basis-xhdpi"
+  else
+    wm="$basis"
+  fi
+  xq -c xfwm4 -p /general/theme -n -t string -s "$wm"
+  if [[ "$basis" == Nordlicht-* ]] && fc-list "Space Grotesk" 2>/dev/null | grep -q .; then
+    xq -c xfwm4 -p /general/title_font -n -t string -s "Space Grotesk Bold 10"
+  fi
+}
+
 anwenden() {
   local id="$1" f
   # Der frühere Look „Nordlicht-Nacht“ ist jetzt Hanse im Dunkel-Modus
@@ -188,7 +205,7 @@ anwenden() {
   theme_da "${L[GTK_THEME]}" || fail "Theme '${L[GTK_THEME]}' ist nicht installiert"
 
   xq -c xsettings -p /Net/ThemeName -n -t string -s "${L[GTK_THEME]}"
-  xq -c xfwm4 -p /general/theme -n -t string -s "${L[WM_THEME]:-${L[GTK_THEME]}}"
+  fensterleisten "${L[WM_THEME]:-${L[GTK_THEME]}}"
   [[ -n "${L[ICON_THEME]}" ]]   && xq -c xsettings -p /Net/IconThemeName  -n -t string -s "${L[ICON_THEME]}"
   [[ -n "${L[CURSOR_THEME]}" ]] && xq -c xsettings -p /Gtk/CursorThemeName -n -t string -s "${L[CURSOR_THEME]}"
   local schrift=""
@@ -213,8 +230,8 @@ anwenden() {
   fi
   desktop_schrift
 
-  # Hintergrund auf allen Bildschirmen und Arbeitsflächen
-  if [[ -f "${L[WALLPAPER]}" ]]; then
+  # Hintergrund auf allen Bildschirmen und Arbeitsflächen (NL_OHNE_HINTERGRUND=1: eigenes Bild behalten)
+  if [[ -f "${L[WALLPAPER]}" && -z "${NL_OHNE_HINTERGRUND:-}" ]]; then
     local mon ws
     for mon in $(xrandr --listmonitors 2>/dev/null | awk 'NR>1 {print $NF}'); do
       for ws in 0 1 2 3; do
@@ -398,6 +415,7 @@ case "${1:-}" in
                    desktop_schrift
                    # Terminalfarben des Looks, falls noch nie gesetzt (frischer Stick, Standard-Look)
                    [[ -f "$TERM_MARKE" || "$(xq -c xfce4-terminal -p /color-use-theme)" == false ]] || terminal_farben ;;
+  --fensterleisten) fensterleisten ;;              # nach Änderung der Skalierung (nordlicht-anzeige)
   --speichern)     speichern "${2:-}" ;;
   --importieren)   importieren "${2:-}" ;;
   --exportieren)   f="$(datei_fuer "${2:-}")"; [[ -n "$f" && -n "${3:-}" ]] || fail "Aufruf: --exportieren ID ZIEL"

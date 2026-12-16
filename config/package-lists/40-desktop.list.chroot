@@ -29,7 +29,6 @@ xfce4-whiskermenu-plugin
 # Widgets: Menüleiste (Wetter, Systemlast) und Seitenleiste (Conky mit Lua/Cairo)
 xfce4-weather-plugin
 xfce4-systemload-plugin
-conky-all
 xfce4-pulseaudio-plugin
 xfce4-power-manager
 xfce4-power-manager-plugins

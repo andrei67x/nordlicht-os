@@ -4,6 +4,8 @@
 #
 #   sudo nordlicht-aktualisieren-root            alles aktualisieren
 #   sudo nordlicht-aktualisieren-root --liste    nur nachsehen: ANZAHL=… NORDLICHT=…
+#   … --fortschritt                              zusätzlich Fortschritt für das Update-Fenster
+#                                                (Zeilen „@nl …“ und apt-Status „pmstatus:…“)
 #
 # Was passiert:
 #   0. Uhr prüfen/stellen (sonst schlägt die Signaturprüfung fehl)
@@ -26,6 +28,13 @@ MIN_FREI_MB=700
 APT_OPT=(-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o APT::Color=0)
 
 schritt() { printf '\n▸ %s\n' "$*"; }
+
+# Fortschritt für das Update-Fenster (nordlicht-neuigkeiten): apt meldet Download und
+# Installation als „dlstatus:/pmstatus:“-Zeilen, eigene Marken beginnen mit „@nl “
+FORTSCHRITT=()
+[[ "${1:-}" == --fortschritt ]] && { FORTSCHRITT=(-o APT::Status-Fd=1); shift; }
+marke() { (( ${#FORTSCHRITT[@]} )) && printf '@nl %s\n' "$*"; return 0; }
+AENDERUNGEN=/var/lib/nordlicht/letztes-update.tsv
 
 quelle_sicherstellen() {   # Nordlicht-Paketquelle eintragen, falls sie fehlt
   local v=/usr/share/nordlicht/apt/nordlicht.sources z=/etc/apt/sources.list.d/nordlicht.sources
@@ -146,7 +155,10 @@ if ! apt-get "${APT_OPT[@]}" update; then
 fi
 
 schritt "Pakete aktualisieren"
-apt-get -y "${APT_OPT[@]}" full-upgrade
+marke "anzahl $(apt-get -s "${APT_OPT[@]}" full-upgrade 2>/dev/null | grep -c '^Inst ')"
+VORHER="$(mktemp)"
+dpkg-query -W -f='${Package}\t${Version}\n' 2>/dev/null | LC_ALL=C sort > "$VORHER"
+apt-get -y "${APT_OPT[@]}" "${FORTSCHRITT[@]}" full-upgrade
 RC=$?
 apt-get clean
 
@@ -186,6 +198,11 @@ if (( RC == 0 )) && [[ "$(cat /etc/nordlicht/auto-updates 2>/dev/null)" == an ]]
     && printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades \
     && echo "  ✓ Sicherheitsupdates werden ab jetzt täglich automatisch eingespielt."
 fi
+# Anmeldebildschirm im Leuchtsignal-Look (ältere Installationen hatten Arc-Dark/Papirus-Dark)
+G=/etc/lightdm/lightdm-gtk-greeter.conf
+if (( RC == 0 )) && [[ -f "$G" && -d /usr/share/themes/Nordlicht-Hanse-Dunkel ]] && grep -q '^theme-name=Arc-Dark$' "$G"; then
+  sed -i 's/^theme-name=Arc-Dark$/theme-name=Nordlicht-Hanse-Dunkel/; s/^icon-theme-name=Papirus-Dark$/icon-theme-name=Nordlicht-Hanse-Dunkel/' "$G"
+fi
 if [[ -n "$(nl_bootpartition 2>/dev/null)" ]]; then
   schritt "Boot-Partition des Sticks"
   /usr/local/sbin/nordlicht-bootpartition --sync || echo "  ⚠ Boot-Partition ließ sich nicht abgleichen."
@@ -194,6 +211,19 @@ fi
 if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --system 2>/dev/null)" ]]; then
   schritt "Flatpak-Apps aktualisieren (systemweit)"
   flatpak update -y --noninteractive --system || true
+fi
+
+# Was hat sich geändert? (für „Was ist neu“: Paket, alte Version, neue Version)
+if [[ -s "$VORHER" ]]; then
+  mkdir -p /var/lib/nordlicht
+  {
+    printf '# %s\n' "$(date '+%d.%m.%Y %H:%M')"
+    dpkg-query -W -f='${Package}\t${Version}\n' 2>/dev/null | LC_ALL=C sort \
+      | LC_ALL=C join -t $'\t' -a 2 -e '' -o '0,1.2,2.2' "$VORHER" - | awk -F'\t' '$2 != $3'
+  } > "$AENDERUNGEN.neu" && mv "$AENDERUNGEN.neu" "$AENDERUNGEN" && chmod 644 "$AENDERUNGEN"
+  echo "  $(( $(wc -l < "$AENDERUNGEN") - 1 )) Paket(e) neu oder aktualisiert."
+  marke "aenderungen $AENDERUNGEN"
+  rm -f "$VORHER"
 fi
 
 if (( RC == 0 )); then

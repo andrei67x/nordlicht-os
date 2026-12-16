@@ -3,14 +3,14 @@ BESCHREIBUNG=Hanse mit dunklen Fenstern
 REIHENFOLGE=10
 GTK_THEME=Nordlicht-Hanse-Dunkel
 WM_THEME=Nordlicht-Hanse-Dunkel
-ICON_THEME=Papirus-Dark
+ICON_THEME=Nordlicht-Hanse-Dunkel
 CURSOR_THEME=Adwaita
 FONT=Inter 10
 WALLPAPER=/usr/share/backgrounds/nordlicht/elbnacht.jpg
 PANEL_FARBE=#122b45
 PANEL_DECKKRAFT=0.96
 PANEL_DUNKEL=true
-DOCK_THEME=Nordlicht-Hanse
+DOCK_THEME=Nordlicht-Hanse-Dunkel
 DUNKEL=true
 VORSCHAU=/usr/share/nordlicht/looks/vorschau/hanse.png
 # Dunkle Variante von Hanse – erscheint nicht in der Liste
