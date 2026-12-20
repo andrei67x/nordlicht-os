@@ -7,6 +7,7 @@
 #   nl_bootpartition       Gerät der Boot-Partition NLBOOT auf dem Start-Stick (leer = keine)
 #   nl_kernel_tauschbar    neue Kernel werden auch wirklich gestartet
 #   nl_modus               live | live-persistenz | installiert
+#   nl_sudo_frei           sudo geht ohne Passwort (nur im frischen Live-System)
 
 nl_ist_live() {
   [[ -d /run/live/medium ]] || grep -qw 'boot=live' /proc/cmdline 2>/dev/null
@@ -33,6 +34,13 @@ nl_bootpartition() {
   nl_ist_live || return 1
   stick="$(nl_stick)" || return 1
   lsblk -lnpo NAME,LABEL "$stick" 2>/dev/null | awk '$2=="NLBOOT"{print $1; exit}'
+}
+
+nl_sudo_frei() {
+  # Auf installierten Systemen fragt sudo immer nach dem Passwort – dort gar nicht erst probieren:
+  # jeder Fehlversuch landet als Fehler („a password is required“) im Systemprotokoll
+  nl_ist_live || return 1
+  sudo -n true 2>/dev/null
 }
 
 nl_speichert() {   # bleibt nach dem Neustart erhalten? (installiert oder Stick mit Persistenz)

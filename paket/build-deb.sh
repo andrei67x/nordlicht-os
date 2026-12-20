@@ -233,6 +233,8 @@ if [ "$1" = configure ]; then
     # neu laden, nicht nur starten – sonst gälten neue Regeln erst nach dem Neustart
     systemctl reload-or-restart nordlicht-firewall.service >/dev/null 2>&1 || true
     /usr/local/sbin/nordlicht-haerten >/dev/null 2>&1 || true
+    # 0.8.6.1: Kernel-Härtung sofort setzen (sonst erst beim nächsten Start)
+    sysctl -e -q -p /etc/sysctl.d/90-nordlicht.conf >/dev/null 2>&1 || true
     nmcli general reload conf >/dev/null 2>&1 || true
     # 0.8.5.5/0.8.5.9: T2-Tastatur und Grafiktreiber im initramfs – einmalig neu bauen
     # (auf dem Stick legt der Hook zz-nordlicht-boot es danach auf die Boot-Partition)

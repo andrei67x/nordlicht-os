@@ -22,7 +22,7 @@ persistenz() { nl_speichert; }   # fest installiert speichert Nordlicht immer
 
 # shellcheck disable=SC2120
 als_root() {   # sudo ohne Passwort (Live-Benutzer), sonst grafische Abfrage
-  if sudo -n true 2>/dev/null; then sudo -n "$ROOT_HELFER" "$@"
+  if nl_sudo_frei; then sudo -n "$ROOT_HELFER" "$@"
   else nl_polkit_agent; pkexec "$ROOT_HELFER" "$@"; fi
 }
 
@@ -104,7 +104,7 @@ pruefen() {
   # Im Hintergrund nie nach dem Passwort fragen: sudo ohne Passwort (frisches Live-System)
   # oder der Prüf-Helfer, den polkit ohne Passwort erlaubt (er installiert nichts)
   local aus anzahl nl
-  if sudo -n true 2>/dev/null; then
+  if nl_sudo_frei; then
     aus="$(sudo -n "$ROOT_HELFER" --liste 2>/dev/null)" || return 0
   else
     aus="$(pkexec --disable-internal-agent /usr/local/sbin/nordlicht-update-pruefen-root 2>/dev/null)" || return 0

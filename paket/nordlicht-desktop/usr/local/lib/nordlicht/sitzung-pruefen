@@ -47,7 +47,12 @@ dock_an() {   # Dock nur, wenn es nicht abgeschaltet wurde (Autostart „Hidden=
   command -v plank >/dev/null || return 1
   ! grep -qsx 'Hidden=true' "$a"
 }
-laeuft plank || { dock_an && starten plank; }
+if ! laeuft plank && dock_an; then
+  # Umgebung für D-Bus-Dienste des Docks (bamfdaemon) sicherstellen, dann starten
+  dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP >/dev/null 2>&1 || true
+  systemctl --user reset-failed bamfdaemon.service >/dev/null 2>&1 || true
+  starten plank
+fi
 
 st="$HOME/.config/nordlicht"
 mkdir -p "$st"

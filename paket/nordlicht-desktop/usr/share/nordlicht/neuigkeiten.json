@@ -2,6 +2,34 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.6.1",
+      "datum": "Dezember 2026",
+      "titel": "Ruhigeres Protokoll, härterer Kernel",
+      "einleitung": "Die ersten Lotse-Berichte ausgewertet: weniger Fehlalarm, ein paar echte Verbesserungen.",
+      "punkte": [
+        {
+          "icon": "nordlicht-lotse",
+          "titel": "Lotse unterscheidet besser",
+          "text": "Bekannte, harmlose Treiber- und Debian-Meldungen werden als ein Hinweis mit Erklärung gezeigt. Der Rechnername „nordlicht-…“ macht keine Meldung mehr fälschlich zur Nordlicht-Meldung."
+        },
+        {
+          "icon": "security-high",
+          "titel": "Kernel-Härtung",
+          "text": "Kernel-Adressen, dmesg und ptrace geschützt, keine ICMP-Umleitungen, Absenderprüfung (rp_filter) – wirkt sofort nach dem Update."
+        },
+        {
+          "icon": "nordlicht-apps",
+          "titel": "Dock-Punkte zuverlässiger",
+          "text": "Die Sitzungs-Umgebung wird an systemd weitergegeben, damit bamfdaemon startet (Punkte unter laufenden Apps)."
+        },
+        {
+          "icon": "audio-volume-muted",
+          "titel": "Kein Piepser, keine sudo-Fehler",
+          "text": "Der PC-Lautsprecher-Treiber ist aus, und die Update-Prüfung schreibt auf installierten Systemen keine „a password is required“-Fehler mehr ins Protokoll."
+        }
+      ]
+    },
+    {
       "version": "0.8.6",
       "datum": "Dezember 2026",
       "titel": "Der Lotse ist an Bord",

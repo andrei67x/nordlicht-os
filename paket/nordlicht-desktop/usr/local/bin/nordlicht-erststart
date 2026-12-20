@@ -4,6 +4,12 @@
 # ohne Persistenz nur ein Hinweis). Skalierung: nordlicht-anzeige.
 # Immer: Hintergrundbild für neu angeschlossene Bildschirme setzen.
 
+# Sitzungs-Umgebung an systemd und D-Bus weitergeben – sonst starten D-Bus-Dienste wie bamfdaemon
+# (Dock: Punkte unter laufenden Apps) ohne DISPLAY und brechen mit „Failed to start“ ab (0.8.6.1)
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
+  XDG_SESSION_DESKTOP XDG_SESSION_ID XDG_RUNTIME_DIR >/dev/null 2>&1 || true
+systemctl --user reset-failed bamfdaemon.service >/dev/null 2>&1 || true
+
 STATE="$HOME/.config/nordlicht"
 WALL="/usr/share/backgrounds/nordlicht/elbnacht.jpg"
 mkdir -p "$STATE"

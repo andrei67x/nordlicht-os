@@ -7,67 +7,139 @@ from pathlib import Path
 
 from kern import Fund, pruefung
 
-NORDLICHT = re.compile(r"nordlicht|plank|xfwm4|xfce4-panel|thunar|xfdesktop|lightdm|t2|apple", re.I)
-LAERM = re.compile(r"(Gdk-Message|dbus-daemon.*activat|pulseaudio.*Failed to load module|"
-                   r"bluetoothd.*(Failed to set mode|sap-server)|ACPI (BIOS )?Error|"
-                   r"kernel: .*(firmware|ucsi|Bluetooth: hci0)|gkr-pam|pam_systemd_home|"
-                   r"at-spi|AT-SPI|Couldn't connect to accessibility bus)")
+# Programme, die zu Nordlicht gehören oder die Oberfläche tragen – deren Fehler wiegen schwerer.
+# Geprüft wird der Programmname (SYSLOG_IDENTIFIER), nie die ganze Zeile: sonst passt z.B. der
+# Rechnername „nordlicht-mac“ immer.
+NORDLICHT = re.compile(r"^(nordlicht.*|plank|xfwm4|xfce4-panel|xfdesktop|xfce4-session|thunar|lightdm-gtk-greeter|"
+                       r"Xorg|nordlicht-widgets|nordlicht-apps)$", re.I)
+
+# Bekannte, harmlose Meldungen: (Programm-Muster, Text-Muster, Erklärung). Sie werden nicht versteckt,
+# sondern als ein gemeinsamer Hinweis gezeigt – so bleibt der Bericht ehrlich, aber ruhig.
+BEKANNT = [
+    (r"kernel", r"Driver 'pcspkr' is already registered",
+     "PC-Lautsprecher doppelt angemeldet (pcspkr/snd-pcsp) – ohne Folgen."),
+    (r"kernel", r"wl_notify_scan_status|wl_cfg80211|ERROR @wl_",
+     "Broadcom-WLAN-Treiber (wl) meldet Abbrüche bei der Netzsuche – normal, das WLAN läuft."),
+    (r"kernel", r"ACPI (BIOS )?Error|ACPI Error|AE_NOT_FOUND|ucsi|firmware.*(failed|direct-loading)|"
+                r"Bluetooth: hci\d|applesmc|thunderbolt.*(timeout|failed)",
+     "Mac-Firmware/ACPI-Eigenheiten beim Start – bekannt bei Macs unter Linux, ohne Folgen."),
+    (r"lightdm", r"pam_systemd.*Failed to release session",
+     "Anmeldebildschirm räumt seine Sitzung auf, nachdem sie schon weg ist – ohne Folgen."),
+    (r"obexd", r"evolution|Unable to acquire registry",
+     "Bluetooth-Dateiübertragung sucht ein Adressbuch (Evolution), das nicht installiert ist – ohne Folgen."),
+    (r"systemd-udevd", r"alsa-?restore\.rules.*has no matching label",
+     "Fehler in einer Debian-Regeldatei von ALSA (Ton) – wird ignoriert, Ton funktioniert."),
+    (r"wpa_supplicant", r"bgscan simple: Failed to enable signal strength monitoring",
+     "Der WLAN-Treiber kann keine Signalstärke im Hintergrund melden – nur etwas seltenerer Netzwechsel."),
+    (r"sudo", r"a password is required.*COMMAND=/usr/bin/true",
+     "Ein Programm (z.B. Updates oder der Lotse) hat nur nachgesehen, ob sudo ein Passwort braucht."),
+    (r"gkr-pam|pam_systemd_home|at-spi|dbus-daemon|pulseaudio|pipewire", r".",
+     "Übliche Startmeldungen von Schlüsselbund, Barrierefreiheit, D-Bus oder Ton – ohne Folgen."),
+    (r"bluetoothd", r"Failed to set mode|sap-server|profiles/",
+     "Bluetooth-Dienst meldet nicht unterstützte Profile – ohne Folgen."),
+]
+
+
+def bekannt(ident, text):
+    for prog, muster, erklaerung in BEKANNT:
+        if re.search(prog, ident or "", re.I) and re.search(muster, text or "", re.I):
+            return erklaerung
+    return None
 
 
 def normalisieren(z):
     """Zahlen, Adressen und IDs ausblenden, damit gleiche Meldungen zusammenfallen."""
-    z = re.sub(r"^\S+\s+\S+\s+\S+\s+", "", z)          # Zeitstempel + Rechner (short-Format)
     z = re.sub(r"\[\d+\]", "", z)
     z = re.sub(r"0x[0-9a-f]+|\b\d+(\.\d+)*\b", "#", z, flags=re.I)
     return z.strip()[:180]
 
 
 def journal(ktx, *extra):
-    rc, aus = ktx.lauf("journalctl", "-b", "--no-pager", "-q", "-o", "short", *extra, timeout=25)
-    if rc != 0 or "insufficient permissions" in aus or "No journal files" in aus or not aus:
-        rc, aus = ktx.lauf("journalctl", "--user", "-b", "--no-pager", "-q", "-o", "short", *extra, timeout=25)
-    return aus if rc == 0 else ""
+    """Liste von (zeit, programm, text) seit dem Start – System-Journal, sonst das eigene."""
+    import datetime
+    import json
+    for nutzer in ([], ["--user"]):
+        rc, aus = ktx.lauf("journalctl", *nutzer, "-b", "--no-pager", "-q", "-o", "json",
+                           "--output-fields=SYSLOG_IDENTIFIER,_COMM,MESSAGE,__REALTIME_TIMESTAMP", *extra,
+                           timeout=25)
+        if rc != 0 or not aus.lstrip().startswith("{"):
+            continue
+        zeilen = []
+        for z in aus.splitlines():
+            try:
+                e = json.loads(z)
+            except ValueError:
+                continue
+            text = e.get("MESSAGE")
+            if isinstance(text, list):   # Binärdaten als Bytefolge
+                text = bytes(x for x in text if isinstance(x, int)).decode("utf-8", "replace")
+            ident = e.get("SYSLOG_IDENTIFIER") or e.get("_COMM") or "?"
+            try:
+                zeit = datetime.datetime.fromtimestamp(int(e.get("__REALTIME_TIMESTAMP", 0)) / 1e6)
+            except (ValueError, OverflowError, OSError):
+                zeit = None
+            zeilen.append((zeit, str(ident), str(text or "")))
+        return zeilen
+    return []
+
+
+def zeile_zeigen(zeit, ident, text):
+    return f"{zeit:%d.%m. %H:%M:%S} {ident}: {text}" if zeit else f"{ident}: {text}"
 
 
 @pruefung("Fehler im Systemprotokoll", "fehler")
 def protokoll(ktx):
-    aus = journal(ktx, "-p", "err")
-    gruppen = Counter()
-    beispiel = {}
-    for z in aus.splitlines():
-        if LAERM.search(z):
+    gruppen, beispiel, harmlos = Counter(), {}, Counter()
+    for zeit, ident, text in journal(ktx, "-p", "err"):
+        erkl = bekannt(ident, text)
+        if erkl:
+            harmlos[(ident, erkl)] += 1
             continue
-        k = normalisieren(z)
+        k = (ident, normalisieren(text))
         gruppen[k] += 1
-        beispiel.setdefault(k, z)
-    for k, n in gruppen.most_common(8):
-        ist_nl = bool(NORDLICHT.search(k))
-        dienst = k.split(":")[0].strip()[:40] or "System"
-        yield Fund("mittel" if ist_nl else "niedrig",
-                   f"Fehlermeldung von {dienst}" + (f" ({n}×)" if n > 1 else ""),
-                   "Seit dem letzten Start im Systemprotokoll (Priorität „Fehler“).",
-                   beleg=beispiel[k], tipp="journalctl -b -p err", kategorie="fehler")
+        beispiel.setdefault(k, zeile_zeigen(zeit, ident, text))
+    for (ident, norm), n in gruppen.most_common(8):
+        ist_nl = bool(NORDLICHT.match(ident))
+        einheit = re.search(r"Failed to start (\S+?)(?:\.service)?\b", norm) if ident == "systemd" else None
+        titel = (f"Dienst {einheit.group(1)} ließ sich nicht starten" if einheit
+                 else f"Fehlermeldung von {ident}") + (f" ({n}×)" if n > 1 else "")
+        if einheit and einheit.group(1) == "bamfdaemon":
+            yield Fund("niedrig", titel, "BAMF ordnet Fenster ihren Apps zu – das Dock braucht ihn für die Punkte "
+                       "unter laufenden Apps. Er startet nicht, wenn die Sitzungs-Umgebung (DISPLAY) beim "
+                       "Hintergrund-Dienst fehlt.", beleg=beispiel[(ident, norm)],
+                       tipp="systemctl --user status bamfdaemon", bereich="Menüleiste & Dock", kategorie="fehler")
+            continue
+        yield Fund("mittel" if ist_nl else "niedrig", titel,
+                   "Seit dem letzten Start im Systemprotokoll (Priorität „Fehler“)."
+                   + ("" if ist_nl else " Kommt nicht von Nordlicht selbst – meist ein Treiber oder Debian-Dienst."),
+                   beleg=beispiel[(ident, norm)], tipp=f"journalctl -b -p err -t {ident}", kategorie="fehler")
+    if harmlos:
+        yield Fund("info", f"{sum(harmlos.values())} bekannte, harmlose Meldungen im Protokoll",
+                   "Diese Meldungen tauchen bei Macs unter Linux bzw. Debian immer auf und haben keine Folgen.",
+                   beleg="\n".join(f"{ident} ({n}×): {erkl}" for (ident, erkl), n in harmlos.most_common()),
+                   kategorie="fehler")
 
 
 @pruefung("Abstürze", "fehler")
 def abstuerze(ktx):
-    aus = journal(ktx, "-p", "warning")
-    treffer = Counter()
-    zeilen = {}
-    for z in aus.splitlines():
-        m = re.search(r"(\S+)\[\d+\]: segfault|Process \d+ \((\S+)\) of user \d+ dumped core|"
-                      r"(\S+)\[\d+\]:.*(Segmentation fault|core dumped|Aborted)", z)
-        if m:
-            name = next(g for g in m.groups() if g)
+    treffer, zeilen, oom = Counter(), {}, []
+    for zeit, ident, text in journal(ktx, "-p", "warning"):
+        if "Out of memory: Killed process" in text or "oom-kill" in text:
+            oom.append(zeile_zeigen(zeit, ident, text))
+            continue
+        m = re.search(r"(\S+)\[\d+\]: segfault|Process \d+ \((\S+)\) of user \d+ dumped core", text)
+        name = next((g for g in m.groups() if g), None) if m else None
+        if not name and re.search(r"Segmentation fault|core dumped|Aborted \(core", text):
+            name = ident
+        if name:
             treffer[name] += 1
-            zeilen.setdefault(name, z)
+            zeilen.setdefault(name, zeile_zeigen(zeit, ident, text))
     for name, n in treffer.most_common(6):
-        wichtig = NORDLICHT.search(name) or name in ("Xorg", "lightdm", "xfce4-session")
+        wichtig = NORDLICHT.match(name) or name in ("Xorg", "lightdm", "xfce4-session")
         yield Fund("hoch" if wichtig else "mittel", f"{name} ist abgestürzt" + (f" ({n}×)" if n > 1 else ""),
                    "Seit dem letzten Start. Bei Fenstermanager oder Leiste sieht man das als fehlende "
                    "Titelleisten oder eine leere Menüleiste.", beleg=zeilen[name],
                    tipp="coredumpctl info " + name if Path("/usr/bin/coredumpctl").exists() else "")
-    oom = [z for z in aus.splitlines() if "Out of memory: Killed process" in z or "oom-kill" in z]
     if oom:
         yield Fund("hoch", f"Speicher voll – {len(oom)} Programm(e) zwangsbeendet",
                    "Der Kernel musste Programme beenden, weil der Arbeitsspeicher ausging (im Live-System "
@@ -122,7 +194,12 @@ def xsession(ktx):
                    f"In {k.split(' · ')[0]} – das Programm hat dabei vermutlich etwas nicht getan.",
                    beleg=beispiel[k][-1800:])
     for k, n in kritisch.most_common(4):
-        yield Fund("niedrig", f"GTK/GLib-Warnung ({n}×)", beleg=beispiel[k][:600])
+        prog = re.match(r"\(([^:)]+)", beispiel[k])
+        eigen = bool(prog and NORDLICHT.match(prog.group(1)))
+        yield Fund("niedrig" if eigen else "info",
+                   f"GTK/GLib-Warnung von {prog.group(1) if prog else 'einem Programm'} ({n}×)",
+                   "" if eigen else "Kommt nicht von Nordlicht – meist harmlos, solange das Programm funktioniert.",
+                   beleg=beispiel[k][:600])
 
 
 @pruefung("Nordlicht-Skripte", "fehler")
