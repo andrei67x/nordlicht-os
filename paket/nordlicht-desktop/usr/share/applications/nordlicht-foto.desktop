@@ -1,0 +1,32 @@
+[Desktop Entry]
+Type=Application
+Name=Bildschirmfoto
+GenericName=Bildschirmfoto & Aufnahme
+Comment=Fotos und Videos vom Bildschirm – markieren, beschriften, verpixeln (⇧⌘5)
+Exec=nordlicht-foto --leiste
+Icon=nordlicht-foto
+Terminal=false
+Categories=Graphics;Utility;
+Keywords=Screenshot;Bildschirmfoto;Aufnahme;Video;Bildschirmaufnahme;Greenshot;Markieren;Pfeil;Verpixeln;GIF;
+StartupNotify=false
+Actions=Bereich;Fenster;Bildschirm;Aufnahme;AufnahmeBereich;
+
+[Desktop Action Bereich]
+Name=Bereich fotografieren
+Exec=nordlicht-foto --bereich
+
+[Desktop Action Fenster]
+Name=Fenster fotografieren
+Exec=nordlicht-foto --fenster --timer 3
+
+[Desktop Action Bildschirm]
+Name=Ganzen Bildschirm fotografieren
+Exec=nordlicht-foto --bildschirm
+
+[Desktop Action Aufnahme]
+Name=Bildschirm aufnehmen
+Exec=nordlicht-foto --aufnahme-bildschirm
+
+[Desktop Action AufnahmeBereich]
+Name=Bereich aufnehmen
+Exec=nordlicht-foto --aufnahme-bereich

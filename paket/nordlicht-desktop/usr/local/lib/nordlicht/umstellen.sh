@@ -158,6 +158,29 @@ if [[ ! -f "$STATE/vm-0855" ]]; then
   fi
 fi
 
+# --- Einmalig (0.8.5.7): Bildschirmfotos & Aufnahmen mit „Bildschirmfoto“ (nordlicht-foto) ---
+# Nur Kürzel umstellen, die noch frei sind oder auf xfce4-screenshooter zeigen – eigene bleiben.
+if [[ ! -f "$STATE/foto-0857" ]]; then
+  touch "$STATE/foto-0857"
+  while IFS='|' read -r taste befehl; do
+    for zweig in custom default; do
+      alt="$(xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/$zweig/$taste" 2>/dev/null)"
+      [[ -n "$alt" ]] && break
+    done
+    case "$alt" in
+      ""|xfce4-screenshooter*) xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/$taste" -n -t string -s "$befehl" 2>/dev/null ;;
+    esac
+  done <<'K'
+<Shift><Super>3|nordlicht-foto --bildschirm
+<Shift><Super>4|nordlicht-foto --bereich
+<Shift><Super>5|nordlicht-foto --leiste
+Print|nordlicht-foto --bereich --bearbeiten
+<Alt>Print|nordlicht-foto --fenster --bearbeiten
+<Primary>Print|nordlicht-foto --bildschirm --bearbeiten
+<Shift>Print|nordlicht-foto --letzter --bearbeiten
+K
+fi
+
 # Menüleiste erst neu starten, wenn sie läuft (sonst: „Leiste konnte nicht neu gestartet werden“)
 (( panel_neu )) && (/usr/local/lib/nordlicht/panel-neustart >/dev/null 2>&1 &)
 exit 0

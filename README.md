@@ -27,7 +27,7 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.8.5.6-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.5.7-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
                                                               └─ optional ──▶  auf die SSD, neben macOS
 ```
 
@@ -87,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.8.5.6-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.8.5.6-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.5.7-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.5.7-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.8.5.6-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.5.7-amd64.iso.sha256
 ```
 
 ---
@@ -184,13 +184,34 @@ die GitHub-Seite **New issue** mit allem schon ausgefüllt; dort nur noch *Creat
 - **Ohne Internet oder GitHub-Konto:** *Nur speichern*; gespeicherte Berichte bietet das Fenster später
   zum Senden an. `nordlicht-fehler-melden --nur-text` zeigt die Systeminfos im Terminal.
 
+### 📸 Bildschirmfoto & Aufnahme
+
+**Bildschirmfoto** (`nordlicht-foto`) ist an Bord – wie beim Mac mit ⇧⌘3/4/5, dazu ein Editor wie Greenshot:
+
+- **Bereich wählen:** über dem eingefrorenen Bildschirm aufziehen, mit Lupe und Pixelmaßen; Klick ohne Ziehen
+  nimmt das Fenster unter dem Zeiger, Leertaste den ganzen Bildschirm, Pfeiltasten verschieben pixelgenau.
+- **Danach:** gesichert unter *Bilder/Bildschirmfotos*, in der Zwischenablage und als Vorschau-Kachel unten
+  rechts – Klick darauf öffnet den Editor, ziehen legt das Bild in Mail, Chat oder Dateien.
+- **Editor:** Rechteck, Ellipse, Pfeil, Linie, Stift, Text, Marker, **Verpixeln** (für Passwörter & Co.),
+  Nummern 1-2-3 und Zuschneiden; Farben, Strichstärke, Rückgängig, Kopieren, Sichern unter (PNG/JPEG).
+  Kürzel V R E A L P T H B N C, ⇧ für Quadrat/Kreis bzw. 45°.
+- **Bildschirmaufnahme:** ganzer Bildschirm oder Bereich als **MP4** (H.264) oder **GIF**, wahlweise mit
+  Mikrofon oder dem Ton vom Mac. Ein roter Punkt in der Menüleiste zeigt die Aufnahme – Klick darauf oder
+  ⇧⌘5 beendet sie. Videos landen unter *Videos/Bildschirmaufnahmen*.
+- **Optionen** in der Werkzeugleiste: Timer (5/10 s), „Nach dem Foto gleich bearbeiten“, Ton, Format, Mauszeiger.
+
+Dateien: `usr/local/lib/nordlicht/foto/` (Auswahl, Editor, Aufnahme, Werkzeugleiste), Einstellungen in
+`~/.config/nordlicht/foto.json`. Braucht `ffmpeg`, `xclip` und `gir1.2-wnck-3.0` (kommen mit dem Update).
+
 ### Tastenkürzel
 | Kürzel | Aktion |
 |---|---|
 | ⌘ + Leertaste | Launchpad mit Suche |
 | ⌘ + E | Dateien |
 | ⌘ + T | Terminal |
-| ⇧ + ⌘ + 3 / 4 | Screenshot ganzer Bildschirm / Bereich |
+| ⇧ + ⌘ + 3 / 4 | Bildschirmfoto ganzer Bildschirm / Bereich (Klick statt Ziehen = Fenster) |
+| ⇧ + ⌘ + 5 | Werkzeugleiste für Fotos und Bildschirmaufnahmen (während einer Aufnahme: Stopp) |
+| Druck / ⌥ + Druck / Strg + Druck / ⇧ + Druck | Bereich / Fenster / Bildschirm / letzter Bereich – gleich im Editor (wie Greenshot) |
 | Ctrl + Alt + Entf | Taskmanager |
 
 ---
@@ -510,7 +531,7 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.8.5.6-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.5.7-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
 **Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem

@@ -33,6 +33,9 @@ xfce4-power-manager
 xfce4-power-manager-plugins
 xfce4-notifyd
 xfce4-screenshooter
+ffmpeg
+xclip
+gir1.2-wnck-3.0
 xfce4-taskmanager
 xfce4-appfinder
 gvfs

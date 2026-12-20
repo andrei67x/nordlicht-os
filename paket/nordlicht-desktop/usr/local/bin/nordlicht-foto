@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# nordlicht-foto – Bildschirmfotos & -aufnahmen (siehe /usr/local/lib/nordlicht/foto/foto.py --help)
+exec python3 -I /usr/local/lib/nordlicht/foto/foto.py "$@"

@@ -2,6 +2,34 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.7",
+      "datum": "Dezember 2026",
+      "titel": "Bildschirmfoto",
+      "einleitung": "Fotos und Videos vom Bildschirm – wie beim Mac, mit Editor wie Greenshot.",
+      "punkte": [
+        {
+          "icon": "nordlicht-foto",
+          "titel": "⇧⌘3, ⇧⌘4, ⇧⌘5",
+          "text": "Ganzer Bildschirm, Bereich mit Lupe oder Fenster per Klick. Das Bild landet unter Bilder/Bildschirmfotos und in der Zwischenablage."
+        },
+        {
+          "icon": "applications-graphics",
+          "titel": "Markieren & beschriften",
+          "text": "Pfeile, Rahmen, Text, Marker, Nummern, Zuschneiden – und Verpixeln für alles, was niemand sehen soll."
+        },
+        {
+          "icon": "media-record",
+          "titel": "Bildschirmaufnahme",
+          "text": "Ganzer Bildschirm oder Bereich als Video (MP4) oder GIF, auf Wunsch mit Ton. Stopp über den roten Punkt oben oder ⇧⌘5."
+        },
+        {
+          "icon": "preferences-desktop-keyboard-shortcuts",
+          "titel": "Druck-Taste wie Greenshot",
+          "text": "Mit externer Tastatur: Druck = Bereich, ⌥+Druck = Fenster, Strg+Druck = Bildschirm – jeweils direkt im Editor."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.6",
       "datum": "Dezember 2026",
       "titel": "Fehler melden",

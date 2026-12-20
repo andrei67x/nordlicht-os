@@ -1209,7 +1209,7 @@ APPS = [
     (m_bild,                   ["org.xfce.ristretto", "ristretto", "image-viewer", "eog", "org.gnome.eog", "shotwell", "org.gnome.Loupe"]),
     (P(m_bild, "#ffc46b", "#e07a0c"), ["gthumb", "org.gnome.gThumb"]),
     # Grafik
-    (m_bildschirmfoto,         ["org.xfce.screenshooter", "applets-screenshooter", "xfce4-screenshooter", "org.gnome.Screenshot",
+    (m_bildschirmfoto,         ["nordlicht-foto", "org.xfce.screenshooter", "applets-screenshooter", "xfce4-screenshooter", "org.gnome.Screenshot",
                                 "flameshot", "org.flameshot.Flameshot"]),
     (m_pinsel,                 ["gimp", "org.gimp.GIMP", "pinta", "com.github.PintaProject.Pinta", "krita", "org.kde.krita", "mypaint"]),
     (m_bezier,                 ["inkscape", "org.inkscape.Inkscape"]),
