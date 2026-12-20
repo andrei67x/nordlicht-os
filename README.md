@@ -27,7 +27,7 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.8.5.10-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.5.11-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
                                                               └─ optional ──▶  auf die SSD, neben macOS
 ```
 
@@ -87,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.8.5.10-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.8.5.10-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.5.11-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.5.11-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.8.5.10-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.5.11-amd64.iso.sha256
 ```
 
 ---
@@ -549,7 +549,7 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.8.5.10-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.5.11-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
 **Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem

@@ -2,6 +2,19 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.11",
+      "datum": "Dezember 2026",
+      "titel": "Nahtlose Fensterleisten",
+      "einleitung": "Zwischen Titelleiste und Fenster schimmert kein Hintergrundbild mehr durch.",
+      "punkte": [
+        {
+          "icon": "preferences-system-windows",
+          "titel": "Leuchtlinie statt Lücke",
+          "text": "Die feine Linie unter der Titelleiste ist jetzt deckend in der Akzentfarbe des Looks – vorher war sie ein Spalt, durch den das Hintergrundbild schien."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.10",
       "datum": "Dezember 2026",
       "titel": "Fenster bleiben dran",

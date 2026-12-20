@@ -482,12 +482,16 @@ def leiste_streifen(breite, titel_h, leiste, linie, aktiv, ecke=None, faktor=1.0
         t = y / (titel_h * f)
         c = tuple(round(o + (u - o) * t) for o, u in zip(oben, unten))
         d.line([(0, y), (breite * f, y)], fill=c + (255,))
-    # Leuchtlinie unten (aktiv) bzw. feine Linie (inaktiv)
+    # Leuchtlinie unten (aktiv) bzw. feine Linie (inaktiv) und Lichtkante oben – auf die Leiste
+    # gemischt, nicht als halbdurchsichtige Pixel: xfwm4 macht jedes nicht ganz deckende Pixel der
+    # Leiste zum Loch, dann schien dort eine Linie Hintergrundbild zwischen Leiste und Fenster durch
     lh = round(2 * faktor * f) if aktiv else round(1 * faktor * f)
     lc = hx(linie) + ((235,) if aktiv else (110,))
-    d.rectangle([0, titel_h * f - lh, breite * f, titel_h * f], fill=lc)
-    # Lichtkante oben
-    d.rectangle([0, 0, breite * f, max(1, round(faktor * f)) - 1], fill=(255, 255, 255, 40))
+    auflage = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    da = ImageDraw.Draw(auflage)
+    da.rectangle([0, titel_h * f - lh, breite * f, titel_h * f], fill=lc)
+    da.rectangle([0, 0, breite * f, max(1, round(faktor * f)) - 1], fill=(255, 255, 255, 40))
+    im = Image.alpha_composite(im, auflage)
     if ecke:
         r = round(10 * faktor * f)
         maske = Image.new("L", im.size, 0)

@@ -197,6 +197,19 @@ if [[ ! -f "$STATE/programme-0859" ]]; then
   fi
 fi
 
+# --- Einmalig (0.8.5.11): Fensterleisten neu laden – die Leuchtlinie unter der Titelleiste ist jetzt
+# deckend (vorher schien dort eine feine Linie Hintergrundbild durch). xfwm4 liest die neuen Bilder
+# erst, wenn sich das Theme ändert: kurz umschalten und zurück, ohne Neustart.
+if [[ ! -f "$STATE/leiste-08511" ]]; then
+  touch "$STATE/leiste-08511"
+  t="$(xfconf-query -c xfwm4 -p /general/theme 2>/dev/null)"
+  if [[ "$t" == Nordlicht* ]]; then
+    xfconf-query -c xfwm4 -p /general/theme -s Default 2>/dev/null
+    sleep 1
+    xfconf-query -c xfwm4 -p /general/theme -s "$t" 2>/dev/null
+  fi
+fi
+
 # --- Bei jeder Umstellung (0.8.5.9): Apps-Kachel im Dock – nach dem echten Zustand ---
 # Der Merker von 0.8.5.5 half nicht, wenn das Dock die Kachel später wieder verlor oder das Konto
 # von einem älteren Stick kam. Darum: Plank abwarten, dann Datei und Liste prüfen und ggf. ergänzen.
