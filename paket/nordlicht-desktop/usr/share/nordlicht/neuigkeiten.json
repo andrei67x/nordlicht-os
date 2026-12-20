@@ -2,6 +2,29 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.6",
+      "datum": "Dezember 2026",
+      "titel": "Der Lotse ist an Bord",
+      "einleitung": "Ein eingebauter Bug-Bot prüft Nordlicht auf Sicherheit, Fehler und Ungereimtheiten – und schreibt einen Bericht.",
+      "punkte": [
+        {
+          "icon": "nordlicht-lotse",
+          "titel": "Lotse",
+          "text": "Rund 45 Prüfungen in sechs Bereichen: Sicherheit, Fehler, Zuverlässigkeit, Konsistenz, Oberfläche und Bedienung. Offline, ohne Passwort, ändert nichts."
+        },
+        {
+          "icon": "preferences-system-windows",
+          "titel": "Testet die Oberfläche selbst",
+          "text": "Mit Ansage öffnet er Apps, misst Startzeit, Titelleiste, Lage und Lesbarkeit, prüft hell/dunkel und fotografiert alles."
+        },
+        {
+          "icon": "nordlicht-fehler-melden",
+          "titel": "Ein Klick zum Fehlerbericht",
+          "text": "Jeder Fund lässt sich mit „Melden …“ vorausgefüllt (samt Foto) über „Fehler melden“ einreichen – du prüfst und sendest selbst."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.12",
       "datum": "Dezember 2026",
       "titel": "Apps-Kachel und Programme – diesmal sicher",

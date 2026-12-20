@@ -27,7 +27,7 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.8.5.12-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.6-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
                                                               └─ optional ──▶  auf die SSD, neben macOS
 ```
 
@@ -87,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.8.5.12-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.8.5.12-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.6-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.6-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.8.5.12-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.6-amd64.iso.sha256
 ```
 
 ---
@@ -190,6 +190,27 @@ die GitHub-Seite **New issue** mit allem schon ausgefüllt; dort nur noch *Creat
   `~/Fehlerberichte/…` und werden auf GitHub einfach ins Textfeld gezogen.
 - **Ohne Internet oder GitHub-Konto:** *Nur speichern*; gespeicherte Berichte bietet das Fenster später
   zum Senden an. `nordlicht-fehler-melden --nur-text` zeigt die Systeminfos im Terminal.
+
+### 🧭 Lotse – der eingebaute Bug-Bot
+
+**Launchpad → Lotse** (oder `nordlicht-lotse`) prüft das System in ein bis drei Minuten auf
+**Sicherheit, Fehler, Zuverlässigkeit, Konsistenz, Oberfläche und Bedienung** – offline, ohne
+Passwort, ohne etwas zu ändern. Rund 45 Prüfungen, u. a.:
+
+- **Sicherheit:** Firewall an, offene Ports, sudo ohne Passwort, Verschlüsselung, offene Rechte,
+  private Schlüssel in Downloads/Schreibtisch (nur Dateiname und erste Zeile, Inhalt wird nie gelesen),
+  beschreibbare Systemdateien, Kernel-Schutz, Sicherheits-Updates
+- **Fehler & Zuverlässigkeit:** Systemprotokoll, Abstürze, Speicher-Engpässe, fehlgeschlagene Dienste,
+  Python-Abstürze, Syntaxfehler in Nordlicht-Skripten, kaputte Starter, Fenstermanager/Leiste/Dock
+- **Konsistenz:** Passen Fenster, Rahmen, Symbole, Mitteilungen, Leiste und GTK4-Apps zum Look (hell/dunkel)?
+  Dock-Einträge, App-Symbole, doppelt belegte Tastenkürzel
+- **Oberfläche (mit Ansage):** öffnet Dateien, Editor, Einstellungen, Willkommen, Looks, Terminal,
+  Launchpad und eine Mitteilung, misst Startzeit, Titelleiste, Lage auf dem Bildschirm, Hell/Dunkel,
+  Kontrast, Nähte und schwarze Flächen, fotografiert alles und schließt es wieder
+
+Der Bericht (HTML, Markdown, JSON, Fotos) bleibt in `~/Lotse-Berichte/`. Jeder Fund lässt sich mit
+**Melden …** über *Fehler melden* einreichen – Titel, Beschreibung, Schritte und Foto sind vorausgefüllt,
+du prüfst und sendest selbst. Im Terminal: `nordlicht-lotse --cli [--ui] [--nur sicherheit,ui]`.
 
 ### 📸 Bildschirmfoto & Aufnahme
 
@@ -549,7 +570,7 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.8.5.12-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.6-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
 **Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem

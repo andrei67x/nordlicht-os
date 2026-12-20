@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Lotse
+GenericName=Systemprüfung
+Comment=Prüft Nordlicht auf Sicherheit, Fehler, Oberfläche und Ungereimtheiten und schreibt einen Bericht
+Exec=nordlicht-lotse
+Icon=nordlicht-lotse
+Terminal=false
+Categories=System;Settings;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+Keywords=Prüfen;Test;Bug;Fehler;Sicherheit;Bericht;Diagnose;Bot;Lotse;
+StartupNotify=false
+StartupWMClass=nordlicht-lotse

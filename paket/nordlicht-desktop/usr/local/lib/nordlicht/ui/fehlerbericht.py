@@ -10,6 +10,9 @@ im Bericht-Ordner und werden auf GitHub einfach ins Textfeld gezogen.
 
 Aufruf:
   nordlicht-fehler-melden [--bereich NAME] [--titel TEXT] [--anhang DATEI]
+                          [--text TEXT] [--schritte TEXT] [--bild PNG]
+      --text/--schritte füllen „Was ist passiert?“ und „Nachstellen“ vor, --bild hängt ein
+      Bildschirmfoto an (z.B. vom Lotsen) – es muss vor dem Senden geprüft werden
   nordlicht-fehler-melden --nur-text      Systeminfos + Protokoll so ausgeben, wie sie gesendet würden
 """
 import datetime
@@ -342,7 +345,7 @@ def gui(args):
 
             self.inhalt.pack_start(nlui.abschnitt("So lässt es sich nachstellen (optional)"), False, False, 0)
             self.schritte, rahmen = self.textfeld(70)
-            self.schritte.get_buffer().set_text("1. \n2. \n3. ")
+            self.schritte.get_buffer().set_text(args.get("schritte") or "1. \n2. \n3. ")
             self.inhalt.pack_start(rahmen, False, False, 0)
 
             self.inhalt.pack_start(nlui.abschnitt("Anhängen"), False, False, 0)
@@ -393,6 +396,18 @@ def gui(args):
 
             self.info_md = self.log = None
             self.woerter = []
+            # vom Lotsen (oder anderen Programmen) vorausgefüllt – erst jetzt, das Fenster ist fertig gebaut
+            if args.get("text"):
+                self.was.get_buffer().set_text(args["text"])
+            if args.get("bild"):
+                try:
+                    self.bild = GdkPixbuf.Pixbuf.new_from_file(args["bild"])
+                except GLib.Error:
+                    self.bild = None
+                if self.bild is not None:
+                    self.bild_anzeigen(geprueft=False)
+                    self.foto_knopf.set_label("Neu aufnehmen")
+                    self.bearbeiten_knopf.show()
             self.pruefen()
             self.titel.grab_focus()
 
@@ -575,7 +590,7 @@ def main():
     args, rest = {}, sys.argv[1:]
     while rest:
         a = rest.pop(0)
-        if a in ("--bereich", "--titel", "--anhang") and rest:
+        if a in ("--bereich", "--titel", "--anhang", "--text", "--schritte", "--bild") and rest:
             args[a[2:]] = rest.pop(0)
         elif a == "--nur-text":
             args["nur_text"] = True
@@ -585,8 +600,9 @@ def main():
         else:
             print(f"Unbekannte Option: {a}", file=sys.stderr)
             return 2
-    if args.get("anhang") and not os.access(args["anhang"], os.R_OK):
-        args.pop("anhang")
+    for k in ("anhang", "bild"):
+        if args.get(k) and not os.access(args[k], os.R_OK):
+            args.pop(k)
     if args.get("nur_text"):
         w = private_woerter()
         print(schwaerzen(system_markdown(systeminfo()), w))

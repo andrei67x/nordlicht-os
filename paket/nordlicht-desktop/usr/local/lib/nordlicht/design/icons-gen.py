@@ -628,6 +628,23 @@ def m_kompass(k):
     return kachel(k, "#58b7ff", "#1d4fb8", s)
 
 
+def m_lotse(k):
+    """Lotse (Bug-Bot): weißes Steuerrad, unten rechts eine Lupe mit Haken – auf Tiefseeblau."""
+    weiss = k.lin([(0, "#ffffff"), (1, "#dbe8f5")])
+    speichen = ""
+    for w in range(0, 360, 45):
+        a = math.radians(w)
+        speichen += strich(f"M{60 + 9 * math.cos(a):.1f},{58 + 9 * math.sin(a):.1f} "
+                           f"L{60 + 38 * math.cos(a):.1f},{58 + 38 * math.sin(a):.1f}", "#ffffff", 6)
+        speichen += kreis(round(60 + 40 * math.cos(a), 1), round(58 + 40 * math.sin(a), 1), 5.5, weiss)
+    rad = kreis(60, 58, 28, "none", 'stroke="#ffffff" stroke-width="7"') + kreis(60, 58, 9, weiss)
+    s = gruppe(speichen + rad, f'filter="{k.schatten()}"')
+    lupe = gruppe(kreis(90, 90, 17, "#0e3a5c", 'stroke="#ffffff" stroke-width="5"')
+                  + strich("M102,102 L112,112", "#ffffff", 8)
+                  + strich("M82,90 L88,96 L99,84", "#7dffc9", 4.5), f'filter="{k.schatten()}"')
+    return kachel(k, "#3aa0d8", "#0b3b66", s + lupe)
+
+
 def m_schild(k, oben="#5ee39a", unten="#0d7a4a", zeichen="haken"):
     weiss = k.lin([(0, "#ffffff"), (1, "#e2f6ea")])
     s = gruppe(pfad("M64,24 L96,34 V60 C96,80 82,94 64,102 C46,94 32,80 32,60 V34Z", weiss), f'filter="{k.schatten()}"')
@@ -1139,6 +1156,7 @@ APPS = [
                                 "debian-logo", "xfce4-whiskermenu", "org.xfce.panel.whiskermenu", "org.xfce.panel.applicationsmenu"]),
     (m_kompass,                ["nordlicht-einrichtung"]),
     (m_fehlerbericht,          ["nordlicht-fehler-melden", "tools-report-bug", "bug-buddy"]),
+    (m_lotse,                  ["nordlicht-lotse"]),
     (m_kontor,                 ["nordlicht-kontor", "system-software-install", "org.gnome.Software", "gnome-software", "software-store"]),
     (m_aktualisieren,          ["nordlicht-aktualisieren", "system-software-update", "software-update-available", "update-manager"]),
     (m_palette,                ["nordlicht-looks", "preferences-desktop-theme", "org.xfce.settings.appearance", "preferences-desktop-color"]),
