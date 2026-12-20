@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# nordlicht-fehler-melden – Fehlerbericht als vorausgefülltes GitHub-Issue (siehe ui/fehlerbericht.py)
+exec python3 -I /usr/local/lib/nordlicht/ui/fehlerbericht.py "$@"

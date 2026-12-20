@@ -489,7 +489,8 @@ class Fenster(Gtk.Window):
             gitter.attach(w, 1, i, 1, 1)
         box.pack_start(gitter, False, False, 0)
         knoepfe = Gtk.Box(spacing=10, margin_top=18, halign=Gtk.Align.CENTER)
-        for text, befehl in (("Was ist neu", ["nordlicht-neuigkeiten"]), ("Nach Updates suchen …", ["nordlicht-aktualisieren"])):
+        for text, befehl in (("Was ist neu", ["nordlicht-neuigkeiten"]), ("Nach Updates suchen …", ["nordlicht-aktualisieren"]),
+                             ("Fehler melden …", ["nordlicht-fehler-melden"])):
             b = Gtk.Button(label=text)
             b.connect("clicked", lambda _b, c=befehl: (subprocess.Popen(c, start_new_session=True), self.close()))
             knoepfe.pack_start(b, False, False, 0)
@@ -589,6 +590,12 @@ class Fenster(Gtk.Window):
             nb.connect("clicked", self._neustart)
             knoepfe.pack_start(nb, False, False, 0)
         if rc not in (None, 0):
+            fb = Gtk.Button(label="Fehler melden …")
+            melden = ["nordlicht-fehler-melden", "--bereich", "Updates", "--titel", f"Update fehlgeschlagen (Code {rc})"]
+            if self.log:
+                melden += ["--anhang", str(self.log)]
+            fb.connect("clicked", lambda *_: subprocess.Popen(melden, start_new_session=True))
+            knoepfe.pack_start(fb, False, False, 0)
             wb = Gtk.Button(label="Erneut versuchen")
             wb.connect("clicked", self._erneut)
             knoepfe.pack_start(wb, False, False, 0)

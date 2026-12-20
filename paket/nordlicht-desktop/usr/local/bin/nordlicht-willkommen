@@ -107,6 +107,8 @@ class Willkommen(nlui.Fenster):
              lambda: self._weiter("nordlicht-anzeige")),
             ("nordlicht", "Über Nordlicht", "Version, Mac-Modell, Prozessor und Speicher", "",
              lambda: self._weiter("nordlicht-neuigkeiten", "--ueber")),
+            ("nordlicht-fehler-melden", "Fehler melden", "Etwas klappt nicht? Bericht mit Systeminfos an GitHub schicken", "",
+             lambda: self._weiter("nordlicht-fehler-melden")),
         ]
         for ic, titel, text, status, aktion in zeilen:
             rechts = nlui.pille(*status) if status else None

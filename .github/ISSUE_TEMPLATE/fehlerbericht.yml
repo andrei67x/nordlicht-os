@@ -1,0 +1,36 @@
+name: Fehlerbericht
+description: Etwas klappt in Nordlicht OS nicht? Am einfachsten direkt aus Nordlicht über „Fehler melden …“ im Systemmenü.
+title: "[Fehler] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Aus Nordlicht OS heraus (Systemmenü oben links → **Fehler melden …**) sind die Felder schon ausgefüllt.
+        Bildschirmfotos oder das ganze Protokoll einfach in ein Textfeld ziehen.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du gemacht, was ist passiert – und was hättest du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: So lässt es sich nachstellen
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: textarea
+    id: system
+    attributes:
+      label: System
+      description: Nordlicht-Version, Mac-Modell, Grafik … (füllt „Fehler melden“ automatisch aus)
+  - type: textarea
+    id: protokoll
+    attributes:
+      label: Protokoll
+      description: Warnungen und Fehler seit dem Start (Benutzer- und Rechnername, WLAN-Namen und Adressen sind unkenntlich gemacht)
+      render: text

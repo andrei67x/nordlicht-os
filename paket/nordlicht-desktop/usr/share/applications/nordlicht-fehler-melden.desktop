@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Fehler melden
+GenericName=Fehlerbericht
+Comment=Etwas klappt nicht? Bericht mit Systeminfos vorbereiten und auf GitHub einreichen
+Exec=nordlicht-fehler-melden
+Icon=nordlicht-fehler-melden
+Terminal=false
+Categories=System;Settings;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+Keywords=Fehler;Bug;Problem;Bericht;Melden;Support;Hilfe;GitHub;
+StartupNotify=false

@@ -27,7 +27,7 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.8.5.5-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.5.6-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
                                                               └─ optional ──▶  auf die SSD, neben macOS
 ```
 
@@ -87,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.8.5.5-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.8.5.5-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.5.6-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.5.6-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.8.5.5-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.5.6-amd64.iso.sha256
 ```
 
 ---
@@ -156,7 +156,7 @@ Wie bei macOS nach dem Auspacken führt ein Assistent im Vollbild Schritt für S
 ### Systemmenü & Apps
 
 Wie beim Mac: Das **Logo oben links** ist das Systemmenü – *Über Nordlicht* (Version, Mac-Modell,
-Prozessor, Speicher), Systemeinstellungen, Kontor, Updates, *Was ist neu*, Bildschirm sperren, Benutzer
+Prozessor, Speicher), Systemeinstellungen, Kontor, Updates, *Was ist neu*, *Fehler melden*, Bildschirm sperren, Benutzer
 wechseln, Abmelden, Ruhezustand, Neu starten und Ausschalten. Abmelden, Neu starten und Ausschalten fragen
 kurz nach (nach 60 Sekunden passiert es von selbst).
 
@@ -166,6 +166,23 @@ Enter startet den besten Treffer, Pfeiltasten wandern durchs Raster, Esc oder ei
 Rechtsklick auf eine App: *Im Dock behalten*. Das Launchpad bleibt nach dem Anmelden im Hintergrund geladen
 und geht deshalb sofort auf (`nordlicht-apps --beenden` beendet es).
 Dateien: `usr/share/nordlicht/systemmenue/` (Menü), `nordlicht-sitzung`, `nordlicht-neuigkeiten --ueber`, `nordlicht-apps`.
+
+### 🐞 Fehler melden
+
+Etwas klappt nicht? **Systemmenü → Fehler melden …** (auch im Willkommen-Fenster, unter *Über Nordlicht*
+und nach einem fehlgeschlagenen Update). Bereich wählen, kurz beschreiben – Nordlicht hängt Systeminfos
+(Version, Mac-Modell, Grafik, Bildschirm, Look) und die Warnungen seit dem Start an und öffnet im Browser
+die GitHub-Seite **New issue** mit allem schon ausgefüllt; dort nur noch *Create* klicken.
+
+- **Wohin:** als Issue ins Repo (`/usr/share/nordlicht/fehlerbericht.conf`, Formular
+  `.github/ISSUE_TEMPLATE/fehlerbericht.yml`, Label `bug`). Lesen geht von überall – im Browser unter
+  *Issues* oder in der GitHub-App; neue Berichte kommen als Benachrichtigung bzw. E-Mail.
+- **Datenschutz:** Issues sind öffentlich. Benutzer- und Rechnername, WLAN-Namen, E-Mail-, IP- und
+  MAC-Adressen werden vorher unkenntlich gemacht; die *Vorschau* zeigt genau, was gesendet wird.
+- **Bildschirmfoto & langes Protokoll:** passen nicht in einen Link – sie liegen im Bericht-Ordner
+  `~/Fehlerberichte/…` und werden auf GitHub einfach ins Textfeld gezogen.
+- **Ohne Internet oder GitHub-Konto:** *Nur speichern*; gespeicherte Berichte bietet das Fenster später
+  zum Senden an. `nordlicht-fehler-melden --nur-text` zeigt die Systeminfos im Terminal.
 
 ### Tastenkürzel
 | Kürzel | Aktion |
@@ -493,7 +510,7 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.8.5.5-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.5.6-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
 **Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem

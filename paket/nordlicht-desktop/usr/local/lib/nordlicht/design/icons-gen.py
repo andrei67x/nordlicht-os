@@ -794,6 +794,20 @@ def m_flieger(k, oben="#62c8ff", unten="#1677d4"):
     return kachel(k, oben, unten, s)
 
 
+def m_fehlerbericht(k):
+    """Fehler melden: weißer Käfer auf Korallrot."""
+    weiss = k.lin([(0, "#ffffff"), (1, "#ffe3de")])
+    rot = "#d43a4a"
+    beine = strich("M45,62 L33,56 M44,76 L30,76 M46,90 L35,97 M83,62 L95,56 M84,76 L98,76 M82,90 L93,97", "#ffffff", 5)
+    fuehler = strich("M58,37 Q54,27 46,24 M70,37 Q74,27 82,24", "#ffffff", 4)
+    koerper = pfad("M64,48 C80,48 86,62 86,76 C86,92 76,102 64,102 C52,102 42,92 42,76 C42,62 48,48 64,48Z", weiss)
+    kopf = kreis(64, 42, 10, weiss)
+    s = gruppe(beine + fuehler + koerper + kopf, f'filter="{k.schatten()}"')
+    s += strich("M64,54 V99", rot, 3) + kreis(54, 70, 4.5, rot) + kreis(74, 70, 4.5, rot) \
+        + kreis(53, 86, 3.8, rot) + kreis(75, 86, 3.8, rot)
+    return kachel(k, "#ff9a7a", "#d43a4a", s)
+
+
 def m_teilen(k):
     s = gruppe(rr(20, 40, 34, 52, 7, "#ffffff") + rr(74, 34, 34, 58, 7, "#ffffff"), f'filter="{k.schatten()}"')
     s += rr(24, 46, 26, 36, 3, "#d6f2ff") + rr(78, 40, 26, 42, 3, "#d6f2ff")
@@ -1124,6 +1138,7 @@ APPS = [
     (m_nordlicht,              ["nordlicht", "nordlicht-willkommen", "nordlicht-logo", "distributor-logo", "start-here",
                                 "debian-logo", "xfce4-whiskermenu", "org.xfce.panel.whiskermenu", "org.xfce.panel.applicationsmenu"]),
     (m_kompass,                ["nordlicht-einrichtung"]),
+    (m_fehlerbericht,          ["nordlicht-fehler-melden", "tools-report-bug", "bug-buddy"]),
     (m_kontor,                 ["nordlicht-kontor", "system-software-install", "org.gnome.Software", "gnome-software", "software-store"]),
     (m_aktualisieren,          ["nordlicht-aktualisieren", "system-software-update", "software-update-available", "update-manager"]),
     (m_palette,                ["nordlicht-looks", "preferences-desktop-theme", "org.xfce.settings.appearance", "preferences-desktop-color"]),

@@ -2,6 +2,34 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.6",
+      "datum": "Dezember 2026",
+      "titel": "Fehler melden",
+      "einleitung": "Etwas klappt nicht? Jetzt mit zwei Klicks melden – direkt aus Nordlicht.",
+      "punkte": [
+        {
+          "icon": "nordlicht-fehler-melden",
+          "titel": "Fehler melden",
+          "text": "Im Systemmenü oben links: kurz beschreiben, Nordlicht hängt Systeminfos an und bereitet den Bericht auf GitHub vor."
+        },
+        {
+          "icon": "dialog-password",
+          "titel": "Privates bleibt privat",
+          "text": "Benutzer- und Rechnername, WLAN-Namen und Adressen werden vor dem Senden unkenntlich gemacht. Die Vorschau zeigt alles."
+        },
+        {
+          "icon": "camera-photo",
+          "titel": "Mit Bildschirmfoto",
+          "text": "Ein Klick nimmt den Bildschirm auf – das Bild landet im Bericht-Ordner zum Anhängen."
+        },
+        {
+          "icon": "nordlicht-aktualisieren",
+          "titel": "Auch nach Updates",
+          "text": "Klappt ein Update nicht, meldest du es mit einem Klick – samt Update-Protokoll."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.5",
       "datum": "Dezember 2026",
       "titel": "Fehlerjagd",
