@@ -102,4 +102,7 @@ programme() {
   grep -q "^$uri " "$bm"
 }
 [[ -f "$st/programme-ok" ]] || { programme && touch "$st/programme-ok"; }
+
+# --- Claude Desktop mit dem Schlüsselbund starten (siehe claude-starter) ---
+[[ -x /usr/local/lib/nordlicht/claude-starter ]] && /usr/local/lib/nordlicht/claude-starter
 exit 0

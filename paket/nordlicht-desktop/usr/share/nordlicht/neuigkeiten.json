@@ -2,6 +2,19 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.6.3",
+      "datum": "Dezember 2026",
+      "titel": "Claude nutzt den Schlüsselbund",
+      "einleitung": "Kein Hinweis mehr zum Passwortspeicher in der Claude-App.",
+      "punkte": [
+        {
+          "icon": "claude-desktop",
+          "titel": "Claude Desktop mit Schlüsselbund",
+          "text": "Unter XFCE erkannte die App den GNOME-Schlüsselbund nicht von selbst. Nordlicht startet sie jetzt immer mit --password-store=gnome-libsecret – über Launchpad, Dock, Menü und Terminal. SSH-Passwörter, Umgebungsvariablen und Erweiterungs-Geheimnisse liegen damit verschlüsselt."
+        }
+      ]
+    },
+    {
       "version": "0.8.6.2",
       "datum": "Dezember 2026",
       "titel": "Lotse kennt die Uhrzeit",

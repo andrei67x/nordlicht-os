@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# claude-starter – Starter der Claude-App (Paket claude-desktop) auf die Nordlicht-Hülle umbiegen.
+#
+# Die Starter des Pakets bekommen eine eigene Kopie in ~/.local/share/applications, die über
+# /usr/local/bin/claude-desktop startet (--password-store=gnome-libsecret, Begründung dort).
+# Idempotent: neu erzeugt, sobald das Paket einen neueren Starter mitbringt. Eigene Kopien des
+# Nutzers (ohne X-Nordlicht-Huelle) bleiben unangetastet.
+# Läuft über sitzung-pruefen (Anmeldung, nach Updates) und direkt nach der Installation im Kontor.
+for quelle in /usr/share/applications/*.desktop; do
+  [[ -f "$quelle" ]] || continue
+  grep -qE '^(Exec|TryExec)=("?[^ ]*/)?claude-desktop([" ]|$)' "$quelle" || continue
+  ziel="$HOME/.local/share/applications/${quelle##*/}"
+  if [[ -f "$ziel" ]]; then
+    grep -q '^X-Nordlicht-Huelle=' "$ziel" || continue   # eigene Kopie des Nutzers
+    [[ "$ziel" -nt "$quelle" ]] && continue              # schon aktuell
+  fi
+  mkdir -p "${ziel%/*}"
+  sed -E -e 's#^(Exec|TryExec)=("?)([^ "]*/)?claude-desktop([" ]|$)#\1=\2/usr/local/bin/claude-desktop\4#' \
+      -e '0,/^\[Desktop Entry\]/s##[Desktop Entry]\nX-Nordlicht-Huelle=Startet mit --password-store=gnome-libsecret#' \
+      "$quelle" > "$ziel.neu" && mv "$ziel.neu" "$ziel"
+done
+# Ins Dock gezogenes Claude zeigt auf den Starter des Pakets – auf die eigene Kopie umstellen
+for item in "$HOME"/.config/plank/dock1/launchers/*.dockitem; do
+  [[ -f "$item" ]] || continue
+  name="$(sed -n 's#^Launcher=file:///usr/share/applications/##p' "$item")"
+  if [[ -n "$name" && -f "$HOME/.local/share/applications/$name" ]] \
+     && grep -q '^X-Nordlicht-Huelle=' "$HOME/.local/share/applications/$name"; then
+    sed -i "s#^Launcher=file:///usr/share/applications/$name\$#Launcher=file://$HOME/.local/share/applications/$name#" "$item"
+  fi
+done
+command -v update-desktop-database >/dev/null && update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null
+exit 0

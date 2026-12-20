@@ -126,6 +126,10 @@ else
   echo "Tipp: Internetverbindung prüfen und das Kontor nochmal starten."
 fi
 if [[ $DESKTOP -eq 1 ]]; then
+  # Starter gleich auf die Nordlicht-Hülle umbiegen (Schlüsselbund als Passwortspeicher)
+  if [[ -n "${SUDO_USER:-}" && -x /usr/local/lib/nordlicht/claude-starter ]]; then
+    sudo -u "$SUDO_USER" -H /usr/local/lib/nordlicht/claude-starter >/dev/null 2>&1 || true
+  fi
   echo "Claude: Über die Apps-Kachel im Dock (»Claude«) starten und anmelden. Beim ersten Start fragt der"
   echo "Schlüsselbund nach einem Passwort – dort sicher gespeichert bleibt deine Anmeldung."
 fi

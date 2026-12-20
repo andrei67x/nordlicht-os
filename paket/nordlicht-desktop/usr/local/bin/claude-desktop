@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# claude-desktop – Nordlicht-Hülle um die offizielle Claude-App (Paket claude-desktop von Anthropic).
+#
+# Startet sie mit dem GNOME-Schlüsselbund als Passwortspeicher (--password-store=gnome-libsecret).
+# Unter XFCE erkennt die App ihn nicht von selbst: dann speichert sie keine SSH-Passwörter oder
+# Umgebungsvariablen und legt Geheimnisse von Erweiterungen unverschlüsselt ab (Hinweis der App).
+# Liegt in /usr/local/bin und kommt damit im PATH vor /usr/bin – auch Terminal-Starts sind abgedeckt.
+# Eine eigene --password-store=…-Angabe gewinnt.
+selbst="$(readlink -f "$0")"
+echt=""
+IFS=: read -ra wege <<<"${PATH:-/usr/local/bin:/usr/bin:/bin}"
+for d in "${wege[@]}" /usr/bin /opt/Claude /usr/lib/claude-desktop; do
+  k="$d/claude-desktop"
+  if [[ -x "$k" && "$(readlink -f "$k")" != "$selbst" ]]; then echt="$k"; break; fi
+done
+if [[ -z "$echt" ]]; then
+  echo "Claude Desktop ist nicht installiert – im Kontor unter „KI“ installieren." >&2
+  exit 127
+fi
+for a in "$@"; do
+  [[ "$a" == --password-store=* ]] && exec "$echt" "$@"
+done
+exec "$echt" --password-store=gnome-libsecret "$@"

@@ -454,6 +454,9 @@ Im Kontor gibt es unter „KI · nicht Open Source“ die **offiziellen** Anthro
 Installiert wird aus den offiziellen apt-Paketquellen von Anthropic (`downloads.claude.ai`), genau wie in der
 [Doku](https://code.claude.com/docs/en/desktop-linux) beschrieben. Updates kommen danach mit `sudo apt update && sudo apt upgrade`.
 Der Signaturschlüssel liegt geprüft im Image (Fingerprint `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE`).
+Nordlicht startet Claude Desktop immer mit dem GNOME-Schlüsselbund als Passwortspeicher
+(`--password-store=gnome-libsecret`, Hülle `/usr/local/bin/claude-desktop`) – unter XFCE erkennt die App ihn
+nicht von selbst.
 
 ---
 
