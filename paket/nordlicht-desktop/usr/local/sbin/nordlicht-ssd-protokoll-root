@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# nordlicht-ssd-protokoll-root ZIELDATEI BENUTZER – vom Stick aus nachsehen, warum die SSD-Installation
+# nicht startet: entsperrt sie (fragt nach dem Passwort), liest die Startprotokolle und schreibt sie in
+# ZIELDATEI. Schaltet außerdem das dauerhafte Protokoll ein, falls es noch fehlt.
+# Aufruf über nordlicht-ssd-protokoll (Terminal, hängt das Ergebnis an „Fehler melden“).
+set -uo pipefail
+[[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten."; exit 1; }
+ZIEL="${1:?Zieldatei fehlt}"; BENUTZER="${2:-}"
+MAP=nordlicht-ssd-pruefen
+MNT=/run/nordlicht-ssd-pruefen
+
+aufraeumen() {
+  umount "$MNT" 2>/dev/null; rmdir "$MNT" 2>/dev/null
+  cryptsetup close "$MAP" 2>/dev/null
+}
+trap aufraeumen EXIT
+
+[[ -d /run/live/medium ]] || { echo "Das geht nur vom Nordlicht-Stick aus (nicht aus der SSD-Installation selbst)."; exit 1; }
+teil="$(blkid -t LABEL=nordlicht-root -o device 2>/dev/null | head -1)"
+[[ -z "$teil" ]] && teil="$(blkid -t TYPE=crypto_LUKS -o device 2>/dev/null | grep -E '^/dev/nvme|^/dev/sd' | head -1)"
+[[ -n "$teil" ]] || { echo "Keine verschlüsselte Nordlicht-Partition auf der SSD gefunden."; exit 1; }
+echo "Nordlicht auf der SSD: $teil"
+echo "Bitte das Passwort der SSD-Installation eingeben:"
+cryptsetup open "$teil" "$MAP" || { echo "Entsperren hat nicht geklappt."; exit 1; }
+mkdir -p "$MNT"
+mount "/dev/mapper/$MAP" "$MNT" || { echo "Einhängen hat nicht geklappt."; exit 1; }
+
+{
+  echo "# SSD-Startprotokoll – $(date '+%d.%m.%Y %H:%M') – vom Stick gelesen"
+  echo "## System"
+  cat "$MNT/etc/nordlicht-release" 2>/dev/null
+  echo "Paket: $(chroot "$MNT" dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"
+  echo "Kernel: $(chroot "$MNT" dpkg-query -W -f='${Package} ${Version}\n' 'linux-image-*' 2>/dev/null | grep -v '^linux-image-[a-z]*$' | tr '\n' ' ')"
+  echo "Einrichtung: $( [[ -f $MNT/etc/nordlicht/einrichtung-aktiv ]] && echo 'erster Start (Assistent) steht noch aus' || echo 'abgeschlossen')"
+  if [[ -d "$MNT/var/log/journal" ]] && ls "$MNT/var/log/journal"/*/ >/dev/null 2>&1; then
+    echo; echo "## Starts"
+    journalctl -D "$MNT/var/log/journal" --list-boots --no-pager 2>/dev/null | tail -5
+    # -b 0 = der zuletzt aufgezeichnete Start der SSD (nicht der laufende Stick)
+    echo; echo "## Letzter Start – Warnungen und Fehler"
+    journalctl -D "$MNT/var/log/journal" -b 0 -p warning -o short-monotonic --no-pager 2>/dev/null | tail -200
+    echo; echo "## Letzter Start – die letzten 80 Zeilen"
+    journalctl -D "$MNT/var/log/journal" -b 0 -o short-monotonic --no-pager 2>/dev/null | tail -80
+  else
+    echo; echo "## Kein dauerhaftes Protokoll"
+    echo "Die SSD hat noch kein gespeichertes Startprotokoll – ist jetzt eingeschaltet."
+    mkdir -p "$MNT/var/log/journal"
+    chroot "$MNT" systemd-tmpfiles --create --prefix /var/log/journal >/dev/null 2>&1 || true
+  fi
+  for f in "$MNT"/var/log/lightdm/lightdm.log "$MNT"/var/log/Xorg.0.log "$MNT"/var/log/lightdm/x-0.log; do
+    [[ -f "$f" ]] || continue
+    echo; echo "## ${f#"$MNT"} (letzte Zeilen)"
+    grep -vE '^\s*$' "$f" | tail -40
+  done
+} > "$ZIEL" 2>&1
+[[ -n "$BENUTZER" ]] && chown "$BENUTZER:" "$ZIEL" 2>/dev/null
+echo "Gespeichert: $ZIEL"

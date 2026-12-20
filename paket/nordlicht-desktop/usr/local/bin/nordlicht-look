@@ -147,7 +147,8 @@ desktop_schrift() {
 }
 
 # ----------------------------------------------- Hell / Dunkel / Automatisch ---
-modus() { local m; m="$(cat "$MODUS_DATEI" 2>/dev/null)"; [[ "$m" =~ ^(hell|dunkel|auto)$ ]] && echo "$m" || echo hell; }
+# Standard ist dunkel (passend zu Leiste, Dock und Widgets); hell/auto wählt man unter Looks
+modus() { local m; m="$(cat "$MODUS_DATEI" 2>/dev/null)"; [[ "$m" =~ ^(hell|dunkel|auto)$ ]] && echo "$m" || echo dunkel; }
 modus_text() { case "$(modus)" in dunkel) echo dunkel ;; auto) echo "automatisch" ;; *) echo hell ;; esac; }
 
 ist_nacht() {   # Sonnenzeiten aus dem Wetter-Widget, sonst Hamburger Mittelwerte je Monat
@@ -224,7 +225,14 @@ anwenden() {
   else
     xq -c xfce4-panel -p /panels/panel-1/background-style -n -t uint -s 0
   fi
-  xq -c xfce4-panel -p /panels/dark-mode -n -t bool -s "${L[PANEL_DUNKEL]:-false}"
+  # Menüs, Kalender, Lautstärke, Netzwerk & Mitteilungen folgen dem Fenster-Modus (hell/dunkel) –
+  # die Farbe der Leiste selbst kommt aus PANEL_FARBE bzw. dem Theme
+  xq -c xfce4-panel -p /panels/dark-mode -n -t bool -s "${L[DUNKEL]:-false}"
+  if [[ "${L[DUNKEL]:-false}" == true ]]; then
+    xq -c xfce4-notifyd -p /theme -n -t string -s Nordlicht-Dunkel
+  else
+    xq -c xfce4-notifyd -p /theme -n -t string -s Nordlicht-Hell
+  fi
   if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then
     (/usr/local/lib/nordlicht/panel-neustart 5 >/dev/null 2>&1 &)
   fi
@@ -411,10 +419,17 @@ case "${1:-}" in
                    if [[ "$a" == nacht ]]; then anwenden nacht >/dev/null; exit 0; fi
                    f="$(datei_fuer "$a")"; [[ -n "$f" ]] || exit 0
                    lies_look "$f"
-                   if [[ -n "${L[DUNKEL_VARIANTE]}" && "$(modus)" == auto ]]; then
+                   # hell/dunkel/auto: stimmt das angewendete Theme noch? (Standard ist seit 0.8.5.9 dunkel)
+                   dunkel="${L[DUNKEL]:-false}"
+                   if [[ -n "${L[DUNKEL_VARIANTE]}" ]]; then
                      [[ "$(cat "$PHASE_DATEI" 2>/dev/null)" == "$a:$(phase)" ]] || anwenden "$a" >/dev/null
-                     auto_wache_starten
+                     [[ "$(modus)" == auto ]] && auto_wache_starten
+                     [[ "$(phase)" == dunkel ]] && dunkel=true
                    fi
+                   # Menüs der Leiste und Mitteilungen passend zum Fenster-Modus
+                   xq -c xfce4-panel -p /panels/dark-mode -n -t bool -s "$dunkel"
+                   if [[ "$dunkel" == true ]]; then xq -c xfce4-notifyd -p /theme -n -t string -s Nordlicht-Dunkel
+                   else xq -c xfce4-notifyd -p /theme -n -t string -s Nordlicht-Hell; fi
                    if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then (/usr/local/lib/nordlicht/panel-neustart 5 >/dev/null 2>&1 &); fi
                    desktop_schrift
                    # Terminalfarben des Looks, falls noch nie gesetzt (frischer Stick, Standard-Look)

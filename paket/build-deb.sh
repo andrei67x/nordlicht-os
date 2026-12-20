@@ -234,9 +234,9 @@ if [ "$1" = configure ]; then
     systemctl reload-or-restart nordlicht-firewall.service >/dev/null 2>&1 || true
     /usr/local/sbin/nordlicht-haerten >/dev/null 2>&1 || true
     nmcli general reload conf >/dev/null 2>&1 || true
-    # 0.8.5.5: T2-Tastatur bei der Passwortabfrage – initramfs einmalig neu bauen
+    # 0.8.5.5/0.8.5.9: T2-Tastatur und Grafiktreiber im initramfs – einmalig neu bauen
     # (auf dem Stick legt der Hook zz-nordlicht-boot es danach auf die Boot-Partition)
-    if [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.8.5.5 && command -v update-initramfs >/dev/null; then
+    if [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.8.5.9 && command -v update-initramfs >/dev/null; then
       echo "Nordlicht: Startdateien (initramfs) werden neu erzeugt …"
       update-initramfs -u -k all >/dev/null 2>&1 || echo "Nordlicht: initramfs konnte nicht neu erzeugt werden." >&2
     fi

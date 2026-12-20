@@ -181,6 +181,21 @@ Print|nordlicht-foto --bereich --bearbeiten
 K
 fi
 
+# --- Einmalig (0.8.5.9): „Programme“ in der Seitenleiste von Thunar (wie beim Mac) ---
+if [[ ! -f "$STATE/programme-0859" ]]; then
+  touch "$STATE/programme-0859"
+  nordlicht-apps --programme >/dev/null 2>&1
+  ordner="$HOME/.local/share/nordlicht/Programme"
+  if [[ -d "$ordner" ]]; then
+    bm="$HOME/.config/gtk-3.0/bookmarks"
+    mkdir -p "${bm%/*}"
+    uri="file://${ordner// /%20}"
+    if ! grep -q "^$uri " "$bm" 2>/dev/null; then
+      { printf '%s Programme\n' "$uri"; cat "$bm" 2>/dev/null || true; } > "$bm.neu" && mv "$bm.neu" "$bm"
+    fi
+  fi
+fi
+
 # Menüleiste erst neu starten, wenn sie läuft (sonst: „Leiste konnte nicht neu gestartet werden“)
 (( panel_neu )) && (/usr/local/lib/nordlicht/panel-neustart >/dev/null 2>&1 &)
 exit 0

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Nordlicht OS: Grafiktreiber schon im initramfs – wie auf dem Stick.
+# Ohne sie übernimmt die Grafikkarte erst spät (aus dem System heraus); auf manchen Macs
+# (Umschaltung Intel/AMD über apple-gmux) blieb das Bild nach der Passwortabfrage stehen.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+for m in apple-gmux apple_gmux i915 amdgpu radeon; do
+  manual_add_modules "$m" 2>/dev/null || true
+done
+exit 0

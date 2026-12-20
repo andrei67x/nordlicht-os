@@ -1,0 +1,21 @@
+/* Nordlicht OS – Mitteilungen im dunklen Modus (xfce4-notifyd, Thema „Nordlicht-Dunkel“).
+   Passt zu Menüleiste, Dock und Widgets; nordlicht-look schaltet zwischen Hell und Dunkel um. */
+#XfceNotifyWindow {
+    background-color: rgba(16, 33, 54, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: inset 3px 0 #5aa6ea;
+}
+#XfceNotifyWindow:hover { border-color: rgba(90, 166, 234, 0.55); }
+#XfceNotifyWindow label, #XfceNotifyWindow image { color: #eef3f9; }
+#XfceNotifyWindow label#summary { font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 700; font-size: 11pt; }
+#XfceNotifyWindow label#body { color: rgba(230, 238, 247, 0.86); }
+#XfceNotifyWindow button {
+    background-image: none; background-color: rgba(255, 255, 255, 0.10); color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; box-shadow: none; padding: 4px 12px;
+}
+#XfceNotifyWindow button label { color: #ffffff; font-weight: 600; }
+#XfceNotifyWindow button:hover { background-color: #3a86c8; border-color: #3a86c8; }
+#XfceNotifyWindow progressbar trough { background-color: rgba(255, 255, 255, 0.12); border-radius: 6px; min-height: 6px; }
+#XfceNotifyWindow progressbar progress { background-color: #5aa6ea; border-radius: 6px; min-height: 6px; }

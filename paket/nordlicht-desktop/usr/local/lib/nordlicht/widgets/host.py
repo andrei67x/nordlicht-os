@@ -138,7 +138,7 @@ class Look:
 
     def laden(self):
         lid = (CONF_DIR / "look").read_text().strip() if (CONF_DIR / "look").exists() else "hanse"
-        modus = (CONF_DIR / "look-modus").read_text().strip() if (CONF_DIR / "look-modus").exists() else ""
+        modus = (CONF_DIR / "look-modus").read_text().strip() if (CONF_DIR / "look-modus").exists() else "dunkel"
         datei = None
         for d in LOOKS:
             if (d / f"{lid}.look").exists():

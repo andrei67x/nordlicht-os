@@ -101,7 +101,7 @@ nordlicht-look --stil >/dev/null 2>&1
 
 # --- Begrüßung ------------------------------------------------------------
 # Mit Persistenz: Willkommen-Fenster genau einmal (allererster Start), danach nie
-# wieder von selbst – nur über das ⓘ im Dock oder das Menü.
+# wieder von selbst – nur über das N-Symbol im Dock oder das Menü.
 # Ohne Persistenz kann sich Nordlicht nichts merken: dann nur ein kurzer Hinweis.
 # Fest installiert (z.B. auf der SSD) speichert Nordlicht ohnehin alles
 persist_on() { [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" || ( ! -d /run/live/medium && -f /etc/nordlicht/installiert ) ]]; }
@@ -120,7 +120,7 @@ if ! persist_on; then
   [[ -f "$STATE/hinweis-gezeigt" ]] && exit 0   # pro Sitzung nur einmal (z.B. nach Ab-/Anmelden)
   touch "$STATE/hinweis-gezeigt"
   antwort="$(notify-send -i nordlicht -t 15000 -A oeffnen="Willkommen öffnen" "Moin! ⚓" \
-    "Nordlicht läuft ohne Persistenz – Änderungen sind nach dem Neustart weg. Erste Schritte: ⓘ im Dock." 2>/dev/null)"
+    "Nordlicht läuft ohne Persistenz – Änderungen sind nach dem Neustart weg. Erste Schritte zeigt „Willkommen“ (N-Symbol im Dock)." 2>/dev/null)"
   [[ "$antwort" == oeffnen ]] && exec /usr/local/bin/nordlicht-willkommen
   exit 0
 fi

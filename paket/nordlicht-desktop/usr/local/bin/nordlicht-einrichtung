@@ -257,7 +257,7 @@ class Assistent(Gtk.Window):
         super().__init__(title="Nordlicht einrichten")
         self.set_icon_name("nordlicht")
         self.wahl = {"sprache": "de_DE.UTF-8", "tastatur": "de-mac", "tippen": True, "natuerlich": True,
-                     "tempo": 0.2, "look": "hanse", "modus": "auto", "auto_updates": True,
+                     "tempo": 0.2, "look": "hanse", "modus": "dunkel", "auto_updates": True,
                      "widgets": True, "ort": "Hamburg", "apps": set(), "pw_ohne": False, "sperre": True}
         self.aktuelle_tastatur = self._aktuelle_tastatur()
         self.wahl["tastatur"] = self.aktuelle_tastatur
@@ -821,7 +821,7 @@ class Assistent(Gtk.Window):
         lab = Gtk.Label(label=t("modus"), xalign=0)
         lab.get_style_context().add_class("text")
         self.modus_combo = Gtk.ComboBoxText()
-        for mid, key in (("auto", "modus_auto"), ("hell", "modus_hell"), ("dunkel", "modus_dunkel")):
+        for mid, key in (("dunkel", "modus_dunkel"), ("auto", "modus_auto"), ("hell", "modus_hell")):
             self.modus_combo.append(mid, t(key))
         self.modus_combo.set_active_id(self.wahl["modus"])
         self.modus_combo.connect("changed", lambda c: self.wahl.__setitem__("modus", c.get_active_id()))

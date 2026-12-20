@@ -1,0 +1,21 @@
+/* Nordlicht OS – Mitteilungen im hellen Modus (xfce4-notifyd, Thema „Nordlicht-Hell“). */
+#XfceNotifyWindow {
+    background-color: rgba(255, 255, 255, 0.98);
+    border: 1px solid rgba(18, 43, 69, 0.14);
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: inset 3px 0 #1f5f99;
+}
+#XfceNotifyWindow:hover { border-color: rgba(31, 95, 153, 0.45); }
+#XfceNotifyWindow label, #XfceNotifyWindow image { color: #122b45; }
+#XfceNotifyWindow label#summary { font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 700; font-size: 11pt; }
+#XfceNotifyWindow label#body { color: #3b5068; }
+#XfceNotifyWindow button {
+    background-image: none; background-color: #eef3f8; color: #122b45;
+    border: 1px solid rgba(18, 43, 69, 0.16); border-radius: 10px; box-shadow: none; padding: 4px 12px;
+}
+#XfceNotifyWindow button label { color: #122b45; font-weight: 600; }
+#XfceNotifyWindow button:hover { background-color: #1f5f99; border-color: #1f5f99; }
+#XfceNotifyWindow button:hover label { color: #ffffff; }
+#XfceNotifyWindow progressbar trough { background-color: rgba(18, 43, 69, 0.10); border-radius: 6px; min-height: 6px; }
+#XfceNotifyWindow progressbar progress { background-color: #1f5f99; border-radius: 6px; min-height: 6px; }

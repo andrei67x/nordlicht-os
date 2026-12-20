@@ -2,6 +2,44 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.9",
+      "datum": "Dezember 2026",
+      "titel": "Dunkel, einheitlich, startklar",
+      "einleitung": "Ein einheitlicher Look in hell und dunkel, ein Launchpad, das wieder startet, und Hilfe, wenn die Mac-SSD nicht hochfährt.",
+      "punkte": [
+        {
+          "icon": "preferences-desktop-theme",
+          "titel": "Dunkel als Standard",
+          "text": "Fenster, Menüs, Popups und Mitteilungen folgen jetzt alle demselben Modus – hell oder dunkel. Umschalten geht in „Aussehen“."
+        },
+        {
+          "icon": "nordlicht-apps",
+          "titel": "Launchpad startet wieder",
+          "text": "Ein Klick auf eine App schloss das Launchpad, bevor sie starten konnte. Behoben."
+        },
+        {
+          "icon": "folder",
+          "titel": "„Programme“ im Dateimanager",
+          "text": "Wie beim Mac: alle Apps in der Seitenleiste von Thunar, mit Namen und Symbol – Doppelklick startet sie."
+        },
+        {
+          "icon": "drive-harddisk",
+          "titel": "Mac-SSD startet zuverlässiger",
+          "text": "Grafiktreiber (AMD, Intel, Umschaltung) sind schon beim Entsperren an Bord, wie auf dem Stick. Startprotokolle bleiben gespeichert."
+        },
+        {
+          "icon": "network-wireless",
+          "titel": "WLAN auf T2-Macs",
+          "text": "Der Installer holt die WLAN-Firmware gleich aus macOS. Klappt das nicht: Willkommen → WLAN- & Bluetooth-Firmware."
+        },
+        {
+          "icon": "nordlicht-fehler-melden",
+          "titel": "SSD-Protokoll",
+          "text": "Startet die SSD nicht? Vom Stick aus „Willkommen → SSD-Installation startet nicht?“ – liest das Startprotokoll und hängt es an einen Fehlerbericht."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.8",
       "datum": "Dezember 2026",
       "titel": "Verpixeln vor dem Melden",

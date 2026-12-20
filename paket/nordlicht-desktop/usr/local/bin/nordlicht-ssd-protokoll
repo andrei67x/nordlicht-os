@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# nordlicht-ssd-protokoll – startet die SSD-Installation nicht? Vom Stick aus die Startprotokolle der
+# SSD lesen und gleich als Fehlerbericht vorbereiten (Benutzer-/Rechnernamen werden dort geschwärzt).
+if [[ ! -t 0 ]]; then
+  exec xfce4-terminal --title="SSD-Startprotokoll" --hold -x "$0" "$@"
+fi
+datei="$HOME/SSD-Startprotokoll-$(date +%Y%m%d-%H%M).txt"
+echo "Nordlicht liest jetzt die Startprotokolle deiner SSD-Installation."
+sudo /usr/local/sbin/nordlicht-ssd-protokoll-root "$datei" "$(id -un)" || exit 1
+if [[ -s "$datei" ]]; then
+  echo
+  echo "Fertig. Der Fehlerbericht öffnet sich gleich mit dem Protokoll als Anhang."
+  (setsid nordlicht-fehler-melden --bereich "Installation & SSD" --titel "SSD-Installation startet nicht" \
+     --anhang "$datei" >/dev/null 2>&1 &)
+fi

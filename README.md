@@ -27,7 +27,7 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.8.5.8-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.5.9-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
                                                               └─ optional ──▶  auf die SSD, neben macOS
 ```
 
@@ -87,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.8.5.8-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.8.5.8-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.5.9-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.5.9-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.8.5.8-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.5.9-amd64.iso.sha256
 ```
 
 ---
@@ -165,6 +165,8 @@ Alle Apps als Raster über dem verschwommenen Desktop, darüber Suche und Katego
 Enter startet den besten Treffer, Pfeiltasten wandern durchs Raster, Esc oder ein Klick daneben schließt.
 Rechtsklick auf eine App: *Im Dock behalten*. Das Launchpad bleibt nach dem Anmelden im Hintergrund geladen
 und geht deshalb sofort auf (`nordlicht-apps --beenden` beendet es).
+Wie beim Mac gibt es im Dateimanager links den Ordner **Programme** mit allen Apps (Doppelklick startet;
+`nordlicht-apps --programme` frischt ihn auf).
 Dateien: `usr/share/nordlicht/systemmenue/` (Menü), `nordlicht-sitzung`, `nordlicht-neuigkeiten --ueber`, `nordlicht-apps`.
 
 ### 🐞 Fehler melden
@@ -247,6 +249,15 @@ Beim Einschalten wählst du mit gedrückter **⌥ (Option)**-Taste; ohne ⌥ sta
 [Einrichtungsassistent](#-einrichtungsassistent): Dort legst du dein Konto an und wählst Sprache,
 Tastatur, WLAN, Look und Apps. Mitgenommene Dateien vom Stick landen in diesem Konto.
 
+Auf T2-Macs holt der Installer die **WLAN-/Bluetooth-Firmware** gleich aus macOS (die gibt es nur dort).
+Klappt das nicht, später *Willkommen → WLAN- & Bluetooth-Firmware holen*.
+
+**Startet die SSD nicht** (z.B. bleibt das Bild nach dem Passwort stehen)? Gib ihr ein, zwei Minuten.
+Hilft das nicht: vom Stick starten → *Willkommen → SSD-Installation startet nicht?*
+(`nordlicht-ssd-protokoll`). Das entsperrt die SSD kurz, liest das Startprotokoll des letzten Versuchs
+und hängt es an einen [Fehlerbericht](#-fehler-melden). Wer selbst schauen will: im GRUB-Menü **e** drücken,
+in der `linux`-Zeile `quiet` löschen und mit **F10** starten – dann sieht man, wo es hängt.
+
 **So bleibt macOS sicher:**
 - Der Installer nimmt **nur** die Partition namens `NORDLICHT` (FAT/ExFAT, mind. 20 GB, interne SSD).
   APFS-Container, die macOS-EFI-Partition und USB-Laufwerke rührt er nicht an.
@@ -273,6 +284,8 @@ Tastatur, WLAN, Look und Apps. Mitgenommene Dateien vom Stick landen in diesem K
 
 Ein **Look** schaltet mit einem Klick alles zusammen um: Fenster-Theme, Fensterleisten, Icons, Schrift, Menüleiste, Dock, Hintergrund, Terminalfarben und Hell/Dunkel für GTK4-Apps (z.B. App-Store).
 Öffnen: Apps-Kachel im Dock → **Nordlicht Looks**, oder im Willkommen-Fenster „🎨 Look wechseln“.
+
+**Standard ist dunkel.** Menüs, Popups und Mitteilungen folgen immer dem Modus der Fenster – hell oder dunkel, nie gemischt.
 
 | Look | Stil |
 |---|---|
@@ -534,7 +547,7 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.8.5.8-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.5.9-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
 **Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem

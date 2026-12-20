@@ -61,9 +61,9 @@ def aktiv():
 def modus():
     try:
         m = (STATE / "look-modus").read_text().strip()
-        return m if m in ("hell", "dunkel", "auto") else "hell"
+        return m if m in ("hell", "dunkel", "auto") else "dunkel"
     except OSError:
-        return "hell"
+        return "dunkel"
 
 
 class Looks(nlui.Fenster):

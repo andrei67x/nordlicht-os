@@ -4,6 +4,7 @@
 #   nordlicht-apps             öffnen bzw. wieder schließen (Apps-Kachel im Dock, ⌘ + Leertaste)
 #   nordlicht-apps --vorladen  nur im Hintergrund starten (beim Anmelden), nichts zeigen
 #   nordlicht-apps --beenden   Hintergrund-Prozess beenden
+#   nordlicht-apps --programme Ordner „Programme“ (für die Seitenleiste von Thunar) auffrischen
 #
 # Tippen sucht sofort (Name, Beschreibung, Stichwörter), Enter startet den ersten Treffer,
 # Pfeiltasten wandern durchs Raster, Esc oder ein Klick daneben schließt.
@@ -25,6 +26,42 @@ from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk, Pango  # noqa:
 
 APP_ID = "org.nordlicht.Apps"
 DOCK = Path.home() / ".config" / "plank" / "dock1" / "launchers"
+PROGRAMME = Path.home() / ".local" / "share" / "nordlicht" / "Programme"
+
+
+def programme_ordner(infos=None):
+    """Ordner mit allen Apps – wie „Programme“ beim Mac (Lesezeichen in der Seitenleiste von Thunar).
+    Thunar zeigt Namen und Symbol einer .desktop-Datei nur, wenn sie ausführbar und als vertrauenswürdig
+    markiert ist (Prüfsumme in den gvfs-Metadaten) – Verknüpfungen reichen dafür nicht. Deshalb liegen
+    hier Kopien; das Launchpad frischt sie auf, sobald Apps dazukommen oder gehen."""
+    import hashlib
+    if infos is None:
+        infos = [i for i in Gio.AppInfo.get_all() if i.should_show() and i.get_id() != "nordlicht-apps.desktop"]
+    try:
+        PROGRAMME.mkdir(parents=True, exist_ok=True)
+        soll = {}
+        for i in infos:
+            pfad = i.get_filename() if hasattr(i, "get_filename") else None
+            if pfad and os.path.isfile(pfad):
+                soll[Path(pfad).name] = pfad
+        for alt in PROGRAMME.iterdir():
+            if alt.is_symlink() or (alt.suffix == ".desktop" and alt.name not in soll):
+                alt.unlink()
+        for name, quelle in soll.items():
+            ziel = PROGRAMME / name
+            inhalt = Path(quelle).read_bytes()
+            if not ziel.exists() or ziel.read_bytes() != inhalt:
+                ziel.write_bytes(inhalt)
+            ziel.chmod(0o755)
+            try:
+                Gio.File.new_for_path(str(ziel)).set_attribute_string(
+                    "metadata::xfce-exe-checksum", hashlib.sha256(inhalt).hexdigest(),
+                    Gio.FileQueryInfoFlags.NONE, None)
+            except GLib.Error:
+                pass   # ohne gvfs-Metadaten zeigt Thunar Dateinamen – starten geht trotzdem
+    except OSError as e:
+        print(f"Programme-Ordner: {e}", file=sys.stderr)
+
 
 # Kategorien (Reihenfolge = Chips); eine App landet in der ersten passenden
 KATEGORIEN = [
@@ -181,6 +218,7 @@ class Launchpad(Gtk.ApplicationWindow):
             pass
         self.apps = sorted((App(i) for i in Gio.AppInfo.get_all() if i.should_show() and i.get_id() != "nordlicht-apps.desktop"),
                            key=lambda a: locale.strxfrm(a.name.casefold()))
+        programme_ordner([a.info for a in self.apps])
         for k in self.raster.get_children():
             self.raster.remove(k)
         for nr, a in enumerate(self.apps):
@@ -441,13 +479,16 @@ class Launchpad(Gtk.ApplicationWindow):
         """Klick links/rechts neben oder unter dem Inhalt schließt (wie beim Launchpad)."""
         if ev.button != 1:
             return False
-        a = self.spalte.get_allocation()
-        x, y = ev.x, ev.y
-        innen = a.x <= x <= a.x + a.width and a.y <= y <= a.y + a.height
-        if not innen:
-            self.verstecken()
-            return True
-        return False
+        # Wo wurde geklickt? ev.x/ev.y sind relativ zum Fenster des getroffenen Widgets (Kacheln,
+        # Rollbereich …) – darum nicht rechnen, sondern schauen, ob es in der Inhaltsspalte liegt.
+        # (Früher schloss ein Klick auf eine App das Launchpad, bevor sie starten konnte.)
+        w = Gtk.get_event_widget(ev)
+        while w is not None:
+            if w is self.spalte:
+                return False
+            w = w.get_parent()
+        self.verstecken()
+        return True
 
     def _fokus_weg(self, *_):
         if not self.menue_offen:
@@ -485,6 +526,9 @@ class Anwendung(Gtk.Application):
 
 
 def main():
+    if "--programme" in sys.argv[1:]:
+        programme_ordner()
+        return 0
     GLib.set_prgname("nordlicht-apps")
     return Anwendung().run(sys.argv)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 # nordlicht-willkommen – Startcenter für die ersten Schritte (Leuchtsignal-Stil, GTK 3).
 # Ein Klick öffnet die Aktion; das Fenster kommt danach nicht von selbst zurück
-# (wieder öffnen: ⓘ/Logo im Dock oder Apps → Willkommen).
+# (wieder öffnen: N-Symbol im Dock oder Apps → Willkommen).
 import os
 import re
 import sys
@@ -46,7 +46,7 @@ def look_name():
             name = werte.get("NAME", lid)
             if "DUNKEL_VARIANTE" in werte:
                 m = (HOME / ".config/nordlicht/look-modus")
-                m = m.read_text().strip() if m.exists() else "hell"
+                m = m.read_text().strip() if m.exists() else "dunkel"
                 name += {"dunkel": " · dunkel", "auto": " · automatisch"}.get(m, " · hell")
             return name
     return lid
@@ -90,6 +90,10 @@ class Willkommen(nlui.Fenster):
         if live:
             zeilen.append(("nordlicht-installieren", "Auf die Mac-SSD installieren", "Nordlicht fest neben macOS – verschlüsselt",
                            ("optional", ""), lambda: self._weiter("nordlicht-installieren")))
+            if os.path.exists("/dev/disk/by-label/nordlicht-root"):
+                zeilen.append(("nordlicht-fehler-melden", "SSD-Installation startet nicht?",
+                               "Startprotokolle der SSD lesen und als Fehlerbericht vorbereiten", "",
+                               lambda: self._weiter("nordlicht-ssd-protokoll")))
         if ist_t2():
             zeilen.append(("nordlicht-t2-firmware", "WLAN- & Bluetooth-Firmware holen", "Einmal nötig auf Macs mit T2-Chip",
                            ("T2-Mac", "akzent"),
@@ -99,7 +103,7 @@ class Willkommen(nlui.Fenster):
              (look_name(), "akzent"), lambda: self._weiter("nordlicht-look")),
             ("nordlicht-widgets", "Widgets", "Uhr, Wetter, Kalender und Tide auf dem Schreibtisch", "",
              lambda: self._weiter("nordlicht-widgets")),
-            ("network-wireless", "Heimnetz", "LocalSend & Syncthing nur im eigenen Netz erreichbar", "",
+            ("nordlicht-heimnetz", "Heimnetz", "LocalSend & Syncthing nur im eigenen Netz erreichbar", "",
              lambda: self._weiter("nordlicht-heimnetz")),
             ("nordlicht-aktualisieren", "Nordlicht aktualisieren", "Debian, Nordlicht und Apps auf den neuesten Stand",
              (letztes_update(), "") if letztes_update() else "", lambda: self._weiter("nordlicht-aktualisieren")),

@@ -1144,6 +1144,7 @@ APPS = [
     (m_palette,                ["nordlicht-looks", "preferences-desktop-theme", "org.xfce.settings.appearance", "preferences-desktop-color"]),
     (m_anzeige,                ["nordlicht-anzeige", "preferences-desktop-display", "org.xfce.settings.display", "display"]),
     (P(m_wlan, chip=True),     ["nordlicht-wlan", "nordlicht-t2-firmware"]),
+    (P(m_wlan, "#86e8b0", "#12855a"), ["nordlicht-heimnetz"]),
     (m_wlan,                   ["preferences-system-network", "nm-device-wireless", "network-manager", "nm-connection-editor",
                                 "preferences-system-network-proxy"]),
     (P(m_usb, abzeichen="haken"), ["nordlicht-persistenz"]),

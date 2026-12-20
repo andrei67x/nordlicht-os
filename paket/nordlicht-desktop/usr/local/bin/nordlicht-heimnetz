@@ -37,7 +37,7 @@ def apps():
 
 class Heimnetz(nlui.Fenster):
     def __init__(self):
-        super().__init__("Heimnetz", "network-wireless",
+        super().__init__("Heimnetz", "nordlicht-heimnetz",
                          "Nur in deinem Zuhause-Netz dürfen andere Geräte Nordlicht erreichen.",
                          breite=560, wmname="nordlicht-heimnetz")
         self.liste = nlui.liste(Gtk.SelectionMode.NONE)

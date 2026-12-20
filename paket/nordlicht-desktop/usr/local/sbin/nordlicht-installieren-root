@@ -416,6 +416,25 @@ for p in $(im apt-mark showhold 2>/dev/null); do im apt-mark unhold "$p" >/dev/n
 for p in $(im dpkg-query -W -f='${Package}\n' 'linux-image-*' 2>/dev/null); do im apt-mark auto "$p" >/dev/null 2>&1 || true; done
 
 # --- 5. initramfs & Bootloader -------------------------------------------------
+# Protokolle dauerhaft speichern – sonst ist nach einem hängenden Start nichts mehr nachzulesen
+mkdir -p "$ZIEL/var/log/journal"
+im systemd-tmpfiles --create --prefix /var/log/journal >/dev/null 2>&1 || true
+
+# T2-Macs: WLAN-/Bluetooth-Firmware gibt es nur in macOS – liegt sie nicht schon auf dem Stick,
+# holen wir sie direkt aus macOS auf dieser SSD (klappt nicht mit FileVault; dann später im Assistenten)
+if grep -qiE '106b:180[12]' < <(lspci -n 2>/dev/null) && ! ls "$ZIEL"/lib/firmware/brcm/*apple* >/dev/null 2>&1; then
+  schritt "WLAN-Firmware aus macOS holen (T2)"
+  if ! ls /lib/firmware/brcm/*apple* >/dev/null 2>&1 && command -v get-apple-firmware >/dev/null; then
+    timeout 300 get-apple-firmware get_from_macos </dev/null >/dev/null 2>&1 || true
+  fi
+  if ls /lib/firmware/brcm/*apple* >/dev/null 2>&1; then
+    mkdir -p "$ZIEL/lib/firmware/brcm"
+    cp -a /lib/firmware/brcm/*apple* "$ZIEL/lib/firmware/brcm/" && echo "  ✓ WLAN-Firmware übernommen"
+  else
+    echo "  ⚠ Nicht gefunden (FileVault an?) – nach dem Start: Willkommen → T2 WLAN-Firmware."
+  fi
+fi
+
 schritt "Startdateien erzeugen (initramfs)"
 # Startvoraussetzungen wie im 0.8.0-ISO (ältere Sticks haben sie noch nicht):
 # cryptsetup + deutsches Mac-Layout im initramfs, damit die Passwortabfrage klappt
