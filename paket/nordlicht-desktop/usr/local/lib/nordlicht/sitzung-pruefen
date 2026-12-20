@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# sitzung-pruefen – Fenstermanager, Menüleiste und Dock am Leben halten.
+#
+#   sitzung-pruefen                  fehlt xfwm4, xfce4-panel oder plank, wird es gestartet
+#   sitzung-pruefen --wm-neustart    xfwm4 neu starten (z.B. nach geänderter Bildsynchronisation)
+#                                    und danach prüfen, dass wirklich einer läuft
+#
+# Hintergrund: Ohne Fenstermanager öffnen sich Fenster oben links ohne Titelleiste und rote/gelbe/
+# grüne Knöpfe, es gibt keine Transparenz (Widgets auf schwarzem Streifen) und die Widgets liegen
+# über der Menüleiste. Das passierte in virtuellen Maschinen, wenn nach dem Anmelden mehrere
+# Umstellungen kurz hintereinander „xfwm4 --replace“ riefen – oder wenn xfwm4 abstürzte
+# (z.B. GLX-Synchronisation in einer VM). Darum: nur noch über diese Datei, nacheinander (Sperre),
+# und hinterher nachsehen.
+[[ -n "${DISPLAY:-}" ]] || exit 0
+lauf="${XDG_RUNTIME_DIR:-/tmp}"
+exec 7>"$lauf/nordlicht-sitzung-pruefen.lock"
+flock -w 60 7 || exit 0
+
+ich="$(id -u)"
+laeuft() { pgrep -u "$ich" -x "$1" >/dev/null; }
+starten() { setsid -f "$@" >/dev/null 2>&1 </dev/null; }
+
+wm_da() {   # bis zu $1 Sekunden auf einen laufenden Fenstermanager warten
+  local i
+  for ((i = 0; i < $1; i++)); do laeuft xfwm4 && return 0; sleep 1; done
+  laeuft xfwm4
+}
+
+if [[ "${1:-}" == --wm-neustart ]]; then
+  starten xfwm4 --replace
+  sleep 3
+fi
+
+# Fenstermanager: zweimal hinsehen – die Sitzung startet einen beendeten xfwm4 manchmal selbst neu
+if ! wm_da 5; then
+  starten xfwm4
+  wm_da 8 || { sleep 2; laeuft xfwm4 || starten xfwm4; }
+fi
+
+# Menüleiste und Dock (nur starten, wenn sie fehlen – nie doppelt)
+laeuft xfce4-panel || starten xfce4-panel
+dock_an() {   # Dock nur, wenn es nicht abgeschaltet wurde (Autostart „Hidden=true“)
+  local a="$HOME/.config/autostart/plank.desktop"
+  command -v plank >/dev/null || return 1
+  ! grep -qsx 'Hidden=true' "$a"
+}
+laeuft plank || { dock_an && starten plank; }
+exit 0

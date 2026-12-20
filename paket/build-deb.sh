@@ -176,7 +176,7 @@ find "$STAGE" -type f -exec chmod 0644 {} +
 chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* "$STAGE"/etc/kernel/*/zz-nordlicht-boot "$STAGE"/etc/initramfs/post-update.d/zz-nordlicht-boot \
   "$STAGE"/usr/local/lib/nordlicht/*.py "$STAGE"/usr/local/lib/nordlicht/gsk-renderer \
   "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py \
-  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart \
+  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart "$STAGE"/usr/local/lib/nordlicht/sitzung-pruefen \
   "$STAGE"/usr/share/initramfs-tools/hooks/* "$STAGE"/usr/share/initramfs-tools/scripts/init-premount/*
 
 # Lizenzhinweise

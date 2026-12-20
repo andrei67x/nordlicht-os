@@ -6,6 +6,8 @@
 STATE="${STATE:-$HOME/.config/nordlicht}"
 mkdir -p "$STATE"
 panel_neu=0
+wm_neu=0
+vm=0; systemd-detect-virt -q --vm 2>/dev/null && vm=1
 
 # --- Einmalig nach dem Update auf 0.8.5: Look neu anwenden ---
 # (Designsprache „Leuchtsignal“, eigenes Icon-Pack, Fensterleisten, Dock; eigenes Hintergrundbild bleibt)
@@ -90,8 +92,10 @@ fi
 # --- Einmalig (0.8.5.3): Fenster ruckelfrei verschieben – Bildsynchronisation über GLX ---
 if [[ ! -f "$STATE/vsync-0853" ]]; then
   touch "$STATE/vsync-0853"
-  xfconf-query -c xfwm4 -p /general/vblank_mode >/dev/null 2>&1 \
-    || { xfconf-query -c xfwm4 -p /general/vblank_mode -n -t string -s glx 2>/dev/null; xfwm4 --replace >/dev/null 2>&1 & }
+  # (nicht in virtuellen Maschinen – dort rechnet die CPU, GLX ließ xfwm4 dort sogar abstürzen)
+  if (( ! vm )) && ! xfconf-query -c xfwm4 -p /general/vblank_mode >/dev/null 2>&1; then
+    xfconf-query -c xfwm4 -p /general/vblank_mode -n -t string -s glx 2>/dev/null; wm_neu=1
+  fi
 fi
 
 # --- Einmalig (0.8.5.4): App-Finder und Whisker aus dem Weg, Heimnetz-Firewall erklärt ---
@@ -150,11 +154,8 @@ fi
 # (dort rechnet die CPU jedes Bild selbst – das verursachte Schlieren und Ruckeln beim Verschieben)
 if [[ ! -f "$STATE/vm-0855" ]]; then
   touch "$STATE/vm-0855"
-  if systemd-detect-virt -q --vm 2>/dev/null; then
-    if [[ "$(xfconf-query -c xfwm4 -p /general/vblank_mode 2>/dev/null)" != off ]]; then
-      xfconf-query -c xfwm4 -p /general/vblank_mode -n -t string -s off 2>/dev/null
-      (sleep 3; xfwm4 --replace >/dev/null 2>&1 &) &
-    fi
+  if (( vm )) && [[ "$(xfconf-query -c xfwm4 -p /general/vblank_mode 2>/dev/null)" != off ]]; then
+    xfconf-query -c xfwm4 -p /general/vblank_mode -n -t string -s off 2>/dev/null; wm_neu=1
   fi
 fi
 
@@ -195,6 +196,35 @@ if [[ ! -f "$STATE/programme-0859" ]]; then
     fi
   fi
 fi
+
+# --- Bei jeder Umstellung (0.8.5.9): Apps-Kachel im Dock – nach dem echten Zustand ---
+# Der Merker von 0.8.5.5 half nicht, wenn das Dock die Kachel später wieder verlor oder das Konto
+# von einem älteren Stick kam. Darum: Plank abwarten, dann Datei und Liste prüfen und ggf. ergänzen.
+(
+  schema='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
+  launcher="$HOME/.config/plank/dock1/launchers/nordlicht-apps.dockitem"
+  for _ in $(seq 30); do pgrep -u "$(id -u)" -x plank >/dev/null && break; sleep 1; done
+  sleep 3
+  items="$(gsettings get "$schema" dock-items 2>/dev/null)" || exit 0
+  [[ -f "$launcher" && "$items" == *nordlicht-apps.dockitem* ]] && exit 0
+  mkdir -p "${launcher%/*}"
+  printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/nordlicht-apps.desktop\n' > "$launcher"
+  sleep 3   # Plank hängt die neue Datei hinten an – dann an Platz 2 (nach dem Dateimanager) rücken
+  items="$(gsettings get "$schema" dock-items 2>/dev/null)" || exit 0
+  items="${items//\'nordlicht-apps.dockitem\', /}"; items="${items//, \'nordlicht-apps.dockitem\'/}"
+  items="${items//\'nordlicht-apps.dockitem\'/}"
+  if [[ "$items" == *"'nordlicht-files.dockitem'"* ]]; then
+    items="${items/\'nordlicht-files.dockitem\'/\'nordlicht-files.dockitem\', \'nordlicht-apps.dockitem\'}"
+  elif [[ "$items" =~ \[[[:space:]]*\] ]]; then
+    items="['nordlicht-apps.dockitem']"
+  else
+    items="${items/[/[\'nordlicht-apps.dockitem\', }"
+  fi
+  gsettings set "$schema" dock-items "${items#@as }" 2>/dev/null
+) >/dev/null 2>&1 &
+
+# Fenstermanager höchstens einmal neu starten – und danach nachsehen, dass er läuft
+(( wm_neu )) && (/usr/local/lib/nordlicht/sitzung-pruefen --wm-neustart >/dev/null 2>&1 &)
 
 # Menüleiste erst neu starten, wenn sie läuft (sonst: „Leiste konnte nicht neu gestartet werden“)
 (( panel_neu )) && (/usr/local/lib/nordlicht/panel-neustart >/dev/null 2>&1 &)

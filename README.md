@@ -27,7 +27,7 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.8.5.9-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.5.10-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
                                                               └─ optional ──▶  auf die SSD, neben macOS
 ```
 
@@ -87,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.8.5.9-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.8.5.9-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.5.10-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.5.10-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.8.5.9-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.5.10-amd64.iso.sha256
 ```
 
 ---
@@ -165,6 +165,8 @@ Alle Apps als Raster über dem verschwommenen Desktop, darüber Suche und Katego
 Enter startet den besten Treffer, Pfeiltasten wandern durchs Raster, Esc oder ein Klick daneben schließt.
 Rechtsklick auf eine App: *Im Dock behalten*. Das Launchpad bleibt nach dem Anmelden im Hintergrund geladen
 und geht deshalb sofort auf (`nordlicht-apps --beenden` beendet es).
+Fehlen Fenstermanager, Menüleiste oder Dock (z.B. Fenster oben links ohne Titelleiste), startet Nordlicht sie
+nach dem Anmelden und nach Updates von selbst wieder (`/usr/local/lib/nordlicht/sitzung-pruefen`).
 Wie beim Mac gibt es im Dateimanager links den Ordner **Programme** mit allen Apps (Doppelklick startet;
 `nordlicht-apps --programme` frischt ihn auf).
 Dateien: `usr/share/nordlicht/systemmenue/` (Menü), `nordlicht-sitzung`, `nordlicht-neuigkeiten --ueber`, `nordlicht-apps`.
@@ -547,7 +549,7 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.8.5.9-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.5.10-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
 **Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem

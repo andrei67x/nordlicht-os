@@ -39,6 +39,20 @@ alles() {
   return $rc
 }
 
+nach_update() {
+  # Umstellungen gleich anwenden – nicht erst nach dem nächsten Anmelden (im Live-System ohne
+  # Persistenz gäbe es das nie: nach dem Neustart wäre das Update wieder weg)
+  local st="$HOME/.config/nordlicht" stand
+  stand="$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"
+  if [[ -r /usr/local/lib/nordlicht/umstellen.sh && -n "$stand" && "$stand" != "$(cat "$st/umgestellt" 2>/dev/null)" ]]; then
+    mkdir -p "$st"
+    STATE="$st" bash /usr/local/lib/nordlicht/umstellen.sh >/dev/null 2>&1 && echo "$stand" > "$st/umgestellt"
+  fi
+  # Fenstermanager, Menüleiste und Dock noch da? (das Update kann in knappen VMs Speicher kosten)
+  [[ -x /usr/local/lib/nordlicht/sitzung-pruefen ]] && (/usr/local/lib/nordlicht/sitzung-pruefen >/dev/null 2>&1 &)
+  command -v nordlicht-widgets >/dev/null && nordlicht-widgets --neu >/dev/null 2>&1
+}
+
 gui() {
   if ! online; then
     "${YAD[@]}" --title="Nordlicht aktualisieren" --image=network-offline --width=420 \
@@ -69,11 +83,11 @@ gui() {
   local rc
   rc="$(sed -n 's/^RC=//p' "$LOG" | tail -n1)"
   if [[ "$rc" == 0 && $gesehen == 0 ]]; then
-    command -v nordlicht-widgets >/dev/null && nordlicht-widgets --neu >/dev/null 2>&1
+    nach_update
   elif [[ "$rc" == 0 ]]; then
     notify-send -i system-software-update -a "Nordlicht OS" "Aktualisierung fertig ⚓" \
       "Alles auf dem neuesten Stand.$( [[ -f /run/reboot-required ]] && echo ' Bitte neu starten.')" 2>/dev/null
-    command -v nordlicht-widgets >/dev/null && nordlicht-widgets --neu >/dev/null 2>&1
+    nach_update
   elif [[ -n "$rc" && $gesehen != 0 ]]; then
     notify-send -u critical -i dialog-error -a "Nordlicht OS" "Aktualisierung fehlgeschlagen" \
       "Details: $LOG" 2>/dev/null

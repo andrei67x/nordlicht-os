@@ -909,6 +909,11 @@ class WidgetFenster(Gtk.Window):
         self.connect("leave-notify-event", self._verlassen)
         self.hover = False
         self.aktion = None   # ("ziehen"|"groesse", start_x_root, start_y_root, x0, y0, b0, h0)
+        # Ohne Compositor (Fenstermanager fehlt/aus) wäre der durchsichtige Rand schwarz –
+        # dann das Fenster auf die Karte zuschneiden; kommt der Compositor zurück, wieder frei
+        self.connect("realize", self._form)
+        self._comp_id = self.get_screen().connect("composited-changed", self._form)
+        self.connect("destroy", lambda *_: self.get_screen().disconnect(self._comp_id))
         self.anwenden_lage()
 
     # --- Lage ---
@@ -922,6 +927,18 @@ class WidgetFenster(Gtk.Window):
         self.set_size_request(w, h)
         self.resize(w, h)
         self.move(x, y)
+        self._form()
+
+    def _form(self, *_):
+        win = self.get_window()
+        if win is None:
+            return
+        if self.get_screen().is_composited():
+            win.shape_combine_region(None, 0, 0)
+        else:
+            w, h = self.e["b"] * ZELLE, self.e["h"] * ZELLE
+            win.shape_combine_region(cairo.Region(cairo.RectangleInt(RAND, RAND, w, h)), 0, 0)
+        self.queue_draw()
 
     # --- Zeichnen ---
     def zeichnen(self, _w, cr):

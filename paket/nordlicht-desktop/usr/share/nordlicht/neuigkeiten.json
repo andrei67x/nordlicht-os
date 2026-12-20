@@ -2,6 +2,29 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.10",
+      "datum": "Dezember 2026",
+      "titel": "Fenster bleiben dran",
+      "einleitung": "Nordlicht passt jetzt auf, dass Fenstermanager, Menüleiste und Dock laufen – auch in virtuellen Maschinen.",
+      "punkte": [
+        {
+          "icon": "preferences-system-windows",
+          "titel": "Titelleisten bleiben",
+          "text": "Fehlt der Fenstermanager (Fenster oben links, ohne rote/gelbe/grüne Knöpfe), startet Nordlicht ihn von selbst neu – nach dem Anmelden und nach Updates."
+        },
+        {
+          "icon": "nordlicht-widgets",
+          "titel": "Kein schwarzer Streifen",
+          "text": "Ohne Transparenz schneiden sich die Widgets auf ihre Karten zu, statt die Menüleiste zu verdecken."
+        },
+        {
+          "icon": "nordlicht-apps",
+          "titel": "Apps-Kachel kommt zurück",
+          "text": "Fehlt die Apps-Kachel im Dock, setzt Nordlicht sie wieder an Platz 2 – Umstellungen gelten jetzt gleich nach dem Update."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.9",
       "datum": "Dezember 2026",
       "titel": "Dunkel, einheitlich, startklar",

@@ -99,6 +99,11 @@ command -v nordlicht-neuigkeiten >/dev/null && (sleep 8; nordlicht-neuigkeiten -
 # Lesbarkeits-Regeln des aktiven Looks (Menüleiste, Kästchen, Desktop-Schrift)
 nordlicht-look --stil >/dev/null 2>&1
 
+# Fenstermanager, Menüleiste und Dock da? (sonst: Fenster ohne Titelleiste oben links, Widgets auf Schwarz)
+# Zweimal nachsehen – nach dem Anmelden starten Umstellungen und Looks manches neu.
+[[ -x /usr/local/lib/nordlicht/sitzung-pruefen ]] && \
+  (sleep 25; /usr/local/lib/nordlicht/sitzung-pruefen; sleep 60; /usr/local/lib/nordlicht/sitzung-pruefen) >/dev/null 2>&1 &
+
 # --- Begrüßung ------------------------------------------------------------
 # Mit Persistenz: Willkommen-Fenster genau einmal (allererster Start), danach nie
 # wieder von selbst – nur über das N-Symbol im Dock oder das Menü.
