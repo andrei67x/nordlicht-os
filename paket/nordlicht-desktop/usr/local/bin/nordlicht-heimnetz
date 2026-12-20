@@ -1,0 +1,83 @@
+#!/usr/bin/python3 -I
+# nordlicht-heimnetz – Netz als „Zuhause“ markieren, damit LocalSend und Syncthing Geräte
+# im eigenen Netz finden. In allen anderen Netzen (Café, Hotel, Uni) bleibt die Firewall zu.
+# Die Freigabe selbst macht nordlicht-heimnetz-root (fragt nach dem Passwort).
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+import nlui  # noqa: E402
+from nlui import Gtk  # noqa: E402
+
+ROOT = "/usr/local/sbin/nordlicht-heimnetz-root"
+
+
+def netze():
+    aus = nlui.lies("nmcli", "-t", "-f", "UUID,NAME,DEVICE,TYPE", "connection", "show", "--active")
+    erg = []
+    for z in aus.splitlines():
+        t = re.split(r"(?<!\\):", z)
+        if len(t) < 4 or t[3] in ("loopback", "bridge", "tun"):
+            continue
+        zone = nlui.lies("nmcli", "-g", "connection.zone", "connection", "show", t[0])
+        art = "WLAN" if "wireless" in t[3] else "Kabel" if "ethernet" in t[3] else t[3]
+        erg.append((t[0], t[1].replace("\\:", ":"), art, zone in ("home", "trusted")))
+    return erg
+
+
+def apps():
+    import glob
+    import os
+    ls = os.path.isdir("/var/lib/flatpak/app/org.localsend.localsend_app") or \
+        bool(glob.glob(os.path.expanduser("~/.local/share/flatpak/app/org.localsend.localsend_app")))
+    st = os.path.exists("/usr/bin/syncthing")
+    return [n for n, da in (("LocalSend", ls), ("Syncthing", st)) if da]
+
+
+class Heimnetz(nlui.Fenster):
+    def __init__(self):
+        super().__init__("Heimnetz", "network-wireless",
+                         "Nur in deinem Zuhause-Netz dürfen andere Geräte Nordlicht erreichen.",
+                         breite=560, wmname="nordlicht-heimnetz")
+        self.liste = nlui.liste(Gtk.SelectionMode.NONE)
+        self.inhalt.pack_start(nlui.abschnitt("Verbundene Netze"), False, False, 0)
+        self.inhalt.pack_start(self.liste, False, False, 0)
+        a = apps()
+        if a:
+            text = f"Freigegeben werden nur {' und '.join(a)} – und nur für Geräte in diesem einen Netz."
+        else:
+            text = ("Im Moment ist keine App installiert, die das braucht (LocalSend, Syncthing). "
+                    "Die Markierung wirkt erst, wenn du eine davon im Kontor holst.")
+        self.inhalt.pack_start(nlui.hinweis("Was bedeutet „Zuhause“?", text), False, False, 8)
+        self.knopf("Fertig", self.close, haupt=True)
+        self.fuellen()
+
+    def fuellen(self):
+        for k in self.liste.get_children():
+            self.liste.remove(k)
+        n = netze()
+        if not n:
+            self.liste.add(nlui.zeile("network-offline", "Kein Netz verbunden", "Erst mit einem WLAN verbinden."))
+        for uuid, name, art, zuhause in n:
+            schalter = Gtk.Switch(active=zuhause)
+            schalter.connect("state-set", self.umschalten, uuid, name)
+            self.liste.add(nlui.zeile("user-home" if zuhause else "network-wireless", name,
+                                      f"{art} · {'Zuhause – Geräte hier dürfen verbinden' if zuhause else 'fremdes Netz – alles zu'}",
+                                      schalter))
+        self.liste.show_all()
+
+    def umschalten(self, schalter, an, uuid, name):
+        p = subprocess.run(["pkexec", ROOT, "zuhause", uuid, "an" if an else "aus"], capture_output=True, text=True)
+        if p.returncode != 0:
+            if p.returncode not in (126, 127):   # 126/127: Passwortabfrage abgebrochen
+                self.melden("Das hat nicht geklappt", nlui.GLib.markup_escape_text(p.stderr.strip()[-300:]),
+                            "dialog-error")
+            schalter.set_active(not an)
+            return True
+        self.fuellen()
+        return False
+
+
+if __name__ == "__main__":
+    nlui.starten(Heimnetz())

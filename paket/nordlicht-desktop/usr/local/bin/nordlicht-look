@@ -331,6 +331,8 @@ importieren() {
 }
 
 gui() {
+  # Neues Fenster im Leuchtsignal-Stil; die yad-Fassung unten bleibt als Rückfall
+  [[ -r /usr/local/lib/nordlicht/ui/looks.py && -z "${NL_YAD:-}" ]] && exec python3 -I /usr/local/lib/nordlicht/ui/looks.py
   while true; do
     local ROWS=() id akt status bild
     akt="$(aktiv)"

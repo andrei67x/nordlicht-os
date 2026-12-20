@@ -25,7 +25,6 @@ thunar
 thunar-volman
 tumbler
 xfce4-terminal
-xfce4-whiskermenu-plugin
 # Widgets: Menüleiste (Wetter, Systemlast) und Seitenleiste (Conky mit Lua/Cairo)
 xfce4-weather-plugin
 xfce4-systemload-plugin

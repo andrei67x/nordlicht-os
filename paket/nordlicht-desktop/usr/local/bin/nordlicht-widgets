@@ -6,6 +6,9 @@
 #   nordlicht-widgets --neu              neu zeichnen (z.B. nach Look-Wechsel)
 #   nordlicht-widgets --ort "Lübeck"     Ort fürs Wetter (Widget + Menüleiste)
 #   nordlicht-widgets --menueleiste wetter|last an|aus
+#   nordlicht-widgets --konfig WIDGETS="uhr wetter" SEITE=links FEIERTAGE=HH|aus MENUE_WETTER=true …
+#                                        mehrere Einstellungen auf einmal (vom Widgets-Fenster)
+#   nordlicht-widgets --neu-anordnen     Lage und Größe zurücksetzen, neu stapeln
 #   nordlicht-widgets --status
 #
 # Widgets: uhr wetter kalender tide system spruch (+ notiz, über Rechtsklick → Widget hinzufügen)
@@ -207,6 +210,8 @@ einstellungen_gui() {
 }
 
 gui() {
+  # Neues Fenster im Leuchtsignal-Stil; die yad-Fassung unten bleibt als Rückfall
+  [[ -r /usr/local/lib/nordlicht/ui/widgets.py && -z "${NL_YAD:-}" ]] && exec python3 -I /usr/local/lib/nordlicht/ui/widgets.py
   while true; do
     conf_lesen
     local rows=() w rc aus
@@ -263,6 +268,22 @@ case "${1:-}" in
                    done
                    (( ${#neu[@]} )) || exit 2
                    C[WIDGETS]="${neu[*]}"; conf_schreiben; starten ;;
+  --konfig)        shift
+                   for kv in "$@"; do
+                     k="${kv%%=*}"; v="${kv#*=}"
+                     case "$k" in
+                       WIDGETS)   neu=(); for w in $v; do [[ " $ALLE " == *" $w "* ]] && neu+=("$w"); done; v="${neu[*]}" ;;
+                       SEITE)     [[ "$v" =~ ^(links|rechts)$ ]] || continue ;;
+                       FEIERTAGE) [[ "$v" =~ ^(HH|aus)$ ]] || continue ;;
+                       MENUE_WETTER|MENUE_LAST|AN) [[ "$v" =~ ^(true|false)$ ]] || continue ;;
+                       *) echo "Unbekannte Einstellung: $k" >&2; continue ;;
+                     esac
+                     C[$k]="$v"
+                   done
+                   [[ -n "${C[WIDGETS]}" ]] || C[AN]=false
+                   conf_schreiben; menueleiste_anwenden
+                   if [[ "${C[AN]}" == true ]]; then starten; else stoppen; fi ;;
+  --neu-anordnen)  rm -f "$HOME/.config/nordlicht/widgets.json"; conf_schreiben; starten ;;
   --status)        laeuft && echo "Seitenleiste: läuft" || echo "Seitenleiste: aus"
                    for k in WIDGETS SEITE GROESSE ORT_NAME MENUE_WETTER MENUE_LAST; do echo "$k=${C[$k]}"; done ;;
   -h|--help)       sed -n '2,13p' "$0" ;;

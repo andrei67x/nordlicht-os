@@ -23,6 +23,11 @@ export DEBIAN_FRONTEND=noninteractive
 
 exec 9>/run/nordlicht-aktualisieren.lock
 flock -n 9 || { echo "Es läuft schon ein Update." >&2; exit 4; }
+# Die Sperre (fd 9) nie an Kindprozesse vererben: ein von apt/dpkg gestarteter Hintergrund-
+# prozess hielte sie sonst fest, und jedes weitere Update meldete „Es läuft schon ein Update“
+apt-get() { command apt-get "$@" 9>&-; }
+apt-mark() { command apt-mark "$@" 9>&-; }
+flatpak() { command flatpak "$@" 9>&-; }
 
 MIN_FREI_MB=700
 APT_OPT=(-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o APT::Color=0)
@@ -109,12 +114,14 @@ kernel_hinweis() {
 }
 
 if [[ "${1:-}" == --liste ]]; then
-  quelle_sicherstellen >/dev/null
-  uhr_stellen >/dev/null
+  # Nur nachsehen – nichts am System ändern: läuft per polkit ohne Passwort
+  # (tägliche Update-Erinnerung). Keine Quellen, keine Uhr, keine Haltemarken.
   apt-get -qq update >/dev/null 2>&1 || getent hosts deb.debian.org >/dev/null 2>&1 || { echo "OFFLINE=1"; exit 2; }
-  kernel_festhalten >/dev/null
-  echo "ANZAHL=$(apt-get -s "${APT_OPT[@]}" full-upgrade 2>/dev/null | grep -c '^Inst ')"
-  echo "NORDLICHT=$(apt-get -s full-upgrade 2>/dev/null | awk '/^Inst nordlicht-desktop /{gsub(/[()]/,"",$4); print $4}')"
+  SIM="$(apt-get -s "${APT_OPT[@]}" full-upgrade 2>/dev/null)"
+  # Wo neue Kernel gar nicht gestartet würden, zählen sie nicht als Update
+  nl_kernel_tauschbar || SIM="$(grep -vE '^Inst (linux-(image|headers)-|nordlicht-kernel )' <<<"$SIM")"
+  echo "ANZAHL=$(grep -c '^Inst ' <<<"$SIM")"
+  echo "NORDLICHT=$(awk '/^Inst nordlicht-desktop /{gsub(/[()]/,"",$4); print $4}' <<<"$SIM")"
   exit 0
 fi
 
@@ -205,7 +212,7 @@ if (( RC == 0 )) && [[ -f "$G" && -d /usr/share/themes/Nordlicht-Hanse-Dunkel ]]
 fi
 if [[ -n "$(nl_bootpartition 2>/dev/null)" ]]; then
   schritt "Boot-Partition des Sticks"
-  /usr/local/sbin/nordlicht-bootpartition --sync || echo "  ⚠ Boot-Partition ließ sich nicht abgleichen."
+  /usr/local/sbin/nordlicht-bootpartition --sync 9>&- || echo "  ⚠ Boot-Partition ließ sich nicht abgleichen."
 fi
 
 if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --system 2>/dev/null)" ]]; then

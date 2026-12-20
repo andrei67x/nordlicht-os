@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Heimnetz
+GenericName=Freigaben fürs eigene Netz
+Comment=Netz als „Zuhause“ markieren – nur dort dürfen LocalSend und Syncthing andere Geräte erreichen
+Exec=nordlicht-heimnetz
+Icon=network-wireless
+Terminal=false
+Categories=Settings;Network;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+Keywords=Firewall;Heimnetz;Zuhause;LocalSend;Syncthing;Netzwerk;Freigabe;
+StartupNotify=false

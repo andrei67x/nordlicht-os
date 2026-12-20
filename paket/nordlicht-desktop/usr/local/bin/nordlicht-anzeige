@@ -6,6 +6,7 @@
 #                                  Änderung von Auflösung, Bildschirmen und VM-Fenster
 #   nordlicht-anzeige --anpassen   einmal jetzt anpassen
 #   nordlicht-anzeige --skalierung auto|100|125|150|175|200
+#   nordlicht-anzeige --vm an|aus         in einer VM der Fenstergröße folgen
 #   nordlicht-anzeige --status
 #
 # Angepasst werden: HiDPI-Faktor (Retina), Textgröße (Xft-DPI), Mauszeiger,
@@ -266,6 +267,8 @@ status_text() {
 }
 
 gui() {
+  # Neues Fenster im Leuchtsignal-Stil; die yad-Fassung unten bleibt als Rückfall
+  [[ -r /usr/local/lib/nordlicht/ui/anzeige.py && -z "${NL_YAD:-}" ]] && exec python3 -I /usr/local/lib/nordlicht/ui/anzeige.py
   conf_lesen
   local wahl auswahl="" opt aus rc vm
   for opt in auto 100 125 150 175 200; do
@@ -301,6 +304,8 @@ case "${1:-}" in
   --anpassen)    anpassen erzwingen ;;
   --skalierung)  [[ "${2:-}" =~ ^(auto|100|125|150|175|200)$ ]] || { echo "Aufruf: --skalierung auto|100|125|150|175|200" >&2; exit 2; }
                  SKALIERUNG="$2"; conf_schreiben; anpassen erzwingen ;;
+  --vm)          [[ "${2:-}" =~ ^(an|aus)$ ]] || { echo "Aufruf: --vm an|aus" >&2; exit 2; }
+                 [[ "$2" == an ]] && VM_FENSTER=true || VM_FENSTER=false; conf_schreiben ;;
   --status)      status_text; echo "SKALIERUNG=$SKALIERUNG VM_FENSTER=$VM_FENSTER" ;;
   -h|--help)     sed -n '2,15p' "$0" ;;
   *)             echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 2 ;;

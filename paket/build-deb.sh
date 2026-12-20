@@ -104,6 +104,7 @@ cat > "$STAGE/etc/nordlicht/firewall.d/LIESMICH.txt" <<'EOF'
 Eigene Firewall-Freigaben als *.nft-Dateien hier ablegen, z.B. ssh.nft:
   add rule inet nordlicht_firewall eingang tcp dport 22 accept
 Danach: sudo systemctl restart nordlicht-firewall
+LocalSend/Syncthing-Freigaben fürs Heimnetz setzt nordlicht-heimnetz (nicht hier eintragen).
 Firewall ganz aus (nicht empfohlen): sudo systemctl disable --now nordlicht-firewall
 EOF
 cat > "$STAGE/usr/lib/systemd/system/nordlicht-firewall.service" <<'EOF'
@@ -118,7 +119,9 @@ Conflicts=shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f /usr/share/nordlicht/firewall.nft
+ExecStartPost=-/usr/local/sbin/nordlicht-heimnetz-root aktualisieren
 ExecReload=/usr/sbin/nft -f /usr/share/nordlicht/firewall.nft
+ExecReload=-/usr/local/sbin/nordlicht-heimnetz-root aktualisieren
 ExecStop=/usr/sbin/nft delete table inet nordlicht_firewall
 
 [Install]
@@ -172,7 +175,8 @@ find "$STAGE" -type d -exec chmod 0755 {} +
 find "$STAGE" -type f -exec chmod 0644 {} +
 chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* "$STAGE"/etc/kernel/*/zz-nordlicht-boot "$STAGE"/etc/initramfs/post-update.d/zz-nordlicht-boot \
   "$STAGE"/usr/local/lib/nordlicht/*.py "$STAGE"/usr/local/lib/nordlicht/gsk-renderer \
-  "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py
+  "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py \
+  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz
 
 # Lizenzhinweise
 mkdir -p "$STAGE/usr/share/doc/$PAKET"
@@ -215,10 +219,18 @@ if [ "$1" = configure ]; then
   done
   update-desktop-database -q /usr/share/applications 2>/dev/null || true
   fc-cache -s >/dev/null 2>&1 || true
+  # /etc/nordlicht-release: VERSION folgt dem installierten Paket, der ISO-Stand bleibt als ISO_VERSION
+  R=/etc/nordlicht-release
+  V="$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null | sed 's/-.*//')"
+  if [ -f "$R" ] && [ -n "$V" ]; then
+    grep -q '^ISO_VERSION=' "$R" || sed -n 's/^VERSION=/ISO_VERSION=/p' "$R" >> "$R"
+    sed -i "s/^VERSION=.*/VERSION=$V/" "$R"
+  fi
   # Im laufenden System sofort wirksam (beim ISO-Bau gibt es kein laufendes systemd)
   if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
-    systemctl start nordlicht-firewall.service >/dev/null 2>&1 || true
+    # neu laden, nicht nur starten – sonst gälten neue Regeln erst nach dem Neustart
+    systemctl reload-or-restart nordlicht-firewall.service >/dev/null 2>&1 || true
     /usr/local/sbin/nordlicht-haerten >/dev/null 2>&1 || true
     nmcli general reload conf >/dev/null 2>&1 || true
   fi

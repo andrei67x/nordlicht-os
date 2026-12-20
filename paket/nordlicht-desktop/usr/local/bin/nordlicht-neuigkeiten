@@ -163,6 +163,21 @@ def systeminfo(was):
                 if re.search(r"VGA|3D controller|Display controller", z):
                     return re.sub(r"\s*\(rev [0-9a-f]+\)", "", z.split(": ", 1)[-1])[:60]
             return ""
+        if was == "t2":
+            aus = subprocess.run(["lspci", "-n"], capture_output=True, text=True, timeout=5).stdout
+            return "ja" if re.search(r"106b:180[12]", aus, re.I) else ""
+        if was == "daten":
+            if not os.path.isdir("/run/live/medium") and os.path.exists("/etc/nordlicht/installiert"):
+                return "fest installiert, verschlüsselt"
+            try:
+                pers = any(os.scandir("/run/live/persistence"))
+            except OSError:
+                pers = False
+            return "Stick mit Persistenz" if pers else "Live – nichts wird gespeichert"
+        if was == "iso":
+            rel = dict(z.split("=", 1) for z in lies("/etc/nordlicht-release").splitlines() if "=" in z)
+            iso = rel.get("ISO_VERSION") or rel.get("VERSION", "")
+            return f"{iso} · gebaut {rel.get('BUILD_DATE', '')}".strip(" ·") if iso else ""
         if was == "debian":
             os_rel = dict(z.split("=", 1) for z in lies("/etc/os-release").splitlines() if "=" in z)
             return os_rel.get("PRETTY_NAME", "").strip('"')
@@ -463,8 +478,8 @@ class Fenster(Gtk.Window):
         gitter = Gtk.Grid(column_spacing=16, row_spacing=7, margin_top=16, halign=Gtk.Align.CENTER)
         zeilen = [("Mac", systeminfo("modell")), ("Prozessor", systeminfo("cpu")),
                   ("Arbeitsspeicher", systeminfo("ram")), ("Speicher", systeminfo("platte")),
-                  ("Grafik", systeminfo("grafik")), ("System", systeminfo("debian")),
-                  ("Kernel", os.uname().release)]
+                  ("Grafik", systeminfo("grafik")), ("T2-Chip", systeminfo("t2")), ("Daten", systeminfo("daten")),
+                  ("System", systeminfo("debian")), ("Kernel", os.uname().release), ("ISO", systeminfo("iso"))]
         for i, (k, v) in enumerate(z for z in zeilen if z[1]):
             gitter.attach(self._label(k, "nl-karte-titel", 1.0, wrap=False), 0, i, 1, 1)
             w = self._label(v, "nl-karte-text", 0.0, wrap=False)

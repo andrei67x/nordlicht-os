@@ -1,0 +1,140 @@
+#!/usr/bin/python3 -I
+# nordlicht-heimnetz-root – Firewall-Freigaben fürs Heimnetz (LocalSend, Syncthing).
+#
+#   nordlicht-heimnetz-root aktualisieren          Freigaben neu berechnen (NetworkManager-Dispatcher,
+#                                                  Firewall-Start, nach App-Installation)
+#   nordlicht-heimnetz-root zuhause UUID an|aus    Netz als „Zuhause“ markieren bzw. nicht mehr
+#   nordlicht-heimnetz-root status                 aktive Netze, Markierung, offene Ports
+#
+# Freigegeben wird nur, wenn ein aktives Netz als „Zuhause“ markiert ist (NetworkManager-
+# Eigenschaft connection.zone=home), und dann nur das eigene Subnetz dieses Netzes – nie alle
+# privaten Adressbereiche (die nutzen auch Café- und Hotel-WLANs). Ports gibt es nur für
+# Apps, die wirklich installiert sind.
+import glob
+import ipaddress
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+TABELLE = ("inet", "nordlicht_firewall")
+ZUHAUSE = {"home", "trusted"}
+APPS = {  # Name: (Erkennung, TCP-Ports, UDP-Ports)
+    "LocalSend": (lambda: os.path.isdir("/var/lib/flatpak/app/org.localsend.localsend_app")
+                  or bool(glob.glob("/home/*/.local/share/flatpak/app/org.localsend.localsend_app"))
+                  or os.path.exists("/usr/bin/localsend_app") or os.path.exists("/usr/bin/localsend"),
+                  [53317], [53317]),
+    "Syncthing": (lambda: os.path.exists("/usr/bin/syncthing"), [22000], [22000, 21027]),
+}
+
+
+def lauf(*cmd, pruefen=False):
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    if pruefen and p.returncode != 0:
+        raise RuntimeError(p.stderr.strip() or f"{cmd[0]} fehlgeschlagen")
+    return p.stdout
+
+
+def aktive_netze():
+    """[(uuid, name, gerät, zone)] der aktiven Verbindungen (ohne Loopback/Bridges von Containern)."""
+    netze = []
+    if not shutil.which("nmcli"):
+        return netze  # ohne NetworkManager: kein Netz ist „Zuhause“, Sets bleiben leer
+    for z in lauf("nmcli", "-t", "-f", "UUID,NAME,DEVICE,TYPE", "connection", "show", "--active").splitlines():
+        teile = re.split(r"(?<!\\):", z)
+        if len(teile) < 4 or teile[3] in ("loopback", "bridge", "tun"):
+            continue
+        uuid, name, geraet = teile[0], teile[1].replace("\\:", ":"), teile[2]
+        zone = lauf("nmcli", "-g", "connection.zone", "connection", "show", uuid).strip()
+        netze.append((uuid, name, geraet, zone))
+    return netze
+
+
+def subnetze(geraet):
+    v4, v6 = [], []
+    try:
+        daten = json.loads(lauf("ip", "-j", "addr", "show", "dev", geraet) or "[]")
+    except ValueError:
+        return v4, v6
+    for eintrag in daten:
+        for a in eintrag.get("addr_info", []):
+            try:
+                netz = ipaddress.ip_interface(f"{a['local']}/{a['prefixlen']}").network
+            except (KeyError, ValueError):
+                continue
+            if netz.version == 4 and netz.is_private and netz.prefixlen >= 16:
+                v4.append(str(netz))
+            elif netz.version == 6 and (netz.is_link_local or netz.is_private) and netz.prefixlen >= 48:
+                v6.append(str(netz))
+    return v4, v6
+
+
+def aktualisieren():
+    v4, v6, tcp, udp, quellen = [], [], set(), set(), []
+    for uuid, name, geraet, zone in aktive_netze():
+        if zone in ZUHAUSE and geraet:
+            a, b = subnetze(geraet)
+            v4 += a
+            v6 += b
+            quellen.append(name)
+    if v4 or v6:
+        for app, (da, t, u) in APPS.items():
+            if da():
+                tcp.update(t)
+                udp.update(u)
+    fam, tab = TABELLE
+    befehle = [f"flush set {fam} {tab} {s}" for s in ("heimnetz4", "heimnetz6", "heim_tcp", "heim_udp")]
+    for name, werte in (("heimnetz4", v4), ("heimnetz6", v6), ("heim_tcp", sorted(tcp)), ("heim_udp", sorted(udp))):
+        if werte:
+            befehle.append(f"add element {fam} {tab} {name} {{ {', '.join(map(str, werte))} }}")
+    p = subprocess.run(["nft", "-f", "-"], input="\n".join(befehle) + "\n", capture_output=True, text=True, timeout=20)
+    if p.returncode != 0:
+        # Firewall (noch) nicht geladen – dann gibt es auch nichts freizugeben
+        print(f"Firewall nicht aktiv: {p.stderr.strip()}", file=sys.stderr)
+        return 1
+    if quellen and (tcp or udp):
+        print(f"Heimnetz {', '.join(quellen)}: {', '.join(v4 + v6)} – Ports TCP {sorted(tcp)} UDP {sorted(udp)}")
+    else:
+        print("Keine Heimnetz-Freigaben aktiv.")
+    return 0
+
+
+def zuhause(uuid, an):
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", uuid or ""):
+        print("Ungültige Verbindung.", file=sys.stderr)
+        return 2
+    lauf("nmcli", "connection", "modify", uuid, "connection.zone", "home" if an else "", pruefen=True)
+    return aktualisieren()
+
+
+def status():
+    for uuid, name, geraet, zone in aktive_netze():
+        print(f"{uuid}\t{name}\t{geraet}\t{'zuhause' if zone in ZUHAUSE else 'fremd'}")
+    for app, (da, t, u) in APPS.items():
+        print(f"app\t{app}\t{'installiert' if da() else 'fehlt'}")
+    return 0
+
+
+def main():
+    if os.geteuid() != 0:
+        print("Bitte als root starten.", file=sys.stderr)
+        return 1
+    a = sys.argv[1:]
+    try:
+        if a[:1] == ["aktualisieren"]:
+            return aktualisieren()
+        if a[:1] == ["zuhause"] and len(a) == 3 and a[2] in ("an", "aus"):
+            return zuhause(a[1], a[2] == "an")
+        if a[:1] == ["status"]:
+            return status()
+    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        print(f"Fehler: {e}", file=sys.stderr)
+        return 1
+    print("Aufruf: aktualisieren | zuhause UUID an|aus | status", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

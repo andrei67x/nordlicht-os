@@ -10,7 +10,8 @@
 #   wlan SSID SICHERHEIT                 Passwort auf stdin
 #   t2-firmware                          WLAN-Firmware aus macOS holen (T2-Macs)
 #   konto BENUTZER "NAME" RECHNER        Passwort auf stdin – nur während der Ersteinrichtung
-#   passwort                             Passwort auf stdin (Stick: für den Live-Benutzer)
+#   passwort [--autologin]               Passwort auf stdin (Stick: für den Live-Benutzer);
+#                                        sudo fragt immer, --autologin nur für den Start
 #   vorgaben LOOK MODUS an|aus ORT       Look & Widgets für das neue Konto (erster Login)
 #   updates an|aus                       automatische Sicherheitsupdates
 #   apps BENUTZER ID…                    Apps aus dem Kontor-Katalog
@@ -213,8 +214,9 @@ EOF
     nl_ist_live || fail "Nur auf dem Stick – auf der SSD gibt es dafür die Konto-Seite."
     ziel="${SUDO_USER:-nordlicht}"
     [[ "$ziel" =~ ^[a-z][a-z0-9_-]*$ ]] || fail "Unbekannter Benutzer."
+    auto=(); [[ "${1:-}" == --autologin ]] && auto=(--autologin)
     pw_lesen
-    printf '%s\n' "$PW" | /usr/local/sbin/nordlicht-sicherheit-root "$ziel"
+    printf '%s\n' "$PW" | /usr/local/sbin/nordlicht-sicherheit-root "$ziel" "${auto[@]}"
     ;;
 
   vorgaben)

@@ -114,6 +114,11 @@ fi
 apt-get clean
 
 echo
+# Neue Apps mit Netzfreigabe (LocalSend, Syncthing): Firewall-Freigaben fürs Heimnetz neu berechnen
+[[ -x /usr/local/sbin/nordlicht-heimnetz-root ]] && /usr/local/sbin/nordlicht-heimnetz-root aktualisieren >/dev/null 2>&1
+if printf '%s\n' "${FLAT[@]}" "${APT[@]}" 2>/dev/null | grep -qE 'localsend|^syncthing$'; then
+  echo "ℹ️  LocalSend/Syncthing sind nur in Netzen erreichbar, die du als „Zuhause“ markierst (Systemeinstellungen → Heimnetz)."
+fi
 if [[ ${#FEHLER[@]} -eq 0 ]]; then
   printf '\033[1;32m✅ Alles an Bord! Die neuen Apps findest du in der Apps-Kachel im Dock (oder ⌘ + Leertaste).\033[0m\n'
 else

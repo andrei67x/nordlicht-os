@@ -12,7 +12,7 @@ PANEL_DECKKRAFT=0.96
 PANEL_DUNKEL=true
 DOCK_THEME=Nordlicht-Hanse-Dunkel
 DUNKEL=true
-VORSCHAU=/usr/share/nordlicht/looks/vorschau/hanse.png
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/hanse-dunkel.png
 # Dunkle Variante von Hanse – erscheint nicht in der Liste
 VERSTECKT=true
 # Widgets (Seitenleiste)

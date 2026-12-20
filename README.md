@@ -27,7 +27,7 @@ und startest den Mac direkt davon. Es läuft nativ auf der Hardware, **nicht in 
 Docker brauchst du nur, wenn du das Image selbst bauen willst.
 
 ```
-nordlicht-os-0.8.5.3-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
+nordlicht-os-0.8.5.4-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim Start──▶  Nordlicht OS
                                                               └─ optional ──▶  auf die SSD, neben macOS
 ```
 
@@ -87,13 +87,13 @@ im Willkommen-Fenster ein, Etcher braucht dafür nichts zu tun.
 
 ### Alternativ per Skript
 ```bash
-./make-usb-macos.sh nordlicht-os-0.8.5.3-amd64.iso                   # macOS (dd)
-sudo ./make-usb-linux.sh nordlicht-os-0.8.5.3-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
+./make-usb-macos.sh nordlicht-os-0.8.5.4-amd64.iso                   # macOS (dd)
+sudo ./make-usb-linux.sh nordlicht-os-0.8.5.4-amd64.iso /dev/sdX     # Linux, inkl. Persistenz
 ```
 
 ### Prüfsumme kontrollieren (optional)
 ```bash
-shasum -a 256 -c nordlicht-os-0.8.5.3-amd64.iso.sha256
+shasum -a 256 -c nordlicht-os-0.8.5.4-amd64.iso.sha256
 ```
 
 ---
@@ -143,7 +143,7 @@ Wie bei macOS nach dem Auspacken führt ein Assistent im Vollbild Schritt für S
 | 🌍 **Sprache** | Deutsch, Englisch, Rumänisch, Französisch, Spanisch, Italienisch, Niederländisch, Polnisch – auch der Assistent selbst wechselt auf Englisch |
 | ⌨️ **Tastatur & Trackpad** | Layout (Mac-Varianten zuerst), Tippen zum Klicken, natürliches Scrollen, Tempo – wirkt sofort zum Ausprobieren |
 | 📶 **WLAN** | Netz wählen, Passwort eingeben; auf T2-Macs ohne WLAN-Firmware gibt es den Knopf zum Holen |
-| 👤 **Konto** *(SSD)* / 🔑 **Passwort** *(Stick)* | Auf der SSD legst du hier dein Admin-Konto an, auf dem Stick das Passwort für Anmeldung & `sudo` |
+| 👤 **Konto** *(SSD)* / 🔑 **Passwort** *(Stick)* | Auf der SSD legst du hier dein Admin-Konto an, auf dem Stick das Passwort für Anmeldung & `sudo`. Ein Passwort ist Pflicht; wer mag, meldet sich trotzdem automatisch an – `sudo`, Updates und Kontor fragen dann weiter nach dem Passwort |
 | 🎨 **Look** | Alle Looks mit Vorschau, dazu hell/dunkel/automatisch |
 | 🔒 **Updates & Datenschutz** | Automatische Sicherheitsupdates, Widgets und Wetter-Ort |
 | ⚓ **Apps** | Auswahl aus dem Kontor-Katalog mit den Vorlagen Jolle, Kutter und Lotse |
@@ -409,6 +409,8 @@ Ein Modul kann außerdem ein `hook.chroot`-Skript (läuft beim Build im System) 
 | App-Katalog fürs Kontor | `paket/nordlicht-desktop/usr/share/nordlicht/kontor/katalog.tsv` |
 | Looks & Theme-Farben | `paket/nordlicht-desktop/usr/share/nordlicht/looks/`, `…/themes/`, `…/usr/local/lib/nordlicht/hanse-theme.py` |
 | Widgets | `paket/nordlicht-desktop/usr/local/lib/nordlicht/widgets/` |
+| Nordlicht-Fenster (Willkommen, Kontor, Looks, Widgets, Bildschirm) | `paket/nordlicht-desktop/usr/local/lib/nordlicht/ui/` – gemeinsame GTK-Bausteine in `nlui.py` |
+| Einmalige Umstellungen nach Updates | `paket/nordlicht-desktop/usr/local/lib/nordlicht/umstellen.sh` (läuft nur, wenn sich die Paketversion geändert hat) |
 | Bootmenü (Bild, Einträge, Timeout) | `config/nordlicht-splash.png` + `config/hooks/normal/0200-nordlicht-boot.hook.binary` |
 | Boot-Parameter (Sprache, Tastatur, Benutzer) | `BOOTAPPEND` in `build.sh` |
 | System-Einstellungen beim Build | `config/hooks/normal/0100-nordlicht.hook.chroot` |
@@ -419,7 +421,8 @@ Ein Modul kann außerdem ein `hook.chroot`-Skript (läuft beim Build im System) 
 ## 🔒 Sicherheit
 
 **Ohne Persistenz** ist Nordlicht ein offenes Live-System: Anmeldung ohne Passwort, `sudo`
-ohne Rückfrage – praktisch zum Ausprobieren, nach dem Neustart ist alles wieder frisch.
+ohne Rückfrage – praktisch zum Ausprobieren, nach dem Neustart ist alles wieder frisch. Solange der Stick
+offen ist, weist das Willkommen-Fenster darauf hin und bietet „Jetzt absichern“ an.
 
 **Mit Persistenz** wird Nordlicht dein Alltagssystem – und abgesichert:
 
@@ -429,7 +432,7 @@ ohne Rückfrage – praktisch zum Ausprobieren, nach dem Neustart ist alles wied
 | 🔑 **Passwort** | Beim ersten Start mit Persistenz fragt der Einrichtungsassistent danach (später: *Passwort & Bildschirmsperre*): danach fragen Anmeldung, `sudo`, Updates und Kontor nach dem Passwort. |
 | 🔐 **Schlüsselbund** | GNOME Keyring ist Standard: Passwörter von Browsern, WLAN, Mail & Co. liegen verschlüsselt im Schlüsselbund und werden bei der Anmeldung mit deinem Passwort entsperrt. Verwalten: Apps-Kachel im Dock → *Passwörter und Schlüssel* (Seahorse). Passwort ändern mit `passwd`, dann zieht der Schlüsselbund mit. |
 | 🖥️ **Bildschirmsperre** | sperrt beim Zuklappen, im Ruhezustand und nach 5–30 Minuten Inaktivität. |
-| 🧱 **Firewall** | eingehend zu, ausgehend offen; LocalSend & Syncthing nur aus dem Heimnetz. Eigene Freigaben: `/etc/nordlicht/firewall.d/*.nft` |
+| 🧱 **Firewall** | eingehend zu, ausgehend offen. LocalSend & Syncthing sind nur erreichbar, wenn die App installiert ist **und** du das Netz unter *Heimnetz* (`nordlicht-heimnetz`) als „Zuhause“ markiert hast – und auch dann nur aus dem eigenen Subnetz. Eigene Freigaben: `/etc/nordlicht/firewall.d/*.nft` |
 | 📦 **Paketquellen** | Nordlicht-Updates signiert; die T2-Quelle darf nur T2-Pakete liefern (Signed-By + Pinning); Debian über HTTPS. |
 | 📡 **Datenschutz** | eigene Zufalls-MAC pro WLAN; Bluetooth startet aus. |
 
@@ -487,7 +490,7 @@ oder `nordlicht-aktualisieren --cli`.
 
 1. Etwas unter `paket/nordlicht-desktop/` ändern (z.B. einen Look) und auf GitHub nach `main` pushen.
 2. Der Workflow **„Nordlicht-Paket & Updates veröffentlichen“** (`.github/workflows/paket.yml`) baut das Paket
-   (`VERSION-<Laufnummer>`, z.B. `0.8.5.3-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
+   (`VERSION-<Laufnummer>`, z.B. `0.8.5.4-14`), signiert die Paketquelle und stellt sie auf GitHub Pages.
 3. Die Sticks finden das Update beim nächsten Nachsehen.
 
 **Neuer Kernel:** In der Datei `KERNEL` die Version eintragen (z.B. `6.18.68-1 1` – Kernel aus dem

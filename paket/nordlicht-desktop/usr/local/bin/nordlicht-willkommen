@@ -1,105 +1,143 @@
-#!/usr/bin/env bash
-# nordlicht-willkommen – kleines Startcenter für die ersten Schritte (GTK3/yad).
-# Fenster wachsen mit der Schriftgröße mit (siehe ui.sh)
-[[ -r /usr/local/lib/nordlicht/ui.sh ]] && . /usr/local/lib/nordlicht/ui.sh
+#!/usr/bin/python3 -I
+# nordlicht-willkommen – Startcenter für die ersten Schritte (Leuchtsignal-Stil, GTK 3).
+# Ein Klick öffnet die Aktion; das Fenster kommt danach nicht von selbst zurück
+# (wieder öffnen: ⓘ/Logo im Dock oder Apps → Willkommen).
+import os
+import re
+import sys
+from pathlib import Path
 
-YAD=(yad --center --window-icon=nordlicht --borders=14 --name=nordlicht-willkommen --class=NordlichtWillkommen)
+sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+import nlui  # noqa: E402
+from nlui import Gtk  # noqa: E402
 
-installiert() { [[ ! -d /run/live/medium && -f /etc/nordlicht/installiert ]]; }
-persist_status() {
-  if installiert; then echo "fest installiert 💻"; return; fi
-  if [[ -n "$(ls -A /run/live/persistence 2>/dev/null)" ]]; then
-    if lsblk -rno FSTYPE 2>/dev/null | grep -qx crypto_LUKS; then echo "aktiv, verschlüsselt 🔐"; else echo "aktiv ✅"; fi
-  else echo "aus"; fi
-}
-sicherheit_status() {
-  case "$(nordlicht-sicherheit --status 2>/dev/null)" in
-    eingerichtet) echo "eingerichtet ✅" ;;
-    offen) echo "offen – bitte einrichten" ;;
-    *) echo "braucht Persistenz" ;;
-  esac
-}
-is_t2() { lspci -n 2>/dev/null | grep -qiE '106b:180[12]'; }
-nordlicht_look_name() {
-  local id f
-  id="$(cat "$HOME/.config/nordlicht/look" 2>/dev/null)"; id="${id:-hanse}"
-  for f in "$HOME/.local/share/nordlicht/looks/$id.look" "/usr/share/nordlicht/looks/$id.look"; do
-    if [[ -f "$f" ]]; then
-      local name m; name="$(sed -n 's/^NAME=//p' "$f" | head -n1)"
-      if grep -q '^DUNKEL_VARIANTE=' "$f"; then
-        m="$(cat "$HOME/.config/nordlicht/look-modus" 2>/dev/null)"
-        case "$m" in dunkel) name+=" · dunkel" ;; auto) name+=" · automatisch" ;; *) name+=" · hell" ;; esac
-      fi
-      echo "$name"; return
-    fi
-  done
-}
+HOME = Path.home()
 
-info() { "${YAD[@]}" --title="${2:-Nordlicht OS}" --image=dialog-information --width=440 --fixed --text="$1" --button="OK:0"; }
 
-# Einmal anzeigen: die gewählte Aktion öffnet sich, das Willkommen-Fenster kommt
-# danach nicht von selbst zurück (wieder öffnen: ⓘ im Dock oder Menü).
-  ROWS=(kontor "⚓  Kontor – Apps auswählen &amp; installieren" "Open Source + Claude")
-  if ! installiert; then
-    ROWS+=(persist "💾  Persistenz einrichten – Daten auf dem Stick behalten" "$(persist_status)")
-  fi
-  ROWS+=(sicher  "🔒  Passwort &amp; Bildschirmsperre" "$(sicherheit_status)")
-  if ! installiert; then
-    ROWS+=(install "💻  Auf die Mac-SSD installieren – neben macOS" "optional")
-  fi
-  if is_t2; then
-    ROWS+=(wifi "📶  WLAN- &amp; Bluetooth-Firmware holen (T2-Mac)" "einmalig nötig")
-  fi
-  ROWS+=(
-    look    "🎨  Look wechseln – Themes &amp; Farben" "$(nordlicht_look_name)"
-    widgets "🧩  Widgets – Uhr, Wetter, Kalender, Tide" "$(nordlicht-widgets --status 2>/dev/null | head -n1 | sed 's/.*: //')"
-    update  "🔄  Nordlicht aktualisieren" "$(cat "$HOME/.cache/nordlicht/letztes-update" 2>/dev/null | sed -E 's/^([0-9]{2}\.[0-9]{2}\.)[0-9]{4}/\1/; s/^/zuletzt /')"
-    display "🖥️  Bildschirm &amp; Skalierung" ""
-    info    "ℹ️  Systeminfo"               ""
-  )
+def installiert():
+    return not os.path.isdir("/run/live/medium") and os.path.exists("/etc/nordlicht/installiert")
 
-  CHOICE="$("${YAD[@]}" --list --title="Willkommen bei Nordlicht OS" \
-    --text="<big><b>Moin! ⚓</b></big>\nSchön, dass du an Bord bist. Was möchtest du einrichten?" \
-    --width=700 --height=400 \
-    --column="id:HD" --column="Aktion" --column="Status" \
-    --print-column=1 --separator="" \
-    --button="Schließen:1" --button="Öffnen:0" \
-    "${ROWS[@]}" 2>/dev/null)" || exit 0
 
-  case "$CHOICE" in
-    persist)
-      if [[ "$(persist_status)" == aus* ]]; then
-        "${YAD[@]}" --title="Persistenz" --image=drive-removable-media --width=460 \
-          --text="Auf dem freien Platz des USB-Sticks wird eine Speicher-Partition angelegt.\nDanach bleiben Dateien, Einstellungen und Programme nach einem Neustart erhalten.\n\n🔐 Sie wird <b>verschlüsselt</b>: Du legst gleich eine Passphrase fest, nach der\nNordlicht beim Start fragt. Ohne sie ist ein verlorener Stick nicht lesbar.\n\nDas Live-System selbst wird nicht verändert." \
-          --button="Abbrechen:1" --button="Einrichten:0" || exit 0
-        exec xfce4-terminal --title="Persistenz einrichten" --hold \
-          -x sudo /usr/local/sbin/nordlicht-persistenz
-      else
-        info "Persistenz läuft schon – alles wird auf dem Stick gespeichert. 👍\nWat mutt, dat mutt." "Persistenz"
-      fi
-      ;;
-    install)
-      exec /usr/local/bin/nordlicht-installieren ;;
-    wifi)
-      exec xfce4-terminal --title="T2-Firmware" --hold -x sudo /usr/local/sbin/nordlicht-t2-firmware ;;
-    kontor)
-      exec /usr/local/bin/nordlicht-kontor ;;
-    look)
-      exec /usr/local/bin/nordlicht-look ;;
-    widgets)
-      exec /usr/local/bin/nordlicht-widgets ;;
-    update)
-      exec /usr/local/bin/nordlicht-aktualisieren ;;
-    display)
-      exec nordlicht-anzeige ;;
-    sicher)
-      exec /usr/local/bin/nordlicht-sicherheit ;;
-    info)
-      MODEL="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
-      # shellcheck disable=SC1091
-      . /etc/nordlicht-release 2>/dev/null
-      # Version kommt aus dem installierten Paket (Updates), das ISO nennt nur den Stand beim Bauen
-      PAKET="$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"
-      AKTUELL="${PAKET%%-*}"; AKTUELL="${AKTUELL:-${VERSION:-}}"
-      info "<b>Nordlicht OS ${AKTUELL}</b>  (Debian ${DEBIAN:-})\n\nPaket: ${PAKET:-–} · ISO: ${VERSION:-–}\nMac-Modell: ${MODEL:-unbekannt}\nKernel: $(uname -r)\nT2-Chip: $(is_t2 && echo ja || echo nein)\nSpeicher: $(persist_status)\nExtras: ${EXTRAS:-keine}\nISO gebaut: ${BUILD_DATE:-}" "Systeminfo" ;;
-  esac
+def persistenz():
+    try:
+        return any(os.scandir("/run/live/persistence"))
+    except OSError:
+        return False
+
+
+def verschluesselt():
+    return "crypto_LUKS" in nlui.lies("lsblk", "-rno", "FSTYPE").split()
+
+
+def sicherheit():
+    return nlui.lies("nordlicht-sicherheit", "--status")   # eingerichtet | offen | (sonst: ohne Persistenz)
+
+
+def ist_t2():
+    return bool(re.search(r"106b:180[12]", nlui.lies("lspci", "-n"), re.I))
+
+
+def look_name():
+    lid = (HOME / ".config/nordlicht/look").read_text().strip() if (HOME / ".config/nordlicht/look").exists() else "hanse"
+    for d in (HOME / ".local/share/nordlicht/looks", Path("/usr/share/nordlicht/looks")):
+        f = d / f"{lid}.look"
+        if f.exists():
+            werte = dict(z.split("=", 1) for z in f.read_text(errors="replace").splitlines() if "=" in z and not z.startswith("#"))
+            name = werte.get("NAME", lid)
+            if "DUNKEL_VARIANTE" in werte:
+                m = (HOME / ".config/nordlicht/look-modus")
+                m = m.read_text().strip() if m.exists() else "hell"
+                name += {"dunkel": " · dunkel", "auto": " · automatisch"}.get(m, " · hell")
+            return name
+    return lid
+
+
+def letztes_update():
+    f = HOME / ".cache/nordlicht/letztes-update"
+    return ("zuletzt " + f.read_text().strip()[:16]) if f.exists() else ""
+
+
+class Willkommen(nlui.Fenster):
+    def __init__(self):
+        super().__init__("Moin! Willkommen an Bord ⚓", "nordlicht",
+                         "Schön, dass du da bist. Was möchtest du einrichten?", breite=640,
+                         wmname="nordlicht-willkommen", fenstertitel="Willkommen bei Nordlicht OS")
+        live, pers, sich = not installiert(), persistenz(), sicherheit()
+        # Hinweise: Live ohne Speicher bzw. Stick noch offen (Passwort „live“, Admin ohne Rückfrage)
+        if live and not pers:
+            self.inhalt.pack_start(nlui.hinweis(
+                "Live-Modus – nichts wird gespeichert",
+                "Dateien, Einstellungen und Apps sind nach dem Neustart weg. Mit Persistenz bleibt alles auf dem Stick.",
+                "", self._kleiner_knopf("Persistenz einrichten", self.persistenz)), False, False, 4)
+        elif sich == "offen":
+            self.inhalt.pack_start(nlui.hinweis(
+                "Dein Stick ist noch offen",
+                "Ohne eigenes Passwort ist jeder am Rechner sofort Admin (Passwort „live“). Bitte jetzt absichern.",
+                "warn", self._kleiner_knopf("Jetzt absichern", lambda: self._weiter("nordlicht-sicherheit"))), False, False, 4)
+
+        lb = nlui.liste()
+        lb.set_activate_on_single_click(True)
+        lb.connect("row-activated", lambda _l, r: r.aktion())
+        zeilen = [("nordlicht-kontor", "Kontor – Apps an Bord holen", "Open-Source-Apps und Claude auswählen und installieren",
+                   "", lambda: self._weiter("nordlicht-kontor"))]
+        if live:
+            zeilen.append(("nordlicht-persistenz", "Persistenz einrichten", "Daten, Einstellungen und Apps auf dem Stick behalten",
+                           ("aktiv, verschlüsselt", "ok") if pers and verschluesselt() else ("aktiv", "ok") if pers else ("aus", "warn"),
+                           self.persistenz))
+        zeilen.append(("system-lock-screen", "Passwort & Bildschirmsperre", "Anmeldung, Sperrbildschirm und Admin-Rechte schützen",
+                       ("eingerichtet", "ok") if sich == "eingerichtet" else ("offen", "warn") if sich == "offen" else ("braucht Persistenz", ""),
+                       lambda: self._weiter("nordlicht-sicherheit")))
+        if live:
+            zeilen.append(("nordlicht-installieren", "Auf die Mac-SSD installieren", "Nordlicht fest neben macOS – verschlüsselt",
+                           ("optional", ""), lambda: self._weiter("nordlicht-installieren")))
+        if ist_t2():
+            zeilen.append(("nordlicht-t2-firmware", "WLAN- & Bluetooth-Firmware holen", "Einmal nötig auf Macs mit T2-Chip",
+                           ("T2-Mac", "akzent"),
+                           lambda: (nlui.im_terminal("T2-Firmware", "sudo", "/usr/local/sbin/nordlicht-t2-firmware"), self.close())))
+        zeilen += [
+            ("nordlicht-looks", "Look wechseln", "Farben, Fenster, Hintergrund – hell, dunkel oder automatisch",
+             (look_name(), "akzent"), lambda: self._weiter("nordlicht-look")),
+            ("nordlicht-widgets", "Widgets", "Uhr, Wetter, Kalender und Tide auf dem Schreibtisch", "",
+             lambda: self._weiter("nordlicht-widgets")),
+            ("network-wireless", "Heimnetz", "LocalSend & Syncthing nur im eigenen Netz erreichbar", "",
+             lambda: self._weiter("nordlicht-heimnetz")),
+            ("nordlicht-aktualisieren", "Nordlicht aktualisieren", "Debian, Nordlicht und Apps auf den neuesten Stand",
+             (letztes_update(), "") if letztes_update() else "", lambda: self._weiter("nordlicht-aktualisieren")),
+            ("nordlicht-anzeige", "Bildschirm & Skalierung", "Retina, Textgröße, externe Bildschirme", "",
+             lambda: self._weiter("nordlicht-anzeige")),
+            ("nordlicht", "Über Nordlicht", "Version, Mac-Modell, Prozessor und Speicher", "",
+             lambda: self._weiter("nordlicht-neuigkeiten", "--ueber")),
+        ]
+        for ic, titel, text, status, aktion in zeilen:
+            rechts = nlui.pille(*status) if status else None
+            r = nlui.zeile(ic, titel, text, rechts)
+            r.aktion = aktion
+            lb.add(r)
+        self.inhalt.pack_start(lb, True, True, 0)
+        self.knopf("Schließen", self.close)
+
+    def _kleiner_knopf(self, text, cb):
+        b = Gtk.Button(label=text)
+        nlui.klassen(b, "suggested-action")
+        b.connect("clicked", lambda *_: cb())
+        return b
+
+    def _weiter(self, *cmd):
+        nlui.befehl(*cmd)
+        self.close()
+
+    def persistenz(self):
+        if persistenz():
+            self.melden("Persistenz läuft schon 👍", "Alles wird auf dem Stick gespeichert. Wat mutt, dat mutt.")
+            return
+        if self.frage("Persistenz einrichten",
+                      "Auf dem freien Platz des Sticks entsteht eine Speicher-Partition. Danach bleiben Dateien, "
+                      "Einstellungen und Apps nach dem Neustart erhalten.\n\n🔐 Sie wird <b>verschlüsselt</b>: Du legst gleich "
+                      "eine Passphrase fest, nach der Nordlicht beim Start fragt.\n\nDas Live-System selbst bleibt unverändert.",
+                      ja="Einrichten", icon_name="nordlicht-persistenz"):
+            nlui.im_terminal("Persistenz einrichten", "sudo", "/usr/local/sbin/nordlicht-persistenz")
+            self.close()
+
+
+if __name__ == "__main__":
+    nlui.starten(Willkommen())

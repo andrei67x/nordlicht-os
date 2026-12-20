@@ -1,5 +1,5 @@
 {
-  "_info": "Nordlicht-Designsprache „Leuchtsignal“: Farbrollen je Look. Themes, Icons und Widgets lesen nur diese Rollen. akzent_hell = Leuchtfarbe (Fokus, Glanz, Widgets auf dunklem Grund).",
+  "_info": "Nordlicht-Designsprache „Leuchtsignal“: Farbrollen je Look. Themes, Icons und Widgets lesen nur diese Rollen. akzent_hell = Leuchtfarbe (Fokus, Glanz, Widgets auf dunklem Grund). tapete_hell = heller Hintergrund (Desktop-Beschriftung dunkel statt weiß).",
   "looks": {
     "hanse": {
       "theme": "Nordlicht-Hanse",
@@ -15,7 +15,8 @@
       "leiste": "#122b45",
       "leiste_text": "#e6eef7",
       "leiste_dunkel": true,
-      "papirus": "Papirus"
+      "papirus": "Papirus",
+      "tapete_hell": false
     },
     "hanse-dunkel": {
       "theme": "Nordlicht-Hanse-Dunkel",
@@ -31,7 +32,8 @@
       "leiste": "#0a1726",
       "leiste_text": "#e6eef7",
       "leiste_dunkel": true,
-      "papirus": "Papirus-Dark"
+      "papirus": "Papirus-Dark",
+      "tapete_hell": false
     },
     "speicherstadt": {
       "theme": "Nordlicht-Speicherstadt",
@@ -47,7 +49,8 @@
       "leiste": "#4a2620",
       "leiste_text": "#f8ebe5",
       "leiste_dunkel": true,
-      "papirus": "Papirus"
+      "papirus": "Papirus",
+      "tapete_hell": false
     },
     "ostsee": {
       "theme": "Nordlicht-Ostsee",
@@ -63,7 +66,8 @@
       "leiste": "#f4f1ea",
       "leiste_text": "#15353a",
       "leiste_dunkel": false,
-      "papirus": "Papirus-Light"
+      "papirus": "Papirus-Light",
+      "tapete_hell": true
     },
     "hafen": {
       "theme": "Nordlicht-Hafen",
@@ -79,7 +83,8 @@
       "leiste": "#0f2a44",
       "leiste_text": "#eef1f3",
       "leiste_dunkel": true,
-      "papirus": "Papirus"
+      "papirus": "Papirus",
+      "tapete_hell": false
     },
     "sorbet": {
       "theme": "Nordlicht-Sorbet",
@@ -95,7 +100,8 @@
       "leiste": "#f3ece2",
       "leiste_text": "#2a2622",
       "leiste_dunkel": false,
-      "papirus": "Papirus-Light"
+      "papirus": "Papirus-Light",
+      "tapete_hell": true
     },
     "polarnacht": {
       "theme": "Nordlicht-Polarnacht",
@@ -111,7 +117,8 @@
       "leiste": "#0a0f1c",
       "leiste_text": "#e6f0ff",
       "leiste_dunkel": true,
-      "papirus": "Papirus-Dark"
+      "papirus": "Papirus-Dark",
+      "tapete_hell": false
     },
     "klassik": {
       "theme": "Arc",
@@ -127,7 +134,8 @@
       "leiste": "#e7e8eb",
       "leiste_text": "#2f343f",
       "leiste_dunkel": false,
-      "papirus": "Papirus"
+      "papirus": "Papirus",
+      "tapete_hell": false
     }
   },
   "kategorien": {

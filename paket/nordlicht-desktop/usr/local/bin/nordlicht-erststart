@@ -59,96 +59,19 @@ if [[ ! -e "$HOME/.local/share/keyrings/default" ]]; then
   printf 'login' > "$HOME/.local/share/keyrings/default"
 fi
 
-# --- Einmalig nach dem Update auf 0.8.5: Look neu anwenden ---
-# (Designsprache „Leuchtsignal“, eigenes Icon-Pack, Fensterleisten, Dock; eigenes Hintergrundbild bleibt)
-if [[ ! -f "$STATE/design-085" && -s "$STATE/look" ]]; then
-  touch "$STATE/design-085"
-  (sleep 4; NL_OHNE_HINTERGRUND=1 nordlicht-look --anwenden "$(cat "$STATE/look")" >/dev/null 2>&1) &
-fi
-
-# --- Einmalig (0.8.5): Fenster-/Arbeitsflächen-Menü neben dem Logo aus der Menüleiste nehmen ---
-if [[ ! -f "$STATE/panel-085" ]]; then
-  touch "$STATE/panel-085"
-  geaendert=0
-  for panel in $(xfconf-query -c xfce4-panel -p /panels 2>/dev/null | grep -E '^[0-9]+$'); do
-    behalten=(); weg=0
-    for p in $(xfconf-query -c xfce4-panel -p "/panels/panel-$panel/plugin-ids" 2>/dev/null | grep -E '^[0-9]+$'); do
-      if [[ "$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$p" 2>/dev/null)" == windowmenu ]]; then
-        xfconf-query -c xfce4-panel -p "/plugins/plugin-$p" -r -R 2>/dev/null
-        geaendert=1; weg=1
-      else
-        behalten+=(-t int -s "$p")
-      fi
-    done
-    (( weg && ${#behalten[@]} )) && xfconf-query -c xfce4-panel -p "/panels/panel-$panel/plugin-ids" --force-array "${behalten[@]}" 2>/dev/null
-  done
-  (( geaendert )) && panel_neu=1
-fi
-
-# --- Einmalig (0.8.5.1): Logo oben links = Systemmenü, Programme über Apps-Kachel und ⌘ + Leertaste ---
-if [[ ! -f "$STATE/system-0851" ]]; then
-  touch "$STATE/system-0851"
-  for panel in $(xfconf-query -c xfce4-panel -p /panels 2>/dev/null | grep -E '^[0-9]+$'); do
-    for p in $(xfconf-query -c xfce4-panel -p "/panels/panel-$panel/plugin-ids" 2>/dev/null | grep -E '^[0-9]+$'); do
-      [[ "$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$p" 2>/dev/null)" == whiskermenu ]] || continue
-      b="/plugins/plugin-$p"
-      xfconf-query -c xfce4-panel -p "$b" -r -R 2>/dev/null
-      xfconf-query -c xfce4-panel -p "$b" -n -t string -s applicationsmenu
-      xfconf-query -c xfce4-panel -p "$b/button-icon" -n -t string -s nordlicht
-      for k in show-button-title show-generic-names show-tooltips; do xfconf-query -c xfce4-panel -p "$b/$k" -n -t bool -s false; done
-      for k in show-menu-icons custom-menu; do xfconf-query -c xfce4-panel -p "$b/$k" -n -t bool -s true; done
-      xfconf-query -c xfce4-panel -p "$b/custom-menu-file" -n -t string -s /usr/share/nordlicht/systemmenue/nordlicht-system.menu
-      panel_neu=1
-    done
-  done
-  # ⌘ + Leertaste: Suche statt Whisker-Menü (nur wenn noch die alte Belegung drin ist)
-  k='/commands/custom/<Super>space'
-  [[ "$(xfconf-query -c xfce4-keyboard-shortcuts -p "$k" 2>/dev/null)" == xfce4-popup-whiskermenu ]] \
-    && xfconf-query -c xfce4-keyboard-shortcuts -p "$k" -s 'nordlicht-apps'
-  # App-Übersicht: Icon-Raster, mittig, schließt beim Wegklicken (eigene Einstellungen bleiben)
-  af() { xfconf-query -c xfce4-appfinder -p "$1" >/dev/null 2>&1 || xfconf-query -c xfce4-appfinder -p "$1" -n -t "$2" -s "$3"; }
-  af /icon-view bool true; af /item-icon-size uint 4; af /category-icon-size uint 1; af /always-center bool true
-  af /single-window bool true; af /close-on-focus-lost bool true; af /single-click-execute bool true
-  af /remember-category bool false; af /enable-service bool true; af /hide-window-decorations bool true
-  af /hide-category-pane bool false; af /last/window-width int 940; af /last/window-height int 640
-  af /last/pane-position int 210
-  # Apps-Kachel ins Dock (gleich nach „Dateien“)
-  schema='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
-  items="$(gsettings get "$schema" dock-items 2>/dev/null)"
-  if [[ -n "$items" && "$items" != *nordlicht-apps.dockitem* ]]; then
-    mkdir -p "$HOME/.config/plank/dock1/launchers"
-    printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/nordlicht-apps.desktop\n' \
-      > "$HOME/.config/plank/dock1/launchers/nordlicht-apps.dockitem"
-    if [[ "$items" == *"'nordlicht-files.dockitem'"* ]]; then
-      items="${items/\'nordlicht-files.dockitem\'/\'nordlicht-files.dockitem\', \'nordlicht-apps.dockitem\'}"
-    elif [[ "$items" == *"[]"* ]]; then
-      items="['nordlicht-apps.dockitem']"
-    else
-      items="${items/[/[\'nordlicht-apps.dockitem\', }"
-    fi
-    # Plank hängt eine neue Launcher-Datei selbst hinten an – danach die gewünschte Reihenfolge setzen
-    (sleep 3; gsettings set "$schema" dock-items "$items" 2>/dev/null) &
+# --- Umstellungen nach Updates (Panel, Kürzel, Dock …): nur wenn sich die Version geändert hat ---
+UMSTELLEN=/usr/local/lib/nordlicht/umstellen.sh
+if [[ -r "$UMSTELLEN" ]]; then
+  stand="$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"
+  if [[ "$stand" != "$(cat "$STATE/umgestellt" 2>/dev/null)" ]]; then
+    # shellcheck disable=SC1090
+    STATE="$STATE" bash "$UMSTELLEN" && echo "$stand" > "$STATE/umgestellt"
   fi
 fi
-# --- Einmalig (0.8.5.2): ⌘ + Leertaste öffnet das Nordlicht-Launchpad statt des App-Finders ---
-if [[ ! -f "$STATE/launchpad-0852" ]]; then
-  touch "$STATE/launchpad-0852"
-  k='/commands/custom/<Super>space'
-  case "$(xfconf-query -c xfce4-keyboard-shortcuts -p "$k" 2>/dev/null)" in
-    xfce4-appfinder|"xfce4-appfinder -c"|xfce4-popup-whiskermenu)
-      xfconf-query -c xfce4-keyboard-shortcuts -p "$k" -s 'nordlicht-apps' ;;
-  esac
-fi
-# --- Einmalig (0.8.5.3): Fenster ruckelfrei verschieben – Bildsynchronisation über GLX ---
-if [[ ! -f "$STATE/vsync-0853" ]]; then
-  touch "$STATE/vsync-0853"
-  xfconf-query -c xfwm4 -p /general/vblank_mode >/dev/null 2>&1 \
-    || { xfconf-query -c xfwm4 -p /general/vblank_mode -n -t string -s glx 2>/dev/null; xfwm4 --replace >/dev/null 2>&1 & }
-fi
+
 # Launchpad schon im Hintergrund laden – dann geht es beim ersten Klick sofort auf
 command -v nordlicht-apps >/dev/null && (sleep 20; nordlicht-apps --vorladen >/dev/null 2>&1) &
 
-(( ${panel_neu:-0} )) && (sleep 1; xfce4-panel -r >/dev/null 2>&1) &
 
 # --- Vorgaben aus dem Einrichtungsassistenten (SSD: einmal für das neue Konto) ---
 if [[ -f /etc/nordlicht/einrichtung.conf && ! -f "$STATE/einrichtung-angewendet" ]]; then

@@ -111,7 +111,8 @@ T = {
     "pw_stick": ("Passwort & Bildschirmsperre", "Password & screen lock"),
     "pw_stick_text": ("Bisher braucht der Stick kein Passwort – wer am Rechner sitzt, hat sofort Adminrechte.\nMit Passwort fragen Anmeldung, Sperrbildschirm und Updates danach.",
                       "So far the stick needs no password – anyone at the keyboard is admin.\nWith a password, login, lock screen and updates will ask for it."),
-    "pw_spaeter": ("Erst einmal ohne Passwort (nicht empfohlen)", "No password for now (not recommended)"),
+    "pw_spaeter": ("Beim Start ohne Passwort anmelden – das Passwort brauchst du dann nur für Admin-Aufgaben",
+                   "Log in without password at startup – the password is then only needed for admin tasks"),
     "sperre": ("Bildschirm sperren beim Zuklappen und nach 10 Minuten", "Lock screen when closing the lid and after 10 minutes"),
     "look": ("Dein Look", "Your look"),
     "look_text": ("So soll Nordlicht aussehen. Später jederzeit über die Apps-Kachel im Dock unter „Looks“ änderbar.",
@@ -768,20 +769,18 @@ class Assistent(Gtk.Window):
         self._enter_kette(self.p_pw1, self.p_pw2)
         b.pack_start(g, False, False, 0)
         self.p_sperre = Gtk.CheckButton(label=t("sperre"), active=True)
+        # Ein Passwort ist immer Pflicht: sudo und Admin-Aktionen fragen danach. Wer mag,
+        # startet trotzdem ohne Passworteingabe (automatische Anmeldung).
         self.p_ohne = Gtk.CheckButton(label=t("pw_spaeter"))
-        self.p_ohne.connect("toggled", lambda c: (self.p_pw1.set_sensitive(not c.get_active()),
-                                                  self.p_pw2.set_sensitive(not c.get_active()),
-                                                  self.p_sperre.set_sensitive(not c.get_active())))
         b.pack_start(self.p_sperre, False, False, 0)
         b.pack_start(self.p_ohne, False, False, 0)
         GLib.idle_add(self.p_pw1.grab_focus)
         return b
 
     def pruefe_passwort(self):
-        self.wahl["pw_ohne"] = self.p_ohne.get_active()
+        self.wahl["pw_ohne"] = False
+        self.wahl["autologin"] = self.p_ohne.get_active()
         self.wahl["sperre"] = self.p_sperre.get_active()
-        if self.wahl["pw_ohne"]:
-            return ""
         m = self._pw_pruefen(self.p_pw1.get_text(), self.p_pw2.get_text())
         if not m:
             self.wahl["pw"] = self.p_pw1.get_text()
@@ -990,7 +989,7 @@ class Assistent(Gtk.Window):
         if MODUS == "stick" and not w["pw_ohne"]:
             self._melde(0.97, namen["Passwort"][0 if SPRACHE[0] == "de" else 1])
             try:
-                rc, out = root("passwort", eingabe=w["pw"] + "\n")
+                rc, out = root("passwort", *(["--autologin"] if w.get("autologin") else []), eingabe=w["pw"] + "\n")
             except Exception as e:  # noqa: BLE001
                 rc, out = 1, str(e)
             if rc != 0:

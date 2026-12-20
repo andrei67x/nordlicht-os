@@ -2,6 +2,39 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.4",
+      "datum": "Dezember 2026",
+      "titel": "Aufgeräumt & abgesichert",
+      "einleitung": "Neue Fenster im Nordlicht-Stil und eine strengere Firewall.",
+      "punkte": [
+        {
+          "icon": "nordlicht-willkommen",
+          "titel": "Neue Fenster",
+          "text": "Willkommen, Kontor, Looks, Widgets und Bildschirm sehen jetzt aus wie der Rest des Systems – mit Karten, Schaltern und Suche. Sie passen auch auf kleine Bildschirme."
+        },
+        {
+          "icon": "network-wireless",
+          "titel": "Heimnetz statt offener Ports",
+          "text": "LocalSend und Syncthing sind nur noch im eigenen Netz erreichbar – und nur, wenn du das Netz als „Zuhause“ markierst und die App installiert ist. Einstellen unter „Heimnetz“."
+        },
+        {
+          "icon": "dialog-password",
+          "titel": "Admin immer mit Passwort",
+          "text": "„Ohne Passwort anmelden“ startet jetzt nur noch automatisch – für Admin-Aufgaben fragt Nordlicht immer nach deinem Passwort. Offene Live-Sticks bekommen einen Hinweis im Willkommen-Fenster."
+        },
+        {
+          "icon": "user-desktop",
+          "titel": "Klare Schreibtisch-Symbole",
+          "text": "Die Beschriftungen unter den Symbolen haben keine Kästen mehr, sondern einen leichten Schatten."
+        },
+        {
+          "icon": "nordlicht-looks",
+          "titel": "Neue Look-Vorschauen",
+          "text": "Alle Looks zeigen jetzt echte Bilder vom aktuellen Design – auch „Hanse dunkel“."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.3",
       "datum": "Dezember 2026",
       "titel": "Feinschliff",

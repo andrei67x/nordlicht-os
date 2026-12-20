@@ -2,7 +2,7 @@
 # Schreibt das Nordlicht-ISO unter Linux auf einen USB-Stick
 # und legt direkt die Persistenz-Partition an.
 #
-#   sudo ./make-usb-linux.sh out/nordlicht-os-0.8.5.3-amd64.iso /dev/sdX [--size 16G]
+#   sudo ./make-usb-linux.sh out/nordlicht-os-0.8.5.4-amd64.iso /dev/sdX [--size 16G]
 
 set -euo pipefail
 

@@ -70,6 +70,10 @@ def css_gtk3(r, kat):
     knopf_hover = rgba(r["text"], 0.07)
     fehler = "#dc2626"
     seite = mischen(r['flaeche'], akz, 0.05) if not dunkel else mischen(r['flaeche'], '#000000', 0.12)
+    if r.get("tapete_hell"):
+        desk_text, desk_schatten = "#1f2a33", "0 0 4px rgba(255,255,255,0.95), 0 1px 2px rgba(255,255,255,0.8)"
+    else:
+        desk_text, desk_schatten = "#ffffff", "0 1px 3px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.45)"
     return f"""
 {MARKE_START}
 /* Farbrollen – jeder Look füllt nur diese */
@@ -325,7 +329,15 @@ menu menuitem:hover label, .xfce4-panel.background menu menuitem:hover label,
 #panel_window {{ background-color: {rgba(r['leiste'], 0.75)}; color: {r['leiste_text']}; box-shadow: inset 0 -1px {rgba(r['akzent_hell'], 0.5)}; }}
 #panel_window label, #panel_window menubar > menuitem {{ color: {r['leiste_text']}; }}
 
-/* Schreibtisch-Symbole */
+/* Schreibtisch-Symbole: Beschriftung ohne Kasten, mit Schatten wie am Mac
+   (helle Hintergründe: dunkle Schrift mit hellem Schein, sonst weiß mit dunklem Schatten) */
+XfdesktopIconView.view.label, XfdesktopIconView.view.label:backdrop {{
+  background-color: transparent; border-radius: 6px;
+  color: {desk_text}; text-shadow: {desk_schatten};
+}}
+XfdesktopIconView.view.label:selected, XfdesktopIconView.view.label:selected:backdrop {{
+  background-color: {rgba(akz, 0.85)}; color: #ffffff; text-shadow: none;
+}}
 XfdesktopIconView.view:active, XfdesktopIconView.view:selected {{
   border-radius: 10px; background-color: {rgba(akz, 0.75)}; color: #ffffff;
 }}
