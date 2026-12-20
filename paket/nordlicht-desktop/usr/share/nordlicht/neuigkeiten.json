@@ -2,6 +2,29 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.6.2",
+      "datum": "Dezember 2026",
+      "titel": "Lotse kennt die Uhrzeit",
+      "einleitung": "Der Lotse trennt alte Meldungen von aktuellen – Ab- und Anmelden räumt jetzt sichtbar auf.",
+      "punkte": [
+        {
+          "icon": "nordlicht-lotse",
+          "titel": "Seit der Anmeldung",
+          "text": "Meldungen von vor dem letzten Ab-/Anmelden zeigt der Lotse nur noch als Hinweis – mit Zahl „seit der Anmeldung“ und „seit dem Start“ und dem jüngsten Beispiel."
+        },
+        {
+          "icon": "emblem-synchronizing",
+          "titel": "Aufräumen beim Anmelden",
+          "text": "Sitzungsdienste (Portal, Mitteilungen, bamf), die beim Abmelden mit der alten Anzeige ausgingen, stehen nicht mehr als „fehlgeschlagen“ da."
+        },
+        {
+          "icon": "dialog-information",
+          "titel": "Genauere Namen",
+          "text": "„xfce4-notifyd“ statt „xfce4“ – und die Schlüsselbund-Meldung beim Anmelden gilt als bekannt und harmlos."
+        }
+      ]
+    },
+    {
       "version": "0.8.6.1",
       "datum": "Dezember 2026",
       "titel": "Ruhigeres Protokoll, härterer Kernel",

@@ -33,6 +33,8 @@ BEKANNT = [
      "Der WLAN-Treiber kann keine Signalstärke im Hintergrund melden – nur etwas seltenerer Netzwechsel."),
     (r"sudo", r"a password is required.*COMMAND=/usr/bin/true",
      "Ein Programm (z.B. Updates oder der Lotse) hat nur nachgesehen, ob sudo ein Passwort braucht."),
+    (r"lightdm|login|xfce4-session", r"gkr-pam: unable to locate daemon control file",
+     "Der Schlüsselbund wird beim Anmelden gesucht, bevor er läuft – er startet danach normal."),
     (r"gkr-pam|pam_systemd_home|at-spi|dbus-daemon|pulseaudio|pipewire", r".",
      "Übliche Startmeldungen von Schlüsselbund, Barrierefreiheit, D-Bus oder Ton – ohne Folgen."),
     (r"bluetoothd", r"Failed to set mode|sap-server|profiles/",
@@ -43,8 +45,13 @@ BEKANNT = [
 def bekannt(ident, text):
     for prog, muster, erklaerung in BEKANNT:
         if re.search(prog, ident or "", re.I) and re.search(muster, text or "", re.I):
-            return erklaerung
+            return erklaerung   # None = Sonderfall, normal weiter bewerten
     return None
+
+
+def einheit_aus(text):
+    m = re.search(r"Failed to start ([\w@.\-]+?)\.service|Failed to start ([\w@.\-]+)", text or "")
+    return (m.group(1) or m.group(2)) if m else None
 
 
 def normalisieren(z):
@@ -89,30 +96,42 @@ def zeile_zeigen(zeit, ident, text):
 
 @pruefung("Fehler im Systemprotokoll", "fehler")
 def protokoll(ktx):
-    gruppen, beispiel, harmlos = Counter(), {}, Counter()
+    start = getattr(ktx, "sitzung_start", None)
+    gruppen, letzt, aktuell, harmlos = Counter(), {}, Counter(), Counter()
     for zeit, ident, text in journal(ktx, "-p", "err"):
         erkl = bekannt(ident, text)
         if erkl:
             harmlos[(ident, erkl)] += 1
             continue
-        k = (ident, normalisieren(text))
+        einheit = einheit_aus(text) if ident == "systemd" else None
+        k = (ident, f"Failed to start {einheit}" if einheit else normalisieren(text))
         gruppen[k] += 1
-        beispiel.setdefault(k, zeile_zeigen(zeit, ident, text))
+        letzt[k] = zeile_zeigen(zeit, ident, text)          # jüngstes Beispiel zeigen
+        if start is None or (zeit and zeit >= start):
+            aktuell[k] += 1
     for (ident, norm), n in gruppen.most_common(8):
         ist_nl = bool(NORDLICHT.match(ident))
-        einheit = re.search(r"Failed to start (\S+?)(?:\.service)?\b", norm) if ident == "systemd" else None
-        titel = (f"Dienst {einheit.group(1)} ließ sich nicht starten" if einheit
-                 else f"Fehlermeldung von {ident}") + (f" ({n}×)" if n > 1 else "")
-        if einheit and einheit.group(1) == "bamfdaemon":
-            yield Fund("niedrig", titel, "BAMF ordnet Fenster ihren Apps zu – das Dock braucht ihn für die Punkte "
-                       "unter laufenden Apps. Er startet nicht, wenn die Sitzungs-Umgebung (DISPLAY) beim "
-                       "Hintergrund-Dienst fehlt.", beleg=beispiel[(ident, norm)],
+        einheit = einheit_aus(norm) if ident == "systemd" else None
+        titel = f"Dienst {einheit} ließ sich nicht starten" if einheit else f"Fehlermeldung von {ident}"
+        zahl = (f" ({n}×)" if n > 1 else "")
+        beleg = letzt[(ident, norm)]
+        if start is not None:
+            beleg += (f"\n\n{aktuell[(ident, norm)]}× seit der Anmeldung um {start:%H:%M}, {n}× seit dem Start")
+            if not aktuell[(ident, norm)]:
+                yield Fund("info", f"{titel} – nur vor der aktuellen Anmeldung{zahl}",
+                           "Ist seit dem letzten Ab- und Anmelden nicht mehr aufgetreten. Steht bis zum nächsten "
+                           "Neustart noch im Protokoll.", beleg=beleg, kategorie="fehler")
+                continue
+        if einheit == "bamfdaemon":
+            yield Fund("niedrig", titel + zahl, "BAMF ordnet Fenster ihren Apps zu – das Dock braucht ihn für die "
+                       "Punkte unter laufenden Apps. Er startet nicht, wenn die Sitzungs-Umgebung (DISPLAY) beim "
+                       "Hintergrund-Dienst fehlt.", beleg=beleg,
                        tipp="systemctl --user status bamfdaemon", bereich="Menüleiste & Dock", kategorie="fehler")
             continue
-        yield Fund("mittel" if ist_nl else "niedrig", titel,
+        yield Fund("mittel" if ist_nl else "niedrig", titel + zahl,
                    "Seit dem letzten Start im Systemprotokoll (Priorität „Fehler“)."
                    + ("" if ist_nl else " Kommt nicht von Nordlicht selbst – meist ein Treiber oder Debian-Dienst."),
-                   beleg=beispiel[(ident, norm)], tipp=f"journalctl -b -p err -t {ident}", kategorie="fehler")
+                   beleg=beleg, tipp=f"journalctl -b -p err -t {ident}", kategorie="fehler")
     if harmlos:
         yield Fund("info", f"{sum(harmlos.values())} bekannte, harmlose Meldungen im Protokoll",
                    "Diese Meldungen tauchen bei Macs unter Linux bzw. Debian immer auf und haben keine Folgen.",
@@ -160,10 +179,33 @@ def dienste(ktx):
                 continue
             status = ktx.lauf("systemctl", *(["--user"] if nutzer else []), "status", "--no-pager", "-n", "8",
                               einheit)[1]
+            seit = _ausfall(ktx, einheit, nutzer)
+            start = getattr(ktx, "sitzung_start", None)
+            if nutzer and start and seit and seit <= start:
+                yield Fund("info", f"Dienst {einheit} wurde beim Abmelden beendet",
+                           f"Ist um {seit:%H:%M} mit der alten Sitzung ausgegangen (Anmeldung {start:%H:%M}). Startet "
+                           "von selbst neu, sobald ihn ein Programm braucht.", beleg=status[-800:],
+                           tipp=f"systemctl --user reset-failed {einheit}", kategorie="fehler")
+                continue
             yield Fund("mittel" if "nordlicht" in einheit else "niedrig",
                        f"Dienst {einheit} ist fehlgeschlagen" + (" (Sitzung)" if nutzer else ""),
                        beleg=status[-1500:], kategorie="fehler",
                        tipp=f"systemctl {'--user ' if nutzer else ''}status {einheit}")
+
+
+def _ausfall(ktx, einheit, nutzer):
+    """Zeitpunkt, seit dem die Einheit ausgefallen ist (datetime) oder None."""
+    import datetime
+    rc, aus = ktx.lauf("systemctl", *(["--user"] if nutzer else []), "show", "-p",
+                       "InactiveEnterTimestampMonotonic", "--value", einheit)
+    try:
+        mono = int(aus.strip()) / 1e6
+        uptime = float(Path("/proc/uptime").read_text().split()[0])
+    except (ValueError, OSError, IndexError):
+        return None
+    if mono <= 0:
+        return None
+    return datetime.datetime.now() - datetime.timedelta(seconds=uptime - mono)
 
 
 @pruefung("Sitzungsprotokoll (.xsession-errors)", "fehler")

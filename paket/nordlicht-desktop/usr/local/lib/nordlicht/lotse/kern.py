@@ -104,7 +104,24 @@ class Kontext:
         self.vm = "" if virt in ("", "none") else virt
         self.release = lies_kv("/etc/nordlicht-release")
         self.version = self.text("dpkg-query", "-W", "-f=${Version}", "nordlicht-desktop")
+        self.sitzung_start = self.anmeldung()
         self.look_daten()
+
+    def anmeldung(self):
+        """Startzeit der aktuellen Sitzung (xfce4-session) als datetime – trennt Meldungen von vor dem
+        letzten Ab-/Anmelden (die bleiben bis zum Neustart im Protokoll) von aktuellen."""
+        import datetime
+        pid = self.text("pgrep", "-u", str(self.uid), "-x", "-o", "xfce4-session").split()
+        if not pid:
+            return None
+        try:
+            felder = Path(f"/proc/{pid[0]}/stat").read_text().rsplit(")", 1)[1].split()
+            ticks = int(felder[19])            # Feld 22 (starttime), nach „pid (name)“ Index 19
+            btime = next(int(z.split()[1]) for z in Path("/proc/stat").read_text().splitlines()
+                         if z.startswith("btime"))
+            return datetime.datetime.fromtimestamp(btime + ticks / os.sysconf("SC_CLK_TCK"))
+        except (OSError, ValueError, IndexError, StopIteration):
+            return None
 
     # ---------------------------------------------------------------- Hilfen
     def lauf(self, *cmd, timeout=15, eingabe=None, env=None):

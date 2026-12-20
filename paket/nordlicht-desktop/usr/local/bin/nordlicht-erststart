@@ -8,7 +8,10 @@
 # (Dock: Punkte unter laufenden Apps) ohne DISPLAY und brechen mit „Failed to start“ ab (0.8.6.1)
 dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
   XDG_SESSION_DESKTOP XDG_SESSION_ID XDG_RUNTIME_DIR >/dev/null 2>&1 || true
-systemctl --user reset-failed bamfdaemon.service >/dev/null 2>&1 || true
+# Sitzungsdienste, die beim letzten Abmelden mit der alten Anzeige ausgegangen sind, nicht als
+# „fehlgeschlagen“ stehen lassen – sie starten bei Bedarf von selbst neu
+systemctl --user reset-failed bamfdaemon.service xdg-desktop-portal-gtk.service xdg-desktop-portal.service \
+  xfce4-notifyd.service >/dev/null 2>&1 || true
 
 STATE="$HOME/.config/nordlicht"
 WALL="/usr/share/backgrounds/nordlicht/elbnacht.jpg"
