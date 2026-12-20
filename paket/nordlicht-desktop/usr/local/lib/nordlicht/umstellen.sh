@@ -104,5 +104,60 @@ if [[ ! -f "$STATE/aufraeumen-0854" ]]; then
   esac
 fi
 
-(( panel_neu )) && (sleep 1; xfce4-panel -r >/dev/null 2>&1) &
+# --- Einmalig (0.8.5.5): Apps-Kachel im Dock – nach dem echten Zustand, nicht nach Merkern ---
+# Ältere Umstellungen hatten sich „erledigt“ gemerkt, auch wenn die Kachel nie ankam
+# (z.B. Konto von einem älteren Stick übernommen oder gsettings beim Anmelden noch nicht bereit).
+if [[ ! -f "$STATE/apps-kachel-0855" ]]; then
+  schema='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
+  launcher="$HOME/.config/plank/dock1/launchers/nordlicht-apps.dockitem"
+  items=""
+  for _ in 1 2 3 4 5; do items="$(gsettings get "$schema" dock-items 2>/dev/null)" && [[ -n "$items" ]] && break; sleep 2; done
+  if [[ -n "$items" ]]; then
+    touch "$STATE/apps-kachel-0855"
+    if [[ ! -f "$launcher" || "$items" != *nordlicht-apps.dockitem* ]]; then
+      mkdir -p "${launcher%/*}"
+      printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/nordlicht-apps.desktop\n' > "$launcher"
+      if [[ "$items" != *nordlicht-apps.dockitem* ]]; then
+        if [[ "$items" == *"'nordlicht-files.dockitem'"* ]]; then
+          items="${items/\'nordlicht-files.dockitem\'/\'nordlicht-files.dockitem\', \'nordlicht-apps.dockitem\'}"
+        elif [[ "$items" == *"[]"* ]]; then
+          items="['nordlicht-apps.dockitem']"
+        else
+          items="${items/[/[\'nordlicht-apps.dockitem\', }"
+        fi
+      fi
+      # Plank hängt eine neue Launcher-Datei selbst hinten an – danach die Reihenfolge setzen
+      (sleep 4; gsettings set "$schema" dock-items "$items" 2>/dev/null) &
+    fi
+  fi
+fi
+
+# --- Einmalig (0.8.5.5): Netzwerk- und Bluetooth-Menü wie die Menüleiste (dunkel/hell) ---
+if [[ ! -f "$STATE/tray-0855" ]]; then
+  touch "$STATE/tray-0855"
+  mkdir -p "$HOME/.config/autostart"
+  for p in nm-applet:nm-applet blueman:blueman-applet; do
+    datei="$HOME/.config/autostart/${p%%:*}.desktop"
+    [[ -e "$datei" ]] && continue   # eigene Einstellung (z.B. abgeschaltet) bleibt
+    [[ -f "/etc/xdg/autostart/${p%%:*}.desktop" ]] || continue
+    sed -e "s|^Exec=.*|Exec=/usr/local/bin/nordlicht-tray ${p#*:}|" -e '/^TryExec=/d' \
+      "/etc/xdg/autostart/${p%%:*}.desktop" > "$datei"
+  done
+  (sleep 6; nordlicht-tray --neu >/dev/null 2>&1) &
+fi
+
+# --- Einmalig (0.8.5.5): in virtuellen Maschinen ohne Grafikbeschleunigung keine GLX-Synchronisation ---
+# (dort rechnet die CPU jedes Bild selbst – das verursachte Schlieren und Ruckeln beim Verschieben)
+if [[ ! -f "$STATE/vm-0855" ]]; then
+  touch "$STATE/vm-0855"
+  if systemd-detect-virt -q --vm 2>/dev/null; then
+    if [[ "$(xfconf-query -c xfwm4 -p /general/vblank_mode 2>/dev/null)" != off ]]; then
+      xfconf-query -c xfwm4 -p /general/vblank_mode -n -t string -s off 2>/dev/null
+      (sleep 3; xfwm4 --replace >/dev/null 2>&1 &) &
+    fi
+  fi
+fi
+
+# Menüleiste erst neu starten, wenn sie läuft (sonst: „Leiste konnte nicht neu gestartet werden“)
+(( panel_neu )) && (/usr/local/lib/nordlicht/panel-neustart >/dev/null 2>&1 &)
 exit 0

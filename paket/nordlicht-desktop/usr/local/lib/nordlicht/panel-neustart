@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# panel-neustart [SEKUNDEN] – Menüleiste (xfce4-panel) neu starten, aber nur wenn sie läuft.
+#
+# „xfce4-panel -r“ zeigt den Fehler „Leiste konnte nicht neu gestartet werden … /org/xfce/Panel“,
+# wenn die Leiste gerade nicht am D-Bus hängt – beim Anmelden noch nicht gestartet ist oder
+# von einem zweiten Neustart kurz zuvor gerade beendet wurde (Umstellung, Look und Widgets
+# wollten nach Updates alle gleichzeitig neu starten). Darum hier:
+#   * Neustarts nacheinander (Sperre), nie zwei gleichzeitig
+#   * mehrere Wünsche kurz hintereinander = ein Neustart
+#   * erst neu starten, wenn die Leiste läuft; kommt sie innerhalb von SEKUNDEN
+#     (Standard 30) nicht, ist nichts zu tun – beim Start liest sie die Einstellung ohnehin
+warten="${1:-30}"
+lauf="${XDG_RUNTIME_DIR:-/tmp}"
+sperre="$lauf/nordlicht-panel-neustart.lock"
+zuletzt="$lauf/nordlicht-panel-neustart.zeit"
+wunsch="$(date +%s%N)"
+
+bereit() {
+  pgrep -u "$(id -u)" -x xfce4-panel >/dev/null \
+    && gdbus introspect --session --dest org.xfce.Panel --object-path /org/xfce/Panel >/dev/null 2>&1
+}
+auf_leiste_warten() {
+  local i
+  for ((i = 0; i < $1; i++)); do bereit && return 0; sleep 1; done
+  bereit
+}
+
+exec 8>"$sperre"
+flock -w 90 8 || exit 0
+# Hat ein anderer Neustart nach unserem Wunsch begonnen, ist unsere Änderung schon drin
+(( $(cat "$zuletzt" 2>/dev/null || echo 0) > wunsch )) && exit 0
+auf_leiste_warten "$warten" || exit 0
+sleep 1
+date +%s%N > "$zuletzt"
+xfce4-panel -r >/dev/null 2>&1
+# Sperre erst freigeben, wenn die neue Leiste wieder da ist
+sleep 1
+auf_leiste_warten 20 >/dev/null
+exit 0

@@ -176,7 +176,8 @@ find "$STAGE" -type f -exec chmod 0644 {} +
 chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* "$STAGE"/etc/kernel/*/zz-nordlicht-boot "$STAGE"/etc/initramfs/post-update.d/zz-nordlicht-boot \
   "$STAGE"/usr/local/lib/nordlicht/*.py "$STAGE"/usr/local/lib/nordlicht/gsk-renderer \
   "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py \
-  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz
+  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart \
+  "$STAGE"/usr/share/initramfs-tools/hooks/* "$STAGE"/usr/share/initramfs-tools/scripts/init-premount/*
 
 # Lizenzhinweise
 mkdir -p "$STAGE/usr/share/doc/$PAKET"
@@ -233,6 +234,18 @@ if [ "$1" = configure ]; then
     systemctl reload-or-restart nordlicht-firewall.service >/dev/null 2>&1 || true
     /usr/local/sbin/nordlicht-haerten >/dev/null 2>&1 || true
     nmcli general reload conf >/dev/null 2>&1 || true
+    # 0.8.5.5: T2-Tastatur bei der Passwortabfrage – initramfs einmalig neu bauen
+    # (auf dem Stick legt der Hook zz-nordlicht-boot es danach auf die Boot-Partition)
+    if [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.8.5.5 && command -v update-initramfs >/dev/null; then
+      echo "Nordlicht: Startdateien (initramfs) werden neu erzeugt …"
+      update-initramfs -u -k all >/dev/null 2>&1 || echo "Nordlicht: initramfs konnte nicht neu erzeugt werden." >&2
+    fi
+  fi
+  # Anmeldebildschirm: kein Rechnername oben links, kein „de_DE.utf8“ (Sprache gilt pro Konto)
+  # (nur wenn die Zeile noch der alten Vorgabe entspricht – eigene Änderungen bleiben)
+  G=/etc/lightdm/lightdm-gtk-greeter.conf
+  if [ -f "$G" ] && grep -qx 'indicators=~host;~spacer;~clock;~spacer;~session;~language;~a11y;~power' "$G"; then
+    sed -i 's/^indicators=.*/indicators=~spacer;~clock;~spacer;~a11y;~power/' "$G"
   fi
 fi
 exit 0

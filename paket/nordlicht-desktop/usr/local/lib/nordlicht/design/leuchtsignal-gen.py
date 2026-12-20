@@ -235,6 +235,15 @@ menu menuitem:hover, .menu menuitem:hover, .context-menu menuitem:hover {{
 }}
 menu menuitem:hover label, menu menuitem:hover accelerator, menu menuitem:hover arrow {{ color: {r['auf_akzent']}; }}
 menu separator {{ margin: 5px 10px; background-color: {rgba(r['linie'], 0.9)}; }}
+/* Auswahllisten (z.B. Auflösung): als Liste unter dem Feld statt Menü mit Leerfläche darüber */
+combobox {{ -GtkComboBox-appears-as-list: 1; }}
+combobox window.popup, combobox window.popup scrolledwindow, combobox window.popup treeview.view {{
+  background-color: {r['karte']}; color: {r['text']};
+}}
+combobox window.popup {{ border: 1px solid {r['linie']}; border-radius: 8px; }}
+combobox window.popup treeview.view {{ padding: 4px 6px; }}
+combobox window.popup treeview.view:hover {{ background-color: {rgba(akz, 0.12)}; }}
+combobox window.popup treeview.view:selected {{ background-color: {akz}; color: {r['auf_akzent']}; }}
 popover, popover.background {{
   border-radius: 14px;
   background-color: {karte_glas};
@@ -356,7 +365,26 @@ def css_anhaengen(datei, css):
     return True
 
 
-def gtk_themes(themes, look_id, r, kat):
+def dunkle_rollen(look_id, r, alle):
+    """Farbrollen für gtk-dark.css: was Programme bekommen, die die dunkle Variante wollen –
+    vor allem die Menüleiste (dark-mode) mit Systemmenü, Kalender, Lautstärke & Co.
+    Dunkle Looks bleiben, wie sie sind; zu einem hellen Look passt seine Dunkel-Variante
+    (hanse → hanse-dunkel), sonst wird sie aus der Menüleisten- bzw. Textfarbe abgeleitet."""
+    if r["modus"] == "dunkel":
+        return r
+    if f"{look_id}-dunkel" in alle:
+        # Menüleiste und Schreibtisch bleiben wie im hellen Look
+        return dict(alle[f"{look_id}-dunkel"], **{k: r[k] for k in ("leiste", "leiste_text", "leiste_dunkel", "tapete_hell")})
+    basis = r["leiste"] if r.get("leiste_dunkel") else mischen(r["text"], "#000000", 0.25)
+    flaeche = mischen(basis, "#000000", 0.18)
+    text = r["leiste_text"] if r.get("leiste_dunkel") else "#eef2f6"
+    return dict(r, modus="dunkel", flaeche=flaeche, karte=mischen(basis, "#ffffff", 0.07),
+                linie=mischen(basis, "#ffffff", 0.16), text=text, leise=mischen(text, basis, 0.32),
+                akzent=r["akzent_hell"] if r.get("leiste_dunkel") else r["akzent"],
+                akzent_hell=hell(r["akzent_hell"], 0.08), papirus="Papirus-Dark")
+
+
+def gtk_themes(themes, look_id, r, kat, r_dunkel=None):
     ziel = themes / r["theme"]
     if r["theme"] == "Arc":   # Klassik: eigene Kopie, Arc selbst bleibt unverändert
         ziel = themes / "Nordlicht-Klassik"
@@ -373,11 +401,11 @@ def gtk_themes(themes, look_id, r, kat):
     if not ziel.exists():
         print(f"  ! Theme fehlt: {ziel.name} – übersprungen")
         return None
-    css = css_gtk3(r, kat)
+    css = {"gtk.css": css_gtk3(r, kat), "gtk-dark.css": css_gtk3(r_dunkel or r, kat)}
     n = 0
     for unter in ("gtk-3.0", "gtk-4.0"):
         for datei in ("gtk.css", "gtk-dark.css"):
-            n += css_anhaengen(ziel / unter / datei, css)
+            n += css_anhaengen(ziel / unter / datei, css[datei])
     print(f"  {ziel.name}: Leuchtsignal in {n} CSS-Dateien")
     return ziel
 
@@ -588,7 +616,7 @@ def main():
     kat = {k: v for k, v in rollen["kategorien"].items() if not k.startswith("_")}
     themes = Path(a.themes)
     for look_id, r in rollen["looks"].items():
-        ziel = gtk_themes(themes, look_id, r, kat)
+        ziel = gtk_themes(themes, look_id, r, kat, dunkle_rollen(look_id, r, rollen["looks"]))
         if ziel is None:
             continue
         xfwm(ziel, look_id, r, 1.0)

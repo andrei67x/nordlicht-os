@@ -2,6 +2,39 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.5",
+      "datum": "Dezember 2026",
+      "titel": "Fehlerjagd",
+      "einleitung": "Gemeldete Fehler behoben – vor allem für die Installation auf der SSD.",
+      "punkte": [
+        {
+          "icon": "dialog-password",
+          "titel": "Tastatur bei der Passwortabfrage",
+          "text": "Auf T2-Macs wird die interne Tastatur jetzt geladen, bevor Nordlicht nach dem Passwort für die verschlüsselte SSD fragt."
+        },
+        {
+          "icon": "nordlicht",
+          "titel": "Dunkle Menüs aus der Menüleiste",
+          "text": "Systemmenü, Lautstärke, Netzwerk und Bluetooth passen jetzt zur dunklen Menüleiste – keine weißen Menüs mit blasser Schrift mehr."
+        },
+        {
+          "icon": "nordlicht-apps",
+          "titel": "Apps-Kachel kommt sicher ins Dock",
+          "text": "Fehlte die Apps-Kachel nach einem Update, wird sie jetzt nachgetragen."
+        },
+        {
+          "icon": "preferences-desktop-display",
+          "titel": "Ruhige Menüleiste nach Updates",
+          "text": "Kein Fehler „Leiste konnte nicht neu gestartet werden“ mehr beim Anmelden. Auswahllisten wie die Auflösung zeigen keine leere Fläche mehr."
+        },
+        {
+          "icon": "system-lock-screen",
+          "titel": "Aufgeräumter Anmeldebildschirm",
+          "text": "Kein Rechnername und kein „de_DE.utf8“ mehr in der Leiste oben."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.4",
       "datum": "Dezember 2026",
       "titel": "Aufgeräumt & abgesichert",

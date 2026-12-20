@@ -32,6 +32,9 @@ LUKS_LABEL=nordlicht-root
 
 fail() { echo; echo "✗ $*" >&2; exit 1; }
 schritt() { printf '\n▸ %s\n' "$*"; }
+# rsync --info=progress2 bleibt am Ende oft bei 99 % stehen (gerundet, letzte Metadaten):
+# nach dem Kopieren die Fortschrittszeile durch „100 % ✓“ ersetzen
+fertig_100() { if [[ -t 1 ]]; then printf '\033[1A\r\033[2K  ✓ 100 %% – fertig\n'; else echo "  ✓ 100 % – fertig"; fi; }
 
 # --- Kandidaten finden --------------------------------------------------------
 # Nur Partitionen auf internen Laufwerken (nicht USB, nicht der Start-Stick), mit dem
@@ -287,6 +290,7 @@ rsync -aHAXx --numeric-ids --info=progress2 --no-inc-recursive \
   --exclude='/var/cache/apt/archives/*.deb' --exclude='/var/tmp/*' --exclude='/swapfile' \
   --exclude='/var/lib/live' --exclude='/etc/live' --exclude='/root/.cache' \
   / "$ZIEL/" || { rc=$?; (( rc == 24 )) || fail "Kopieren fehlgeschlagen (rsync $rc)."; }
+fertig_100
 mkdir -p "$ZIEL"/{proc,sys,dev,run,tmp,mnt,media,home}
 chmod 1777 "$ZIEL/tmp"
 
@@ -369,6 +373,7 @@ if (( EINRICHTUNG )); then
       --exclude='.cache/' --exclude='.local/share/Trash/' --exclude='.config/autostart/light-locker.desktop' \
       --exclude='Partitionstabelle-vor-Nordlicht-*.gpt' \
       "/home/$UEBERNEHMEN/" "$ZIEL/var/lib/nordlicht/uebernahme/home/" || true
+    fertig_100
     echo "$UEBERNEHMEN" > "$ZIEL/var/lib/nordlicht/uebernahme/benutzer"
     echo "  Sie landen beim Einrichten im neuen Konto."
   fi
@@ -386,6 +391,7 @@ if [[ -n "$UEBERNEHMEN" && -d "/home/$UEBERNEHMEN" ]]; then
     --exclude='.cache/' --exclude='.local/share/Trash/' --exclude='.config/autostart/light-locker.desktop' \
     --exclude='Partitionstabelle-vor-Nordlicht-*.gpt' \
     "/home/$UEBERNEHMEN/" "$ZIEL/home/$BENUTZER/" || true
+  fertig_100
   [[ "$UEBERNEHMEN" != "$BENUTZER" ]] && grep -rlI --null "/home/$UEBERNEHMEN" "$ZIEL/home/$BENUTZER/.config" 2>/dev/null \
     | xargs -0 -r sed -i "s|/home/$UEBERNEHMEN|/home/$BENUTZER|g" || true
   # Schlüsselbund vom Stick hat das Stick-Passwort: behalten, aber nicht als Anmelde-Schlüsselbund
@@ -430,6 +436,12 @@ ls "$ZIEL"/boot/initrd.img-* >/dev/null 2>&1 || fail "initramfs fehlt."
 for i in "$ZIEL"/boot/initrd.img-*; do
   # grep ohne -q: liest alles, sonst bricht lsinitramfs mit SIGPIPE ab (pipefail)
   (( $(lsinitramfs "$i" 2>/dev/null | grep -c 'sbin/cryptsetup$') > 0 )) || fail "cryptsetup fehlt im initramfs ($i)."
+  # T2-Macs: ohne diese Teile bleibt die interne Tastatur bei der Passwortabfrage stumm
+  if grep -qs '0x1801' /sys/bus/pci/devices/*/device && grep -qs '0x106b' /sys/bus/pci/devices/*/vendor; then
+    (( $(lsinitramfs "$i" 2>/dev/null | grep -cE 't2bce_vhci|init-premount/nordlicht-t2-tastatur') >= 2 )) \
+      || fail "T2-Tastatur fehlt im initramfs ($i) – bitte erst Nordlicht aktualisieren."
+    echo "  ✓ T2-Tastatur bei der Passwortabfrage"
+  fi
 done
 
 schritt "Bootloader (GRUB) einrichten"

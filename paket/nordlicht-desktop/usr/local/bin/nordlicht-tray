@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# nordlicht-tray – Menüleisten-Helfer (Netzwerk, Bluetooth) passend zur Menüleiste starten.
+#
+#   nordlicht-tray PROGRAMM [ARG …]   startet z.B. nm-applet; ist die Menüleiste dunkel
+#                                     (xfce4-panel dark-mode), bekommt sein Menü die dunkle
+#                                     Variante des Themes – wie Kalender, Lautstärke & Co.
+#   nordlicht-tray --neu              laufende Helfer neu starten (nach einem Look-Wechsel)
+#
+# Hintergrund: Die Menüs von nm-applet und blueman gehören zu eigenen Programmen und folgen
+# nicht dem dark-mode der Leiste. Ohne das waren sie weiß, während der Rest dunkel war.
+set -u
+TRAY=(nm-applet blueman-applet)
+
+umgebung() {
+  local dunkel thema
+  dunkel="$(xfconf-query -c xfce4-panel -p /panels/dark-mode 2>/dev/null)"
+  thema="$(xfconf-query -c xsettings -p /Net/ThemeName 2>/dev/null)"
+  if [[ "$dunkel" == true && -n "$thema" ]]; then
+    export GTK_THEME="$thema:dark"
+  else
+    unset GTK_THEME
+  fi
+}
+
+if [[ "${1:-}" == --neu ]]; then
+  umgebung
+  for p in "${TRAY[@]}"; do
+    pgrep -u "$(id -u)" -x "$p" >/dev/null || continue
+    pkill -u "$(id -u)" -x "$p"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -u "$(id -u)" -x "$p" >/dev/null || break; sleep 0.3; done
+    (setsid "$p" >/dev/null 2>&1 &)
+  done
+  exit 0
+fi
+
+[[ $# -ge 1 ]] || { echo "Aufruf: nordlicht-tray PROGRAMM [ARG …] | --neu" >&2; exit 2; }
+case "$1" in nm-applet|blueman-applet) ;; *) echo "nordlicht-tray: unbekanntes Programm: $1" >&2; exit 2 ;; esac
+umgebung
+exec "$@"

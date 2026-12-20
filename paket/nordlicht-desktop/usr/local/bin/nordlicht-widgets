@@ -143,7 +143,7 @@ menueleiste_anwenden() {
   done
   if [[ "${neu[*]}" != "${ids[*]}" ]]; then
     panel_setzen "${neu[@]}"
-    xfce4-panel -r >/dev/null 2>&1 &
+    (/usr/local/lib/nordlicht/panel-neustart 5 >/dev/null 2>&1 &)
   fi
 }
 
@@ -257,7 +257,7 @@ case "${1:-}" in
   --neu)           neu_laden ;;
   --stop)          stoppen ;;
   --ort)           ort_setzen "${2:-}" || { echo "Ort nicht gefunden: ${2:-}" >&2; exit 1; }
-                   plugin_props; xfce4-panel -r >/dev/null 2>&1 & ;;
+                   plugin_props; (/usr/local/lib/nordlicht/panel-neustart 5 >/dev/null 2>&1 &) ;;
   --menueleiste)   case "${2:-}" in wetter) k=MENUE_WETTER ;; last) k=MENUE_LAST ;;
                      *) echo "Aufruf: --menueleiste wetter|last an|aus" >&2; exit 2 ;; esac
                    [[ "${3:-}" == an ]] && C[$k]=true || C[$k]=false

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Nordlicht OS: interne Tastatur der T2-Macs schon bei der Passwortabfrage (LUKS)
+# Die Tastatur hängt am T2-Chip (virtueller USB-Controller t2bce_vhci). Ohne diese Module
+# im initramfs bleibt sie bei „Please unlock disk …“ stumm.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+for m in t2bce_core t2bce_dma t2bce_vhci usbhid hid_apple hid_generic hid_appletb_kbd; do
+  manual_add_modules "$m" 2>/dev/null || true
+done
+exit 0

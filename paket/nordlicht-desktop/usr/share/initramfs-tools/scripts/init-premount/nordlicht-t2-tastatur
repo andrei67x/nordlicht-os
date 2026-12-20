@@ -1,0 +1,33 @@
+#!/bin/sh
+# Nordlicht OS: auf T2-Macs die interne Tastatur laden, bevor nach dem Passwort gefragt wird.
+# udev lädt über die PCI-Kennung nur t2bce_core – der Teil mit Tastatur & Trackpad
+# (t2bce_vhci) muss ausdrücklich nachgeladen werden. Danach kurz warten, bis die Tastatur
+# angemeldet ist, sonst gehen die ersten Tastendrücke ins Leere.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+
+t2=0
+for d in /sys/bus/pci/devices/*; do
+  [ "$(cat "$d/vendor" 2>/dev/null)" = 0x106b ] && [ "$(cat "$d/device" 2>/dev/null)" = 0x1801 ] && t2=1
+done
+if [ "$t2" = 1 ]; then
+  for m in t2bce_core t2bce_vhci usbhid hid_generic hid_apple hid_appletb_kbd; do
+    modprobe -q "$m" 2>/dev/null || true
+  done
+  i=0
+  while [ "$i" -lt 15 ]; do
+    grep -qi "internal keyboard" /proc/bus/input/devices 2>/dev/null && break
+    sleep 1
+    i=$((i + 1))
+  done
+fi
+
+# Hinweis vor der Passwortabfrage (nur bei verschlüsselter Installation)
+if [ -s /cryptroot/crypttab ] || [ -s /conf/conf.d/cryptroot ]; then
+  echo ""
+  echo "  Nordlicht OS – bitte dein Passwort eingeben und Enter drücken."
+  echo "  (Beim Tippen erscheinen keine Zeichen – das ist normal.)"
+  echo ""
+fi
+exit 0

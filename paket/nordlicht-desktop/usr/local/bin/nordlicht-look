@@ -226,8 +226,10 @@ anwenden() {
   fi
   xq -c xfce4-panel -p /panels/dark-mode -n -t bool -s "${L[PANEL_DUNKEL]:-false}"
   if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then
-    (xfce4-panel -r >/dev/null 2>&1 &)
+    (/usr/local/lib/nordlicht/panel-neustart 5 >/dev/null 2>&1 &)
   fi
+  # Netzwerk-/Bluetooth-Menü an die (neue) Menüleiste anpassen
+  (sleep 2; nordlicht-tray --neu >/dev/null 2>&1 &)
   desktop_schrift
 
   # Hintergrund auf allen Bildschirmen und Arbeitsflächen (NL_OHNE_HINTERGRUND=1: eigenes Bild behalten)
@@ -413,7 +415,7 @@ case "${1:-}" in
                      [[ "$(cat "$PHASE_DATEI" 2>/dev/null)" == "$a:$(phase)" ]] || anwenden "$a" >/dev/null
                      auto_wache_starten
                    fi
-                   if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then (xfce4-panel -r >/dev/null 2>&1 &); fi
+                   if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then (/usr/local/lib/nordlicht/panel-neustart 5 >/dev/null 2>&1 &); fi
                    desktop_schrift
                    # Terminalfarben des Looks, falls noch nie gesetzt (frischer Stick, Standard-Look)
                    [[ -f "$TERM_MARKE" || "$(xq -c xfce4-terminal -p /color-use-theme)" == false ]] || terminal_farben ;;
