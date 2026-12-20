@@ -2,6 +2,19 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.12",
+      "datum": "Dezember 2026",
+      "titel": "Apps-Kachel und Programme – diesmal sicher",
+      "einleitung": "Nordlicht prüft nach jedem Anmelden und jedem Update, ob Apps-Kachel und „Programme“ wirklich angekommen sind.",
+      "punkte": [
+        {
+          "icon": "nordlicht-apps",
+          "titel": "Bis es klappt",
+          "text": "Fehlen Apps-Kachel im Dock oder „Programme“ in Thunar, ergänzt Nordlicht sie – so lange, bis es einmal nachweislich geklappt hat. Wer sie danach selbst entfernt, behält das so."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.11",
       "datum": "Dezember 2026",
       "titel": "Nahtlose Fensterleisten",

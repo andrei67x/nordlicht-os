@@ -182,21 +182,6 @@ Print|nordlicht-foto --bereich --bearbeiten
 K
 fi
 
-# --- Einmalig (0.8.5.9): „Programme“ in der Seitenleiste von Thunar (wie beim Mac) ---
-if [[ ! -f "$STATE/programme-0859" ]]; then
-  touch "$STATE/programme-0859"
-  nordlicht-apps --programme >/dev/null 2>&1
-  ordner="$HOME/.local/share/nordlicht/Programme"
-  if [[ -d "$ordner" ]]; then
-    bm="$HOME/.config/gtk-3.0/bookmarks"
-    mkdir -p "${bm%/*}"
-    uri="file://${ordner// /%20}"
-    if ! grep -q "^$uri " "$bm" 2>/dev/null; then
-      { printf '%s Programme\n' "$uri"; cat "$bm" 2>/dev/null || true; } > "$bm.neu" && mv "$bm.neu" "$bm"
-    fi
-  fi
-fi
-
 # --- Einmalig (0.8.5.11): Fensterleisten neu laden – die Leuchtlinie unter der Titelleiste ist jetzt
 # deckend (vorher schien dort eine feine Linie Hintergrundbild durch). xfwm4 liest die neuen Bilder
 # erst, wenn sich das Theme ändert: kurz umschalten und zurück, ohne Neustart.
@@ -210,34 +195,10 @@ if [[ ! -f "$STATE/leiste-08511" ]]; then
   fi
 fi
 
-# --- Bei jeder Umstellung (0.8.5.9): Apps-Kachel im Dock – nach dem echten Zustand ---
-# Der Merker von 0.8.5.5 half nicht, wenn das Dock die Kachel später wieder verlor oder das Konto
-# von einem älteren Stick kam. Darum: Plank abwarten, dann Datei und Liste prüfen und ggf. ergänzen.
-(
-  schema='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
-  launcher="$HOME/.config/plank/dock1/launchers/nordlicht-apps.dockitem"
-  for _ in $(seq 30); do pgrep -u "$(id -u)" -x plank >/dev/null && break; sleep 1; done
-  sleep 3
-  items="$(gsettings get "$schema" dock-items 2>/dev/null)" || exit 0
-  [[ -f "$launcher" && "$items" == *nordlicht-apps.dockitem* ]] && exit 0
-  mkdir -p "${launcher%/*}"
-  printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/nordlicht-apps.desktop\n' > "$launcher"
-  sleep 3   # Plank hängt die neue Datei hinten an – dann an Platz 2 (nach dem Dateimanager) rücken
-  items="$(gsettings get "$schema" dock-items 2>/dev/null)" || exit 0
-  items="${items//\'nordlicht-apps.dockitem\', /}"; items="${items//, \'nordlicht-apps.dockitem\'/}"
-  items="${items//\'nordlicht-apps.dockitem\'/}"
-  if [[ "$items" == *"'nordlicht-files.dockitem'"* ]]; then
-    items="${items/\'nordlicht-files.dockitem\'/\'nordlicht-files.dockitem\', \'nordlicht-apps.dockitem\'}"
-  elif [[ "$items" =~ \[[[:space:]]*\] ]]; then
-    items="['nordlicht-apps.dockitem']"
-  else
-    items="${items/[/[\'nordlicht-apps.dockitem\', }"
-  fi
-  gsettings set "$schema" dock-items "${items#@as }" 2>/dev/null
-) >/dev/null 2>&1 &
-
+# Apps-Kachel im Dock und „Programme“ in Thunar: prüft sitzung-pruefen (bis es einmal geklappt hat)
 # Fenstermanager höchstens einmal neu starten – und danach nachsehen, dass er läuft
-(( wm_neu )) && (/usr/local/lib/nordlicht/sitzung-pruefen --wm-neustart >/dev/null 2>&1 &)
+if (( wm_neu )); then (/usr/local/lib/nordlicht/sitzung-pruefen --wm-neustart >/dev/null 2>&1 &)
+else (/usr/local/lib/nordlicht/sitzung-pruefen >/dev/null 2>&1 &); fi
 
 # Menüleiste erst neu starten, wenn sie läuft (sonst: „Leiste konnte nicht neu gestartet werden“)
 (( panel_neu )) && (/usr/local/lib/nordlicht/panel-neustart >/dev/null 2>&1 &)

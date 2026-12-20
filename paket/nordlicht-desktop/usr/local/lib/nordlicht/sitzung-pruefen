@@ -4,6 +4,9 @@
 #   sitzung-pruefen                  fehlt xfwm4, xfce4-panel oder plank, wird es gestartet
 #   sitzung-pruefen --wm-neustart    xfwm4 neu starten (z.B. nach geänderter Bildsynchronisation)
 #                                    und danach prüfen, dass wirklich einer läuft
+# Außerdem, bis es einmal nachweislich geklappt hat: Apps-Kachel im Dock (Platz 2) und
+# „Programme“ in der Seitenleiste von Thunar. Danach nie wieder – wer sie entfernt, behält das so.
+# Läuft nach dem Anmelden (nordlicht-erststart), nach Umstellungen und nach Updates.
 #
 # Hintergrund: Ohne Fenstermanager öffnen sich Fenster oben links ohne Titelleiste und rote/gelbe/
 # grüne Knöpfe, es gibt keine Transparenz (Widgets auf schwarzem Streifen) und die Widgets liegen
@@ -45,4 +48,53 @@ dock_an() {   # Dock nur, wenn es nicht abgeschaltet wurde (Autostart „Hidden=
   ! grep -qsx 'Hidden=true' "$a"
 }
 laeuft plank || { dock_an && starten plank; }
+
+st="$HOME/.config/nordlicht"
+mkdir -p "$st"
+
+# --- Apps-Kachel im Dock ---
+apps_kachel() {
+  local schema='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
+  local launcher="$HOME/.config/plank/dock1/launchers/nordlicht-apps.dockitem" items i
+  for ((i = 0; i < 20; i++)); do laeuft plank && break; sleep 1; done
+  laeuft plank || return 1
+  sleep 2
+  items="$(gsettings get "$schema" dock-items 2>/dev/null)" || return 1
+  if [[ ! -f "$launcher" || "$items" != *nordlicht-apps.dockitem* ]]; then
+    mkdir -p "${launcher%/*}"
+    printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/nordlicht-apps.desktop\n' > "$launcher"
+    sleep 3   # Plank hängt die neue Datei hinten an – dann an Platz 2 (nach dem Dateimanager) rücken
+    items="$(gsettings get "$schema" dock-items 2>/dev/null)" || return 1
+    items="${items#@as }"
+    items="${items//\'nordlicht-apps.dockitem\', /}"; items="${items//, \'nordlicht-apps.dockitem\'/}"
+    items="${items//\'nordlicht-apps.dockitem\'/}"
+    if [[ "$items" == *"'nordlicht-files.dockitem'"* ]]; then
+      items="${items/\'nordlicht-files.dockitem\'/\'nordlicht-files.dockitem\', \'nordlicht-apps.dockitem\'}"
+    elif [[ "$items" =~ ^\[[[:space:]]*\]$ ]]; then
+      items="['nordlicht-apps.dockitem']"
+    else
+      items="${items/[/[\'nordlicht-apps.dockitem\', }"
+    fi
+    gsettings set "$schema" dock-items "$items" 2>/dev/null
+    sleep 2
+    items="$(gsettings get "$schema" dock-items 2>/dev/null)" || return 1
+  fi
+  [[ -f "$launcher" && "$items" == *nordlicht-apps.dockitem* ]]
+}
+[[ -f "$st/apps-kachel-ok" ]] || { apps_kachel && touch "$st/apps-kachel-ok"; }
+
+# --- „Programme“ in der Seitenleiste von Thunar (wie beim Mac) ---
+programme() {
+  local ordner="$HOME/.local/share/nordlicht/Programme" bm="$HOME/.config/gtk-3.0/bookmarks" uri
+  command -v nordlicht-apps >/dev/null || return 1
+  nordlicht-apps --programme >/dev/null 2>&1
+  [[ -d "$ordner" ]] || return 1
+  uri="file://${ordner// /%20}"
+  mkdir -p "${bm%/*}"
+  if ! grep -q "^$uri " "$bm" 2>/dev/null; then
+    { printf '%s Programme\n' "$uri"; cat "$bm" 2>/dev/null || true; } > "$bm.neu" && mv "$bm.neu" "$bm"
+  fi
+  grep -q "^$uri " "$bm"
+}
+[[ -f "$st/programme-ok" ]] || { programme && touch "$st/programme-ok"; }
 exit 0
