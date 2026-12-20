@@ -2,6 +2,24 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.5.8",
+      "datum": "Dezember 2026",
+      "titel": "Verpixeln vor dem Melden",
+      "einleitung": "Bildschirmfotos in Fehlerberichten lassen sich jetzt vor dem Senden unkenntlich machen.",
+      "punkte": [
+        {
+          "icon": "nordlicht-fehler-melden",
+          "titel": "Erst prüfen, dann senden",
+          "text": "Nach dem Bildschirmfoto in „Fehler melden“ öffnet sich gleich der Editor mit dem Verpixeln-Werkzeug."
+        },
+        {
+          "icon": "dialog-warning",
+          "titel": "Sicherheitsfrage",
+          "text": "Ist ein Bild noch ungeprüft, fragt Nordlicht vor dem Senden nach – der Bericht ist schließlich öffentlich."
+        }
+      ]
+    },
+    {
       "version": "0.8.5.7",
       "datum": "Dezember 2026",
       "titel": "Bildschirmfoto",

@@ -306,6 +306,7 @@ def gui(args):
                              "Beschreib kurz, was nicht stimmt – Nordlicht bereitet daraus einen Eintrag auf GitHub vor.",
                              breite=640, wmname="nordlicht-fehler-melden")
             self.bild = None
+            self.bild_geprueft = False
             self.anhang = args.get("anhang")
             self.repo = ziel_repo()
 
@@ -360,9 +361,16 @@ def gui(args):
             self.foto_knopf = Gtk.Button(label="Aufnehmen")
             self.foto_knopf.connect("clicked", lambda *_: self.foto())
             foto.pack_start(self.foto_knopf, False, False, 0)
-            lb.add(nlui.zeile("camera-photo", "Bildschirmfoto",
-                              "Fenster verschwindet kurz – vorher das Problem auf den Bildschirm holen", foto, 32))
+            self.bearbeiten_knopf = Gtk.Button(label="Verpixeln …", no_show_all=True,
+                                               tooltip_text="Namen, E-Mails, Passwörter & Co. unkenntlich machen")
+            self.bearbeiten_knopf.connect("clicked", lambda *_: self.bearbeiten())
+            foto.pack_start(self.bearbeiten_knopf, False, False, 0)
+            self.foto_zeile_text = "Fenster verschwindet kurz – vorher das Problem auf den Bildschirm holen"
+            lb.add(nlui.zeile("camera-photo", "Bildschirmfoto", self.foto_zeile_text, foto, 32))
+            self.foto_status = nlui.label("", "nl-klein")
+            self.foto_status.set_no_show_all(True)
             self.inhalt.pack_start(lb, False, False, 0)
+            self.inhalt.pack_start(self.foto_status, False, False, 0)
             for s in (self.sw_info, self.sw_log):
                 s.connect("notify::active", lambda *_: self.vorschau_neu())
 
@@ -448,16 +456,50 @@ def gui(args):
             def knipsen():
                 fenster = Gdk.get_default_root_window()
                 self.bild = Gdk.pixbuf_get_from_window(fenster, 0, 0, fenster.get_width(), fenster.get_height())
-                if self.bild is not None:
-                    b = self.bild.get_width()
-                    klein = self.bild.scale_simple(96, max(1, round(96 * self.bild.get_height() / b)),
-                                                   GdkPixbuf.InterpType.BILINEAR)
-                    self.vorschaubild.set_from_pixbuf(klein)
-                    self.foto_knopf.set_label("Neu aufnehmen")
                 self.show()
                 self.present()
+                if self.bild is not None:
+                    self.bild_anzeigen(geprueft=False)
+                    self.foto_knopf.set_label("Neu aufnehmen")
+                    self.bearbeiten_knopf.show()
+                    # gleich zum Prüfen öffnen – Bildschirmfotos zeigen oft mehr, als man denkt
+                    GLib.timeout_add(250, lambda: (self.bearbeiten(), False)[1])
                 return False
             GLib.timeout_add(1200, knipsen)
+
+        def bild_anzeigen(self, geprueft):
+            b = self.bild.get_width()
+            klein = self.bild.scale_simple(96, max(1, round(96 * self.bild.get_height() / b)),
+                                           GdkPixbuf.InterpType.BILINEAR)
+            self.vorschaubild.set_from_pixbuf(klein)
+            self.bild_geprueft = geprueft
+            if geprueft:
+                self.foto_status.set_markup("✓ Bildschirmfoto geprüft – so wird es angehängt.")
+            else:
+                self.foto_status.set_markup(
+                    "<b>Bitte prüfen:</b> Das Bildschirmfoto wird <b>nicht</b> automatisch geschwärzt. "
+                    "Namen, E-Mails, Passwörter oder Chats vorher mit „Verpixeln …“ unkenntlich machen.")
+            self.foto_status.show()
+
+        def bearbeiten(self):
+            if self.bild is None:
+                return
+            sys.path.insert(0, "/usr/local/lib/nordlicht/foto")
+            from editor import Editor
+
+            def uebernehmen(pb):
+                self.bild = pb
+                self.bild_anzeigen(geprueft=True)
+
+            ed = Editor(self.bild, uebernehmen=uebernehmen, werkzeug="pixel",
+                        hinweis="<b>Bevor es öffentlich wird:</b> Alles Private (Namen, E-Mails, Passwörter, "
+                                "Chats, Adressen) mit dem <b>Verpixeln</b>-Werkzeug überziehen, dann "
+                                "<b>Übernehmen</b>. Zuschneiden (C) hilft auch.")
+            ed.set_transient_for(self)
+            ed.set_modal(True)
+            # ohne Änderung geschlossen = angesehen und für unbedenklich gehalten
+            ed.connect("destroy", lambda *_: self.bild_geprueft
+                       or self.bild_anzeigen(geprueft=not ed.formen and not ed.verlauf))
 
         # ------------------------------------------------------------ Aktionen
         def nur_speichern(self):
@@ -472,6 +514,20 @@ def gui(args):
             self.close()
 
         def senden(self):
+            if self.bild is not None and not self.bild_geprueft:
+                dlg = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING,
+                                        buttons=Gtk.ButtonsType.NONE, text="Bildschirmfoto ungeprüft anhängen?")
+                dlg.format_secondary_text("Der Bericht ist öffentlich. Auf dem Bild können Namen, E-Mails oder "
+                                          "Passwörter zu sehen sein – die werden nicht automatisch geschwärzt.")
+                dlg.add_button("Trotzdem senden", Gtk.ResponseType.APPLY)
+                dlg.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
+                dlg.add_button("Jetzt prüfen", Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+                antwort = dlg.run()
+                dlg.destroy()
+                if antwort == Gtk.ResponseType.OK:
+                    self.bearbeiten()
+                if antwort != Gtk.ResponseType.APPLY:
+                    return
             b = self.bericht()
             ordner = b.speichern(self.bild)
             url, gekuerzt = b.link(self.repo)

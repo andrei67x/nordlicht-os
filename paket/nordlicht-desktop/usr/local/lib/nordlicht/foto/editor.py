@@ -33,7 +33,12 @@ WERKZEUGE = [
 
 def rgb(hexfarbe):
     h = hexfarbe.lstrip("#")
-    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    try:
+        return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError:
+        return (0.9, 0.19, 0.29)
 
 
 # ------------------------------------------------------------------ Formen ---
@@ -258,8 +263,11 @@ def werkzeug_icon(art, groesse=20):
 
 # ------------------------------------------------------------------ Editor ---
 class Editor(Gtk.Window):
-    def __init__(self, bild, pfad=None, fertig=None):
+    def __init__(self, bild, pfad=None, fertig=None, uebernehmen=None, werkzeug="pfeil", hinweis=None):
+        """uebernehmen: statt zu sichern wird das Ergebnis an diese Funktion gegeben
+        (z.B. „Fehler melden“: Bildschirmfoto vor dem Anhängen verpixeln)."""
         super().__init__(title="Bildschirmfoto bearbeiten")
+        self.uebernehmen_cb = uebernehmen
         self.set_icon_name("nordlicht-foto")
         self.set_wmclass("nordlicht-foto", "nordlicht-foto")
         self.basis, self.pfad, self.fertig_cb = bild, (Path(pfad) if pfad else None), fertig
@@ -270,13 +278,21 @@ class Editor(Gtk.Window):
         self.ziehen_von = None
         self.zoom, self.ox, self.oy = 1.0, 0, 0
         self.pixel_cache = {}
-        self.geaendert = pfad is None
+        self.geaendert = pfad is None and uebernehmen is None
         self.gesichert_pfad = None
         self.s = self.get_scale_factor()
 
         aussen = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.add(aussen)
         aussen.pack_start(self.werkzeugleiste(), False, False, 0)
+        if hinweis:
+            leiste = Gtk.Box(spacing=10, margin_start=12, margin_end=12, margin_bottom=6)
+            bild_hinweis = Gtk.Image.new_from_icon_name("dialog-information", Gtk.IconSize.LARGE_TOOLBAR)
+            leiste.pack_start(bild_hinweis, False, False, 0)
+            lab = Gtk.Label(xalign=0, wrap=True)
+            lab.set_markup(hinweis)
+            leiste.pack_start(lab, True, True, 0)
+            aussen.pack_start(leiste, False, False, 0)
         self.flaeche = Gtk.DrawingArea(can_focus=True)
         self.flaeche.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK
                                 | Gdk.EventMask.POINTER_MOTION_MASK)
@@ -294,7 +310,7 @@ class Editor(Gtk.Window):
         self.set_default_size(int(min(max(bw + 40, 760), geo.width * 0.9)),
                               int(min(max(bh + 120, 420), geo.height * 0.9)))
         self.set_position(Gtk.WindowPosition.CENTER)
-        self.werkzeug_setzen("pfeil")
+        self.werkzeug_setzen(werkzeug)
         self.show_all()
         self.flaeche.grab_focus()
 
@@ -342,6 +358,13 @@ class Editor(Gtk.Window):
         vor.connect("clicked", lambda *_: self.wiederholen())
         leiste.pack_start(vor, False, False, 0)
 
+        if self.uebernehmen_cb is not None:
+            ueb = Gtk.Button(label="Übernehmen")
+            ueb.get_style_context().add_class("suggested-action")
+            ueb.set_tooltip_text("Bearbeitetes Bild übernehmen und schließen")
+            ueb.connect("clicked", lambda *_: self.uebernehmen())
+            leiste.pack_end(ueb, False, False, 0)
+            return leiste
         fertig = Gtk.Button(label="Fertig")
         fertig.get_style_context().add_class("suggested-action")
         fertig.set_tooltip_text("Sichern, in die Zwischenablage legen und schließen")
@@ -664,7 +687,15 @@ class Editor(Gtk.Window):
             kopieren(tmp)
         melden("In die Zwischenablage kopiert", "Mit Strg+V einfügen")
 
+    def uebernehmen(self):
+        self.uebernehmen_cb(self.ergebnis())
+        self.geaendert = False
+        self.schliessen()
+
     def fertig(self):
+        if self.uebernehmen_cb is not None:
+            self.uebernehmen()
+            return
         pb = self.ergebnis()
         pfad = sichern(pb, self.pfad)
         kopieren(pfad)
@@ -696,6 +727,23 @@ class Editor(Gtk.Window):
         dlg.destroy()
 
     def schliessen_fragen(self, *_):
+        if self.uebernehmen_cb is not None:
+            if self.geaendert:
+                dlg = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
+                                        buttons=Gtk.ButtonsType.NONE, text="Änderungen übernehmen?")
+                dlg.format_secondary_text("Sonst wird das Bildschirmfoto so angehängt, wie es war.")
+                dlg.add_button("Verwerfen", Gtk.ResponseType.REJECT)
+                dlg.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
+                dlg.add_button("Übernehmen", Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+                antwort = dlg.run()
+                dlg.destroy()
+                if antwort == Gtk.ResponseType.OK:
+                    self.uebernehmen()
+                    return True
+                if antwort != Gtk.ResponseType.REJECT:
+                    return True
+            self.schliessen()
+            return True
         if self.geaendert and (self.formen or self.verlauf or self.pfad is None):
             dlg = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
                                     buttons=Gtk.ButtonsType.NONE, text="Bildschirmfoto sichern?")
