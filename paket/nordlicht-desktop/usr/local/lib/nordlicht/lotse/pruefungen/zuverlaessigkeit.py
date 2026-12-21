@@ -148,18 +148,3 @@ def live(ktx):
                    "Umstellungen nach einem Update greifen nur in dieser Sitzung.",
                    tipp="Persistenz einrichten (Willkommen) oder auf die SSD installieren.",
                    bereich="Installation & SSD")
-
-
-@pruefung("Akku", "zuverlaessigkeit")
-def akku(ktx):
-    geraete = [z for z in ktx.text("upower", "-e").splitlines() if "battery_BAT" in z]
-    for g in geraete[:1]:
-        info = ktx.text("upower", "-i", g)
-        m = re.search(r"capacity:\s*([\d.,]+)%", info)
-        if m:
-            kap = float(m.group(1).replace(",", "."))
-            if kap < 70:
-                yield Fund("niedrig" if kap >= 50 else "mittel", f"Akku hat nur noch {kap:.0f} % seiner Kapazität",
-                           beleg="\n".join(z.strip() for z in info.splitlines()
-                                           if any(k in z for k in ("capacity", "energy-full", "model"))),
-                           bereich="T2-Mac & Hardware")

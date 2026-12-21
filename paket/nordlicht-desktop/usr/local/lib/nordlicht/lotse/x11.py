@@ -150,6 +150,12 @@ class Anzeige:
         w = self.zahlen(fenster, "_NET_FRAME_EXTENTS")
         return tuple(int(v) for v in w[:4]) if len(w) >= 4 else ()
 
+    def ohne_rahmen_gewuenscht(self, fenster):
+        """True, wenn die App selbst keinen Rahmen will (_MOTIF_WM_HINTS, decorations = 0) – z.B. eigene
+        Blätter mit ×-Knopf. Dann ist eine fehlende Titelleiste Absicht, kein Fehler."""
+        w = self.zahlen(fenster, "_MOTIF_WM_HINTS")
+        return len(w) >= 3 and bool(w[0] & 2) and w[2] == 0
+
     def typ(self, fenster):
         """'normal', 'dialog', 'dock', 'desktop', 'notification', … (EWMH-Fenstertyp, kurz)."""
         atome = self.zahlen(fenster, "_NET_WM_WINDOW_TYPE")
@@ -202,6 +208,34 @@ class Anzeige:
         return treffer
 
     # ------------------------------------------------------------------ Handeln
+    def nachricht(self, fenster, typ, daten):
+        """EWMH-Client-Nachricht an den Fenstermanager (wie es ein Pager/Taskleiste tut)."""
+        ev = _XEvent()
+        ev.xclient.type = ClientMessage
+        ev.xclient.send_event = 1
+        ev.xclient.window = fenster
+        ev.xclient.message_type = self.atom(typ)
+        ev.xclient.format = 32
+        for i, d in enumerate(list(daten)[:5]):
+            ev.xclient.data[i] = d
+        _lib.XSendEvent(self.d, self.root, 0, SubstructureNotifyMask | SubstructureRedirectMask, ctypes.byref(ev))
+        _lib.XFlush(self.d)
+
+    def verschieben(self, fenster, x, y, b, h):
+        # Schwerkraft 10 (statisch) + Flags für x, y, Breite, Höhe; Quelle 2 = Werkzeug
+        self.nachricht(fenster, "_NET_MOVERESIZE_WINDOW", [10 | (0xF << 8) | (2 << 12), x, y, b, h])
+
+    def zustand(self, fenster, aktion, *namen):
+        """aktion: 0 entfernen, 1 setzen, 2 umschalten – z.B. _NET_WM_STATE_FULLSCREEN."""
+        atome = [self.atom(n) for n in namen][:2] + [0, 0]
+        self.nachricht(fenster, "_NET_WM_STATE", [aktion, atome[0], atome[1], 2, 0])
+
+    def minimieren(self, fenster):
+        self.nachricht(fenster, "WM_CHANGE_STATE", [3, 0, 0, 0, 0])   # IconicState
+
+    def aktivieren(self, fenster):
+        self.nachricht(fenster, "_NET_ACTIVE_WINDOW", [2, 0, 0, 0, 0])
+
     def schliessen_bitten(self, fenster):
         ev = _XEvent()
         ev.xclient.type = ClientMessage

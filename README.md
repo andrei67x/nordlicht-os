@@ -193,24 +193,27 @@ die GitHub-Seite **New issue** mit allem schon ausgefüllt; dort nur noch *Creat
 
 ### 🧭 Lotse – der eingebaute Bug-Bot
 
-**Launchpad → Lotse** (oder `nordlicht-lotse`) prüft das System in ein bis drei Minuten auf
-**Sicherheit, Fehler, Zuverlässigkeit, Konsistenz, Oberfläche und Bedienung** – offline, ohne
-Passwort, ohne etwas zu ändern. Rund 45 Prüfungen, u. a.:
+**Launchpad → Lotse** (oder `nordlicht-lotse`) prüft das System auf **Sicherheit, Fehler, Zuverlässigkeit,
+Konsistenz, Oberfläche, Bedienung und Hardware** – offline, ohne Passwort. Rund 70 Prüfungen in sechs
+Gruppen, frei kombinierbar (Profile **Schnell**, **Gründlich**, **Alles** oder eigene Auswahl):
 
-- **Sicherheit:** Firewall an, offene Ports, sudo ohne Passwort, Verschlüsselung, offene Rechte,
-  private Schlüssel in Downloads/Schreibtisch (nur Dateiname und erste Zeile, Inhalt wird nie gelesen),
-  beschreibbare Systemdateien, Kernel-Schutz, Sicherheits-Updates
-- **Fehler & Zuverlässigkeit:** Systemprotokoll, Abstürze, Speicher-Engpässe, fehlgeschlagene Dienste,
-  Python-Abstürze, Syntaxfehler in Nordlicht-Skripten, kaputte Starter, Fenstermanager/Leiste/Dock
-- **Konsistenz:** Passen Fenster, Rahmen, Symbole, Mitteilungen, Leiste und GTK4-Apps zum Look (hell/dunkel)?
-  Dock-Einträge, App-Symbole, doppelt belegte Tastenkürzel
-- **Oberfläche (mit Ansage):** öffnet Dateien, Editor, Einstellungen, Willkommen, Looks, Terminal,
-  Launchpad und eine Mitteilung, misst Startzeit, Titelleiste, Lage auf dem Bildschirm, Hell/Dunkel,
-  Kontrast, Nähte und schwarze Flächen, fotografiert alles und schließt es wieder
+| Gruppe | Dauer | Was passiert |
+|---|---|---|
+| 🛡️ Schnellcheck | ~30 s | Firewall, Ports, sudo, Verschlüsselung, herumliegende Schlüssel, Updates, Protokolle, Abstürze, Dienste, Skripte, Look-Konsistenz, Dock, Tastenkürzel – still, fasst nichts an |
+| 💻 Hardware | ~20 s | Temperaturen & Lüfter (applesmc), Akku (Kapazität, Zyklen, Laden), Laufwerksfehler, MCE, Grafik/Beschleunigung, WLAN/Bluetooth/rfkill, Kamera (FaceTime HD), Ton, Tastatur & Trackpad, Helligkeit, Ruhezustand, fehlende Treiber & Firmware |
+| 📈 Belastung | ~2 min | CPU-Volllast mit Temperatur-/Takt-/Lüfterkurve (Drosselung, Lüfter reagieren?), Arbeitsspeicher-Mustertest, echtes Laufwerkstempo |
+| 🪟 Oberfläche | ~1 min | öffnet Apps, misst Startzeit, Titelleiste, Lage, Kontrast, Hell/Dunkel, Nähte – fotografiert und schließt alles |
+| 🎲 Zufallstests | 1–3 min | zufällige Apps, Fenster schubsen (verschieben, Größe, Vollbild, minimieren), Hell/Dunkel-Wirbel, Start/Stopp-Stress mit Speicherleck-Check, Launchpad-Wirbel, Mitteilungsflut |
+| 🙋 Mitmachen | ~2 min | Bildschirmfarben (Pixelfehler), Lautsprecher links/rechts, Mikrofonpegel, Funktionstasten (Helligkeit, Lautstärke, Tastaturlicht), Tastatur-Layout (Umlaute, Y/Z), Kamera |
 
-Der Bericht (HTML, Markdown, JSON, Fotos) bleibt in `~/Lotse-Berichte/`. Jeder Fund lässt sich mit
-**Melden …** über *Fehler melden* einreichen – Titel, Beschreibung, Schritte und Foto sind vorausgefüllt,
-du prüfst und sendest selbst. Im Terminal: `nordlicht-lotse --cli [--ui] [--nur sicherheit,ui]`.
+Die Zufallstests hängen an einem **Startwert**, der im Bericht steht: derselbe Wert wiederholt genau denselben
+Ablauf (`nordlicht-lotse --cli --gruppen zufall --seed 4242`). Die **Heftigkeit** (1–5) bestimmt, wie viel passiert.
+Nach den Zufallstests stellt der Lotse Look-Modus und Sitzung wieder her. Das Kamerabild wird nur im Speicher
+ausgewertet, Mikrofonaufnahmen nur gemessen und gelöscht.
+
+Der Bericht (HTML, Markdown, JSON, Fotos, CPU-Kurve) bleibt in `~/Lotse-Berichte/`. Jeder Fund lässt sich mit
+**Melden …** über *Fehler melden* einreichen – vorausgefüllt, du prüfst und sendest selbst.
+Im Terminal: `nordlicht-lotse --cli --profil gruendlich` oder `--gruppen basis,hardware,last --seed N --runden 3`.
 
 ### 📸 Bildschirmfoto & Aufnahme
 

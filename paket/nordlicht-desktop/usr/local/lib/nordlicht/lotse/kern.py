@@ -7,6 +7,7 @@ eigenem Zeitlimit, und eine abstürzende Prüfung reißt die anderen nicht mit.
 import hashlib
 import os
 import pwd
+import random
 import signal
 import subprocess
 import time
@@ -21,6 +22,7 @@ KATEGORIEN = {
     "konsistenz": ("Konsistenz", "preferences-desktop-theme"),
     "ui": ("Oberfläche", "preferences-system-windows"),
     "ux": ("Bedienung", "input-mouse"),
+    "hardware": ("Hardware", "computer"),
 }
 SCHWERE = {          # Rang, Anzeige
     "kritisch": (0, "Kritisch"),
@@ -33,6 +35,29 @@ SCHWERE = {          # Rang, Anzeige
 BEREICH_STANDARD = {
     "sicherheit": "Anderes", "fehler": "Anderes", "zuverlaessigkeit": "Anderes",
     "konsistenz": "Desktop & Looks", "ui": "Desktop & Looks", "ux": "Desktop & Looks",
+    "hardware": "T2-Mac & Hardware",
+}
+
+# Testgruppen – frei kombinierbar. bildschirm=True: übernimmt den Bildschirm (das Lotse-Fenster
+# blendet sich dafür aus). Reihenfolge = Reihenfolge im Lauf.
+GRUPPEN = {
+    "basis": ("Schnellcheck", "Sicherheit, Fehler, Zuverlässigkeit, Konsistenz und Bedienung – still im "
+              "Hintergrund, fasst nichts an", "~30 s", False),
+    "hardware": ("Hardware", "Sensoren & Lüfter, Akku, Laufwerk, Speicher, Grafik, WLAN & Bluetooth, Kamera, Ton, "
+                 "Tastatur & Trackpad, Helligkeit, Ruhezustand, Treiber & Firmware", "~20 s", False),
+    "last": ("Belastung", "CPU-Stresstest mit Temperatur- und Lüfterkurve, Arbeitsspeicher-Muster, "
+             "Laufwerkstempo – die Lüfter drehen hoch", "~2 min", False),
+    "ui": ("Oberfläche", "Öffnet Apps, misst Startzeit, Titelleiste, Lage, Lesbarkeit, Hell/Dunkel – "
+           "fotografiert alles und schließt es wieder", "~1 min", True),
+    "zufall": ("Zufallstests", "Chaos mit System: zufällige Apps, Fenster schubsen, Hell/Dunkel-Wirbel, "
+               "Start/Stopp-Stress, Mitteilungsflut – wiederholbar per Startwert", "1–3 min", True),
+    "interaktiv": ("Mitmachen", "Bildschirmfarben, Lautsprecher links/rechts, Mikrofon, Funktionstasten, "
+                   "Kamera – du wirst jeweils kurz gefragt", "~2 min", True),
+}
+PROFILE = {
+    "schnell": ("Schnell", ["basis", "hardware"]),
+    "gruendlich": ("Gründlich", ["basis", "hardware", "ui", "zufall"]),
+    "alles": ("Alles", list(GRUPPEN)),
 }
 
 
@@ -65,10 +90,13 @@ class Zeitueberschreitung(Exception):
 PRUEFUNGEN = []
 
 
-def pruefung(name, kategorie, aktiv=False, dauer=40):
-    """Prüfung anmelden. aktiv=True: öffnet Fenster/übernimmt den Bildschirm (nur mit Erlaubnis)."""
+def pruefung(name, kategorie, aktiv=False, dauer=40, gruppe=None):
+    """Prüfung anmelden. gruppe: siehe GRUPPEN (Standard: „ui“ wenn aktiv, sonst „basis“)."""
+    gruppe = gruppe or ("ui" if aktiv else "basis")
+
     def deko(fn):
-        PRUEFUNGEN.append({"name": name, "kategorie": kategorie, "fn": fn, "aktiv": aktiv, "dauer": dauer})
+        PRUEFUNGEN.append({"name": name, "kategorie": kategorie, "fn": fn, "gruppe": gruppe,
+                           "aktiv": GRUPPEN[gruppe][3], "dauer": dauer})
         return fn
     return deko
 
@@ -88,11 +116,17 @@ def lies_kv(pfad):
 
 
 class Kontext:
-    def __init__(self, ordner, ui=False):
+    def __init__(self, ordner, ui=False, gruppen=None, seed=None, runden=2):
         self.ordner = Path(ordner)
         self.bilder = self.ordner / "bilder"
         self.bilder.mkdir(parents=True, exist_ok=True)
-        self.ui = ui
+        self.gruppen = set(gruppen) if gruppen else ({"basis", "ui"} if ui else {"basis"})
+        self.ui = "ui" in self.gruppen
+        # Zufall: ein Startwert für den ganzen Lauf – steht im Bericht, mit --seed wiederholbar
+        self.seed = seed if seed is not None else random.SystemRandom().randrange(1, 1_000_000)
+        self.zufall = random.Random(self.seed)
+        self.runden = max(1, min(5, int(runden)))
+
         self.abbruch_datei = self.ordner / ".abbrechen"
         self.home = Path.home()
         self.uid = os.getuid()
@@ -105,7 +139,42 @@ class Kontext:
         self.release = lies_kv("/etc/nordlicht-release")
         self.version = self.text("dpkg-query", "-W", "-f=${Version}", "nordlicht-desktop")
         self.sitzung_start = self.anmeldung()
+        self.geraet = self.steckbrief()
         self.look_daten()
+
+    def steckbrief(self):
+        """Kurzer Geräte-Steckbrief für Bericht und Hardware-Prüfungen."""
+        def lies(p):
+            try:
+                return Path(p).read_text(errors="replace").strip()
+            except OSError:
+                return ""
+        cpu, kerne = "", 0
+        for z in lies("/proc/cpuinfo").splitlines():
+            if z.startswith("model name") and not cpu:
+                cpu = " ".join(z.split(":", 1)[1].replace("(R)", "").replace("(TM)", "").replace("CPU", "").split())
+            if z.startswith("processor"):
+                kerne += 1
+        ram = 0
+        for z in lies("/proc/meminfo").splitlines():
+            if z.startswith("MemTotal:"):
+                ram = round(int(z.split()[1]) / 1024 / 1024)
+        pci = {}
+        for d in Path("/sys/bus/pci/devices").glob("*"):
+            pci[d.name] = (lies(d / "vendor")[2:], lies(d / "device")[2:], lies(d / "class")[2:])
+        hersteller = lies("/sys/class/dmi/id/sys_vendor")
+        return {
+            "hersteller": hersteller, "modell": lies("/sys/class/dmi/id/product_name"),
+            "cpu": cpu, "kerne": kerne, "ram_gb": ram, "kernel": os.uname().release,
+            "mac": hersteller.lower().startswith("apple"),
+            "t2": any(v == "106b" and dev == "1801" for v, dev, _ in pci.values()),
+            "pci": pci,
+        }
+
+    def geraet_text(self):
+        g = self.geraet
+        teile = [g["modell"] or "Unbekanntes Gerät", g["cpu"], f"{g['ram_gb']} GB RAM" if g["ram_gb"] else ""]
+        return " · ".join(t for t in teile if t) + (" · T2" if g["t2"] else "")
 
     def anmeldung(self):
         """Startzeit der aktuellen Sitzung (xfce4-session) als datetime – trennt Meldungen von vor dem
@@ -189,6 +258,11 @@ class Kontext:
         self.L = self.look_datei(eff) or self.L_basis
         self.dunkel = self.L.get("DUNKEL", "false") == "true"
 
+    def zufall_fuer(self, name):
+        """Eigener Zufallsgenerator je Test – aus Startwert und Testname. So wählt ein Test bei gleichem
+        Startwert immer dasselbe, egal welche anderen Gruppen vorher liefen."""
+        return random.Random(f"{self.seed}:{name}")
+
     def look_datei(self, name):
         for d in (self.home / ".local/share/nordlicht/looks", Path("/usr/share/nordlicht/looks")):
             f = d / f"{name}.look"
@@ -200,8 +274,9 @@ class Kontext:
 def ausfuehren(ktx, ereignis, nur=None):
     """Alle (passenden) Prüfungen ausführen. ereignis(dict) meldet Fortschritt und Funde."""
     funde, protokoll = [], []
-    liste = [p for p in PRUEFUNGEN
-             if (ktx.ui or not p["aktiv"]) and (not nur or p["kategorie"] in nur)]
+    reihenfolge = list(GRUPPEN)
+    liste = [p for p in PRUEFUNGEN if p["gruppe"] in ktx.gruppen and (not nur or p["kategorie"] in nur)]
+    liste.sort(key=lambda p: reihenfolge.index(p["gruppe"]))   # stabil: innerhalb der Gruppe wie angemeldet
     ui_an = False
 
     def alarm(*_):
@@ -219,7 +294,8 @@ def ausfuehren(ktx, ereignis, nur=None):
         elif not p["aktiv"] and ui_an:
             ui_an = False
             ereignis({"typ": "ui_ende"})
-        ereignis({"typ": "start", "name": p["name"], "kategorie": p["kategorie"], "nr": nr, "von": len(liste)})
+        ereignis({"typ": "start", "name": p["name"], "kategorie": p["kategorie"], "gruppe": p["gruppe"],
+                  "nr": nr, "von": len(liste)})
         t0 = time.monotonic()
         neue, status = [], "ok"
         signal.alarm(p["dauer"])
@@ -250,7 +326,7 @@ def ausfuehren(ktx, ereignis, nur=None):
             signal.alarm(0)
         dauer = round(time.monotonic() - t0, 2)
         funde.extend(neue)
-        protokoll.append({"name": p["name"], "kategorie": p["kategorie"], "status": status,
+        protokoll.append({"name": p["name"], "kategorie": p["kategorie"], "gruppe": p["gruppe"], "status": status,
                           "dauer": dauer, "funde": len(neue)})
         ereignis({"typ": "ende", "name": p["name"], "status": status, "dauer": dauer})
     if ui_an:

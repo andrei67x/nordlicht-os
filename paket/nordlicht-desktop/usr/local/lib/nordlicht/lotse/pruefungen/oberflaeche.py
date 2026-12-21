@@ -196,6 +196,7 @@ def _fenster_pruefen(ktx, anz, w, name, bereich, modus_pruefen):
     x, y, b, h = lage
     rahmen = anz.rahmen(w)
     csd = bool(anz.zahlen(w, "_GTK_FRAME_EXTENTS"))
+    eigen = anz.ohne_rahmen_gewuenscht(w)   # bewusst rahmenlos (eigenes Blatt mit ×)
     l, r, o, u = rahmen if rahmen else (0, 0, 0, 0)
     fx, fy, fb, fh = x - l, y - o, b + l + r, h + o + u
     pb, bild = foto(ktx, (fx, fy, fb, fh), "app-" + name.lower().replace(" ", "-"))
@@ -206,7 +207,7 @@ def _fenster_pruefen(ktx, anz, w, name, bereich, modus_pruefen):
         yield Fund("niedrig", f"{name} zeichnet eine eigene Titelleiste",
                    "Statt der Nordlicht-Leiste mit roten/gelben/grünen Knöpfen – sieht anders aus als die übrigen "
                    "Fenster.", bild=bild, kategorie="konsistenz", bereich=bereich)
-    elif o < 8:
+    elif o < 8 and not eigen:
         yield Fund("hoch", f"{name}: keine Titelleiste",
                    "Ohne Titelleiste lässt sich das Fenster weder verschieben noch über die Knöpfe schließen – "
                    "meist läuft dann der Fenstermanager nicht.", beleg=f"_NET_FRAME_EXTENTS = {rahmen or '–'}",
@@ -265,7 +266,7 @@ def _fenster_pruefen(ktx, anz, w, name, bereich, modus_pruefen):
                        f"(Abstand {inhalt['kontrast']:.2f}, gut ab 0.40)", bild=bild, bereich=bereich)
 
     # Naht unter der Titelleiste: die unterste Zeile der Leiste muss überall dieselbe Farbe haben
-    if not csd and o >= 8:
+    if not csd and not eigen and o >= 8:
         for zeile in (o - 1, o - 2):
             farben = [px.rgb(l + b * t / 20, zeile) for t in range(7, 19)]
             spanne = max(max(f[i] for f in farben) - min(f[i] for f in farben) for i in range(3))

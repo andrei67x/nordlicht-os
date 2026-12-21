@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from kern import KATEGORIEN, SCHWERE
+from kern import GRUPPEN, KATEGORIEN, SCHWERE
 
 FARBE = {"kritisch": "#e5484d", "hoch": "#f07a2a", "mittel": "#e8b528", "niedrig": "#5aa6ea", "info": "#8b95a5"}
 
@@ -43,6 +43,9 @@ def schreiben(ktx, funde, protokoll, gestartet, dauer, abgebrochen=False):
         "look": ktx.look_eff, "modus": ktx.modus, "ui_test": ktx.ui,
         "gestartet": gestartet.isoformat(timespec="seconds"), "dauer_s": round(dauer, 1),
         "abgebrochen": abgebrochen,
+        "gruppen": [g for g in GRUPPEN if g in ktx.gruppen],
+        "seed": ktx.seed if "zufall" in ktx.gruppen else None, "runden": ktx.runden,
+        "geraet": {k: v for k, v in ktx.geraet.items() if k != "pci"},
     }
     (ordner / "funde.json").write_text(json.dumps(
         {"kopf": kopf, "zahlen": je_schwere, "funde": [f.als_dict() for f in funde], "pruefungen": protokoll},
@@ -54,7 +57,13 @@ def schreiben(ktx, funde, protokoll, gestartet, dauer, abgebrochen=False):
               + f" · {'Live' + (' mit Persistenz' if ktx.persistenz else ' ohne Persistenz') if ktx.live else 'installiert'}"
               + (f" · VM: {ktx.vm}" if ktx.vm else "") + f" · Look {ktx.look_eff} ({ktx.modus})"
               + f" · {len(protokoll)} Prüfungen in {kopf['dauer_s']} s"
-              + (" · UI-Test aus" if not ktx.ui else "") + (" · **abgebrochen**" if abgebrochen else ""))
+              + (" · **abgebrochen**" if abgebrochen else ""))
+    md.append("")
+    md.append(f"Gerät: {ktx.geraet_text()} · Kernel {ktx.geraet['kernel']}")
+    md.append("")
+    md.append("Gruppen: " + ", ".join(GRUPPEN[g][0] for g in GRUPPEN if g in ktx.gruppen)
+              + (f" · Zufalls-Startwert **{ktx.seed}** (Runden {ktx.runden}) – wiederholen mit "
+                 f"`nordlicht-lotse --cli --gruppen zufall --seed {ktx.seed}`" if "zufall" in ktx.gruppen else ""))
     md += ["", "| Schwere | Anzahl |", "|---|---|"]
     md += [f"| {SCHWERE[s][1]} | {n} |" for s, n in je_schwere.items()]
     for kat, (kname, _) in KATEGORIEN.items():
@@ -73,9 +82,9 @@ def schreiben(ktx, funde, protokoll, gestartet, dauer, abgebrochen=False):
             if f.bild:
                 md += ["", f"![Bildschirmfoto]({os.path.relpath(f.bild, ordner)})"]
             md.append("")
-    md += ["", "## Prüfungen", "", "| Prüfung | Kategorie | Ergebnis | Dauer |", "|---|---|---|---|"]
-    md += [f"| {p['name']} | {KATEGORIEN[p['kategorie']][0]} | {p['status']} ({p['funde']}) | {p['dauer']} s |"
-           for p in protokoll]
+    md += ["", "## Prüfungen", "", "| Prüfung | Gruppe | Kategorie | Ergebnis | Dauer |", "|---|---|---|---|---|"]
+    md += [f"| {p['name']} | {GRUPPEN[p.get('gruppe', 'basis')][0]} | {KATEGORIEN[p['kategorie']][0]} | "
+           f"{p['status']} ({p['funde']}) | {p['dauer']} s |" for p in protokoll]
     (ordner / "bericht.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
     # ------------------------------------------------------------ HTML
@@ -106,12 +115,15 @@ def schreiben(ktx, funde, protokoll, gestartet, dauer, abgebrochen=False):
                 teile.append(f'<a href="{rel}"><img src="{rel}" alt="Bildschirmfoto"></a>')
             teile.append(f'<p class="klein">Prüfung: {e(f.pruefung)} · ID {f.id}</p></details>')
         abschnitte.append("\n".join(teile))
-    zeilen = "".join(f"<tr><td>{e(p['name'])}</td><td>{e(KATEGORIEN[p['kategorie']][0])}</td>"
+    zeilen = "".join(f"<tr><td>{e(p['name'])}</td><td>{e(GRUPPEN[p.get('gruppe', 'basis')][0])}</td>"
+                     f"<td>{e(KATEGORIEN[p['kategorie']][0])}</td>"
                      f"<td>{e(p['status'])}</td><td>{p['funde']}</td><td>{p['dauer']} s</td></tr>"
                      for p in protokoll)
     zusammen = " · ".join(f'<span class="pille" style="background:{FARBE[s]}">{SCHWERE[s][1]} {n}</span>'
                           for s, n in je_schwere.items() if n)
     infozeile = md[2]
+    geraetzeile = md[4]
+    gruppenzeile = md[6].replace("**", "").replace("`", "")
     seite = f"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>Lotse-Bericht {gestartet:%d.%m.%Y %H:%M}</title>
 <style>
@@ -119,7 +131,7 @@ body{{font-family:Inter,system-ui,sans-serif;background:#0d1b2a;color:#e8eef4;ma
 main{{max-width:980px;margin:auto}} h1{{font-family:"Space Grotesk",Inter,sans-serif;margin:0 0 4px}}
 .info{{opacity:.7;font-size:14px}} h2{{margin-top:34px;border-bottom:1px solid #ffffff22;padding-bottom:6px}}
 h2 small{{opacity:.55;font-size:14px}}
-.kats{{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:22px 0}}
+.kats{{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin:22px 0}}
 .kat{{border-radius:14px;padding:12px;background:#ffffff0d;display:flex;flex-direction:column;gap:4px}}
 .kat span{{font-size:22px;font-weight:700}} .kat.rot{{box-shadow:inset 0 0 0 2px #e5484d}}
 .kat.gelb{{box-shadow:inset 0 0 0 2px #e8b528}} .kat.gruen{{box-shadow:inset 0 0 0 2px #2fb57c}}
@@ -130,7 +142,7 @@ font-size:12px;white-space:pre-wrap}} img{{max-width:100%;border-radius:10px;mar
 .tipp{{color:#9fd3a8}} .klein{{opacity:.5;font-size:12px}} table{{border-collapse:collapse;width:100%;font-size:13px}}
 td{{padding:4px 8px;border-bottom:1px solid #ffffff14}}
 </style></head><body><main>
-<h1>🧭 Lotse-Bericht</h1><p class="info">{e(infozeile)}</p>
+<h1>🧭 Lotse-Bericht</h1><p class="info">{e(infozeile)}<br>{e(geraetzeile)}<br>{e(gruppenzeile)}</p>
 <p>{zusammen or "Keine Funde – alles im grünen Bereich. ✓"}</p>
 <div class="kats">{"".join(karten)}</div>
 {"".join(abschnitte)}

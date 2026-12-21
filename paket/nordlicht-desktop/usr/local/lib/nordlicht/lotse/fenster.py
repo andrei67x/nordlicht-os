@@ -14,9 +14,14 @@ sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
 import nlui  # noqa: E402
 from nlui import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
-from kern import KATEGORIEN, SCHWERE  # noqa: E402
+from kern import GRUPPEN, KATEGORIEN, PROFILE, SCHWERE  # noqa: E402
 
 BERICHTE = Path.home() / "Lotse-Berichte"
+AUSWAHL = Path.home() / ".config/nordlicht/lotse.json"
+GRUPPEN_ICON = {"basis": "security-high", "hardware": "computer", "last": "utilities-system-monitor",
+                "ui": "preferences-system-windows", "zufall": "media-playlist-shuffle", "interaktiv": "user-available"}
+GRUPPEN_SEK = {"basis": 30, "hardware": 20, "last": 130, "ui": 60, "zufall": 120, "interaktiv": 120}
+HEFTIGKEIT = {1: "sanft", 2: "normal", 3: "kräftig", 4: "heftig", 5: "Sturm"}
 BESCHREIBUNG = {
     "sicherheit": "Firewall, offene Ports, sudo, Verschlüsselung, herumliegende Schlüssel, Updates",
     "fehler": "Systemprotokoll, Abstürze, fehlgeschlagene Dienste, kaputte Skripte und Starter",
@@ -24,6 +29,7 @@ BESCHREIBUNG = {
     "konsistenz": "Passt alles zum Look (hell/dunkel), Dock-Einträge, Symbole, Tastenkürzel",
     "ui": "Öffnet Apps: Titelleiste, Lage, Lesbarkeit, Nähte, schwarze Flächen, Mitteilungen",
     "ux": "Startzeiten, Fokus, doppelte App-Namen, fehlende Apps-Kachel, Autostart",
+    "hardware": "Sensoren, Lüfter, Akku, Laufwerk, Speicher, Grafik, Funk, Kamera, Ton, Eingabe",
 }
 CSS = b"""
 .s-kritisch { background-color: alpha(#e5484d, 0.22); color: #ff6b70; }
@@ -84,23 +90,85 @@ class Lotse(nlui.Fenster):
         return False
 
     # ------------------------------------------------------------------ Start
+    def auswahl_laden(self):
+        try:
+            d = json.loads(AUSWAHL.read_text())
+            return {g for g in d.get("gruppen", []) if g in GRUPPEN} or {"basis", "hardware"}, int(d.get("runden", 2))
+        except (OSError, ValueError, TypeError):
+            return {"basis", "hardware"}, 2
+
+    def auswahl_speichern(self, gruppen, runden):
+        try:
+            AUSWAHL.parent.mkdir(parents=True, exist_ok=True)
+            AUSWAHL.write_text(json.dumps({"gruppen": sorted(gruppen), "runden": runden}))
+        except OSError:
+            pass
+
     def seite_start(self):
         self.leeren()
-        self.untertitel("Prüft Nordlicht auf Sicherheit, Fehler und Ungereimtheiten – und schreibt einen Bericht.")
-        self.inhalt.pack_start(nlui.abschnitt("Was geprüft wird"), False, False, 0)
+        self.untertitel("Wähle, was geprüft werden soll – vom stillen Schnellcheck bis zum Stresstest.")
+        gewaehlt, runden = self.auswahl_laden()
+        self._profil_setzen = False
+
+        # Profile als verbundene Knöpfe
+        self.inhalt.pack_start(nlui.abschnitt("Profil"), False, False, 0)
+        reihe = nlui.klassen(Gtk.Box(spacing=0, halign=Gtk.Align.START), "linked")
+        self.profil_knoepfe = {}
+        erster = None
+        for pid, (pname, _) in list(PROFILE.items()) + [("eigene", ("Eigene", None))]:
+            k = Gtk.RadioButton.new_with_label_from_widget(erster, pname)
+            k.set_mode(False)
+            erster = erster or k
+            k.connect("toggled", self.profil_gewaehlt, pid)
+            reihe.pack_start(k, False, False, 0)
+            self.profil_knoepfe[pid] = k
+        self.inhalt.pack_start(reihe, False, False, 0)
+
+        # Gruppen
+        self.inhalt.pack_start(nlui.abschnitt("Tests"), False, False, 0)
         lb = nlui.liste(Gtk.SelectionMode.NONE)
-        for kat, (name, icon) in KATEGORIEN.items():
-            lb.add(nlui.zeile(icon, name, BESCHREIBUNG[kat], groesse=30))
+        self.schalter = {}
+        for gid, (name, text, dauer, bildschirm) in GRUPPEN.items():
+            sw = Gtk.Switch(active=gid in gewaehlt, valign=Gtk.Align.CENTER)
+            sw.connect("notify::active", lambda *_: self.auswahl_geaendert())
+            self.schalter[gid] = sw
+            zusatz = " · übernimmt den Bildschirm" if bildschirm else ""
+            lb.add(nlui.zeile(GRUPPEN_ICON[gid], f"{name}  ·  {dauer}", text + zusatz, sw, 30))
         self.inhalt.pack_start(lb, False, False, 0)
 
-        self.inhalt.pack_start(nlui.abschnitt("Oberfläche"), False, False, 0)
+        # Zufall-Optionen – nur sichtbar, wenn die Zufallstests an sind
+        self.zufall_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, no_show_all=True)
+        self.zufall_box.pack_start(nlui.abschnitt("Zufallstests"), False, False, 0)
         lb2 = nlui.liste(Gtk.SelectionMode.NONE)
-        self.sw_ui = Gtk.Switch(active=True)
-        lb2.add(nlui.zeile("preferences-system-windows", "Apps öffnen und durchtesten",
-                           "Übernimmt den Bildschirm für etwa 1–2 Minuten: öffnet Apps, macht Bildschirmfotos, "
-                           "schließt sie wieder. Ohne: nur stille Prüfungen.", self.sw_ui, 30))
-        self.inhalt.pack_start(lb2, False, False, 0)
+        self.runden = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 5, 1)
+        self.runden.set_value(max(1, min(5, runden)))
+        self.runden.set_size_request(200, -1)
+        self.runden.set_draw_value(False)
+        for i in range(1, 6):
+            self.runden.add_mark(i, Gtk.PositionType.BOTTOM, None)
+        self.runden_text = nlui.label("", "nl-klein", umbruch=False)
+        self.runden.connect("value-changed", lambda *_: self.auswahl_geaendert())
+        rbox = Gtk.Box(spacing=10)
+        rbox.pack_start(self.runden_text, False, False, 0)
+        rbox.pack_start(self.runden, False, False, 0)
+        self.zeile_runden = nlui.zeile("media-playlist-shuffle", "Heftigkeit",
+                                       "Wie viele Apps, Fensterbewegungen und Wechsel pro Test", rbox, 30)
+        lb2.add(self.zeile_runden)
+        self.seed = Gtk.Entry(placeholder_text="zufällig", width_chars=10, input_purpose=Gtk.InputPurpose.DIGITS)
+        wuerfel = Gtk.Button(label="🎲", tooltip_text="Neuen Startwert würfeln")
+        wuerfel.connect("clicked", lambda *_: self.seed.set_text(str(__import__("random").randrange(1, 1_000_000))))
+        sbox = Gtk.Box(spacing=6)
+        sbox.pack_start(self.seed, False, False, 0)
+        sbox.pack_start(wuerfel, False, False, 0)
+        self.zeile_seed = nlui.zeile("view-refresh", "Startwert",
+                                     "Leer = jedes Mal anders. Mit dem Wert aus einem Bericht läuft genau derselbe "
+                                     "Zufall noch einmal – zum Nachstellen eines Fehlers.", sbox, 30)
+        lb2.add(self.zeile_seed)
+        self.zufall_box.pack_start(lb2, False, False, 0)
+        self.inhalt.pack_start(self.zufall_box, False, False, 0)
 
+        self.dauer_text = nlui.label("", "nl-klein", umbruch=False)
+        self.fuss_links.pack_start(self.dauer_text, False, False, 0)
         self.inhalt.pack_start(nlui.hinweis(
             "Alles bleibt auf diesem Gerät",
             f"Der Bericht landet in ~/{BERICHTE.name}/. Nichts wird verschickt – melden kannst du einzelne Funde "
@@ -110,22 +178,81 @@ class Lotse(nlui.Fenster):
         if alt:
             self.knopf("Letzten Bericht ansehen", lambda: self.seite_ergebnis(alt), links=True)
         self.knopf("Schließen", self.close)
-        self.knopf("Prüfung starten", self.starten, haupt=True).grab_focus()
+        self.start_knopf = self.knopf("Prüfung starten", self.starten, haupt=True)
+        self.auswahl_geaendert()
         self.show_all()
+        self.start_knopf.grab_focus()
+
+    def gewaehlt(self):
+        return {g for g, sw in self.schalter.items() if sw.get_active()}
+
+    def profil_gewaehlt(self, knopf, pid):
+        if not knopf.get_active() or pid == "eigene" or self._profil_setzen:
+            return
+        self._profil_setzen = True
+        for g, sw in self.schalter.items():
+            sw.set_active(g in PROFILE[pid][1])
+        self._profil_setzen = False
+        self.auswahl_geaendert()
+
+    def auswahl_geaendert(self):
+        g = self.gewaehlt()
+        passend = next((pid for pid, (_, gs) in PROFILE.items() if set(gs) == g), "eigene")
+        if not self._profil_setzen and not self.profil_knoepfe[passend].get_active():
+            # Profil-Knopf an die Auswahl angleichen – ohne dass er die Schalter wieder umstellt
+            self._profil_setzen = True
+            self.profil_knoepfe[passend].set_active(True)
+            self._profil_setzen = False
+        zufall = "zufall" in g
+        if zufall:
+            self.zufall_box.set_no_show_all(False)
+            self.zufall_box.show_all()
+        else:
+            self.zufall_box.hide()
+        r = int(self.runden.get_value())
+        self.runden_text.set_text(f"{r} · {HEFTIGKEIT[r]}")
+        sek = sum(GRUPPEN_SEK[x] for x in g) + (int(self.runden.get_value()) - 2) * 25 * zufall
+        self.dauer_text.set_text(f"⏱ etwa {max(1, round(sek / 60))} Minute{'n' if sek >= 90 else ''}"
+                                 + (" · zeitweise ohne Fenster" if any(GRUPPEN[x][3] for x in g) else "")
+                                 if g else "Mindestens einen Test auswählen")
+        self.start_knopf.set_sensitive(bool(g))
 
     def starten(self):
-        ui = self.sw_ui.get_active()
-        if ui and not self.frage(
-                "Gleich übernimmt der Lotse den Bildschirm",
-                "Für etwa 1–2 Minuten öffnet er nacheinander Apps, fotografiert sie und schließt sie wieder. "
-                "Dieses Fenster verschwindet so lange.\n\n<b>Bitte Maus und Tastatur so lange nicht benutzen.</b> "
-                "Deine offenen Fenster bleiben, wie sie sind.", ja="Los geht's", icon_name="nordlicht-lotse"):
+        gruppen = self.gewaehlt()
+        if not gruppen:
             return
+        runden = int(self.runden.get_value())
+        seed_text = self.seed.get_text().strip()
+        if seed_text and not seed_text.isdigit():
+            self.melden("Startwert nur aus Ziffern", "Zum Beispiel 482913 – oder leer lassen.", "dialog-warning")
+            return
+        bildschirm = [GRUPPEN[g][0] for g in GRUPPEN if g in gruppen and GRUPPEN[g][3]]
+        if bildschirm:
+            text = (f"<b>{', '.join(bildschirm)}</b> öffnen Fenster, fotografieren sie und schließen sie wieder. "
+                    "Dieses Fenster verschwindet so lange.\n\n")
+            if "interaktiv" in gruppen:
+                text += "Bei <b>Mitmachen</b> fragt dich der Lotse zwischendurch – Ton, Mikrofon, Tasten, Kamera.\n\n"
+            else:
+                text += "<b>Bitte Maus und Tastatur so lange nicht benutzen.</b> "
+            if "zufall" in gruppen:
+                text += "Die Zufallstests schalten kurz zwischen Hell und Dunkel hin und her und stellen danach " \
+                        "alles wieder her. "
+            text += "Deine offenen Fenster bleiben, wie sie sind."
+            if not self.frage("Gleich übernimmt der Lotse den Bildschirm", text, ja="Los geht's",
+                              icon_name="nordlicht-lotse"):
+                return
+        if "last" in gruppen and not self.frage(
+                "Belastungstest", "Der Prozessor läuft rund eine Minute auf Volllast, danach werden Arbeitsspeicher "
+                "und Laufwerk geprüft. Die Lüfter werden laut – das ist Absicht.\n\nAm besten am Netzteil.",
+                ja="Verstanden", icon_name="utilities-system-monitor"):
+            return
+        self.auswahl_speichern(gruppen, runden)
         self.ordner = BERICHTE / f"{datetime.datetime.now():%Y-%m-%d_%H-%M-%S}"
         self.ordner.mkdir(parents=True, exist_ok=True)
-        cmd = [sys.executable, "-I", str(HIER / "motor.py"), "--json-zeilen", "--ordner", str(self.ordner)]
-        if ui:
-            cmd.append("--ui")
+        cmd = [sys.executable, "-I", str(HIER / "motor.py"), "--json-zeilen", "--ordner", str(self.ordner),
+               "--gruppen", ",".join(sorted(gruppen)), "--runden", str(runden)]
+        if seed_text:
+            cmd += ["--seed", seed_text]
         try:
             self.proz = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                          stdin=subprocess.DEVNULL, text=True, bufsize=1)
@@ -138,7 +265,7 @@ class Lotse(nlui.Fenster):
     # ------------------------------------------------------------------ Lauf
     def seite_lauf(self):
         self.leeren()
-        self.untertitel("Prüft gerade … das dauert ein bis drei Minuten.")
+        self.untertitel("Prüft gerade … Zwischendurch kann das Fenster verschwinden, wenn Tests den Bildschirm brauchen.")
         self.fortschritt = Gtk.ProgressBar(show_text=False, margin_top=10)
         self.inhalt.pack_start(self.fortschritt, False, False, 0)
         self.lauf_text = nlui.label("Startet …", "nl-zeile-text")
@@ -166,7 +293,8 @@ class Lotse(nlui.Fenster):
         typ = ev.get("typ")
         if typ == "start":
             self.fortschritt.set_fraction((ev["nr"] - 1) / max(1, ev["von"]))
-            self.lauf_text.set_text(f"{ev['nr']}/{ev['von']} · {KATEGORIEN[ev['kategorie']][0]} · {ev['name']}")
+            gruppe = GRUPPEN.get(ev.get("gruppe", "basis"), ("",))[0]
+            self.lauf_text.set_text(f"{ev['nr']}/{ev['von']} · {gruppe} · {ev['name']}")
         elif typ == "fund":
             self.funde_lauf += 1
             self.zaehler.set_text(f"{self.funde_lauf} Fund{'e' if self.funde_lauf != 1 else ''} bisher")
@@ -177,7 +305,7 @@ class Lotse(nlui.Fenster):
                 self.live.remove(alt)
             reihe.show_all()
         elif typ == "ui_start":
-            self.lauf_text.set_text("Oberflächen-Test – bitte nichts anfassen …")
+            self.lauf_text.set_text("Bildschirm-Tests laufen …")
             self.hide()
         elif typ == "ui_ende":
             self.show()
@@ -220,11 +348,17 @@ class Lotse(nlui.Fenster):
         self.untertitel(f"{n} Fund{'e' if n != 1 else ''}"
                         + (f", davon {ernst} wichtig" if ernst else "")
                         + f" · {wann:%d.%m.%Y %H:%M} · Nordlicht {kopf['nordlicht']}"
-                        + ("" if kopf.get("ui_test") else " · ohne Oberflächen-Test")
+                        + (f" · Startwert {kopf['seed']}" if kopf.get("seed") else "")
                         + (" · abgebrochen" if kopf.get("abgebrochen") else ""))
 
-        raster = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=6,
-                             min_children_per_line=3, column_spacing=8, row_spacing=8)
+        if kopf.get("geraet"):
+            g = kopf["geraet"]
+            self.inhalt.pack_start(nlui.label(" · ".join(x for x in (g.get("modell"), g.get("cpu"),
+                                   f"{g.get('ram_gb')} GB RAM" if g.get("ram_gb") else "",
+                                   "Gruppen: " + ", ".join(GRUPPEN[x][0] for x in kopf.get("gruppen", []) if x in GRUPPEN))
+                                   if x), "nl-klein"), False, False, 0)
+        raster = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=7,
+                             min_children_per_line=4, column_spacing=8, row_spacing=8)
         for kat, (name, icon) in KATEGORIEN.items():
             liste = [f for f in self.funde if f["kategorie"] == kat]
             rot = any(f["schwere"] in ("kritisch", "hoch") for f in liste)

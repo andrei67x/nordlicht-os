@@ -2,6 +2,39 @@
   "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
   "versionen": [
     {
+      "version": "0.8.7",
+      "datum": "Dezember 2026",
+      "titel": "Der Lotse wird erwachsen",
+      "einleitung": "Hardware-Tests, Belastungstest, Zufalls-Chaos und Mitmachen – und du wählst, was laufen soll.",
+      "punkte": [
+        {
+          "icon": "nordlicht-lotse",
+          "titel": "Du wählst",
+          "text": "Profile Schnell, Gründlich und Alles – oder jede der sechs Testgruppen einzeln an- und ausschalten. Die Auswahl merkt sich der Lotse."
+        },
+        {
+          "icon": "computer",
+          "titel": "Hardware-Check",
+          "text": "Temperaturen und Lüfter, Akku-Gesundheit, Laufwerksfehler, Grafik, WLAN/Bluetooth, Kamera, Ton, Trackpad, Helligkeit, Ruhezustand und fehlende Firmware."
+        },
+        {
+          "icon": "utilities-system-monitor",
+          "titel": "Belastungstest",
+          "text": "CPU-Volllast mit Temperatur-, Takt- und Lüfterkurve, Arbeitsspeicher-Muster und echtes Laufwerkstempo."
+        },
+        {
+          "icon": "media-playlist-shuffle",
+          "titel": "Zufallstests",
+          "text": "Zufällige Apps, Fenster schubsen, Hell/Dunkel-Wirbel, Start/Stopp-Stress, Mitteilungsflut – wiederholbar per Startwert."
+        },
+        {
+          "icon": "user-available",
+          "titel": "Mitmachen",
+          "text": "Bildschirmfarben, Lautsprecher links/rechts, Mikrofon, Funktionstasten, Tastatur-Layout und Kamera – mit kurzen Fragen an dich."
+        }
+      ]
+    },
+    {
       "version": "0.8.6.3",
       "datum": "Dezember 2026",
       "titel": "Claude nutzt den Schlüsselbund",
