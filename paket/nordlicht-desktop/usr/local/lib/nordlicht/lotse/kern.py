@@ -23,6 +23,7 @@ KATEGORIEN = {
     "ui": ("Oberfläche", "preferences-system-windows"),
     "ux": ("Bedienung", "input-mouse"),
     "hardware": ("Hardware", "computer"),
+    "logik": ("Logik & Doppeltes", "edit-copy"),
 }
 SCHWERE = {          # Rang, Anzeige
     "kritisch": (0, "Kritisch"),
@@ -36,13 +37,14 @@ BEREICH_STANDARD = {
     "sicherheit": "Anderes", "fehler": "Anderes", "zuverlaessigkeit": "Anderes",
     "konsistenz": "Desktop & Looks", "ui": "Desktop & Looks", "ux": "Desktop & Looks",
     "hardware": "T2-Mac & Hardware",
+    "logik": "Kontor & Apps",
 }
 
 # Testgruppen – frei kombinierbar. bildschirm=True: übernimmt den Bildschirm (das Lotse-Fenster
 # blendet sich dafür aus). Reihenfolge = Reihenfolge im Lauf.
 GRUPPEN = {
-    "basis": ("Schnellcheck", "Sicherheit, Fehler, Zuverlässigkeit, Konsistenz und Bedienung – still im "
-              "Hintergrund, fasst nichts an", "~30 s", False),
+    "basis": ("Schnellcheck", "Sicherheit, Fehler, Zuverlässigkeit, Konsistenz, Bedienung und Logik (doppelte "
+              "Apps, widersprüchliche Einstellungen) – still im Hintergrund, fasst nichts an", "~30 s", False),
     "hardware": ("Hardware", "Sensoren & Lüfter, Akku, Laufwerk, Speicher, Grafik, WLAN & Bluetooth, Kamera, Ton, "
                  "Tastatur & Trackpad, Helligkeit, Ruhezustand, Treiber & Firmware", "~20 s", False),
     "last": ("Belastung", "CPU-Stresstest mit Temperatur- und Lüfterkurve, Arbeitsspeicher-Muster, "

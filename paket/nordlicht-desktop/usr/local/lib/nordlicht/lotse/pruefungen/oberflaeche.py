@@ -231,6 +231,24 @@ def _fenster_pruefen(ktx, anz, w, name, bereich, modus_pruefen):
                        beleg=f"Fenster {fx},{fy} {fb}×{fh} · Arbeitsfläche {ax},{ay} {ab}×{ah}\n" + "\n".join(probleme),
                        bild=bild, bereich=bereich)
 
+    # Ergibt die Oberfläche Sinn?
+    if flaeche:
+        mind = anz.min_groesse(w)
+        if mind and (mind[0] > flaeche[2] or mind[1] > flaeche[3]):
+            yield Fund("mittel", f"{name} ist größer als der Bildschirm",
+                       "Die App verlangt eine Mindestgröße, die nicht auf den Bildschirm passt – Knöpfe unten oder "
+                       "rechts sind dann nie erreichbar.",
+                       beleg=f"Mindestgröße {mind[0]}×{mind[1]}, Arbeitsfläche {flaeche[2]}×{flaeche[3]}",
+                       bild=bild, kategorie="ui", bereich=bereich)
+    if not anz.hat_symbol(w):
+        yield Fund("niedrig", f"{name}: Fenster ohne eigenes Symbol",
+                   "Im Dock und beim Fensterwechsel erscheint dann ein Platzhalter statt des App-Symbols.",
+                   kategorie="konsistenz", bereich=bereich)
+    if not anz.name(w).strip():
+        yield Fund("niedrig", f"{name}: Fenster ohne Titel",
+                   "In der Titelleiste und beim Fensterwechsel steht nichts – man weiß nicht, was offen ist.",
+                   bild=bild, kategorie="ux", bereich=bereich)
+
     # Fokus
     aktiv = anz.zahlen(anz.root, "_NET_ACTIVE_WINDOW")
     if aktiv and aktiv[0] != w:

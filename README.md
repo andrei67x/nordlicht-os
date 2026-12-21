@@ -199,7 +199,7 @@ Gruppen, frei kombinierbar (Profile **Schnell**, **Gründlich**, **Alles** oder 
 
 | Gruppe | Dauer | Was passiert |
 |---|---|---|
-| 🛡️ Schnellcheck | ~30 s | Firewall, Ports, sudo, Verschlüsselung, herumliegende Schlüssel, Updates, Protokolle, Abstürze, Dienste, Skripte, Look-Konsistenz, Dock, Tastenkürzel – still, fasst nichts an |
+| 🛡️ Schnellcheck | ~30 s | Firewall, Ports, sudo, Verschlüsselung, herumliegende Schlüssel, Updates, Protokolle, Abstürze, Dienste, Skripte, Look-Konsistenz, Dock, Tastenkürzel, **Logik & Doppeltes** (zwei Apps für dieselbe Aufgabe, Dienste im Streit, widersprüchliche Standard-Apps, Starter/Kürzel ins Leere) – still, fasst nichts an |
 | 💻 Hardware | ~20 s | Temperaturen & Lüfter (applesmc), Akku (Kapazität, Zyklen, Laden), Laufwerksfehler, MCE, Grafik/Beschleunigung, WLAN/Bluetooth/rfkill, Kamera (FaceTime HD), Ton, Tastatur & Trackpad, Helligkeit, Ruhezustand, fehlende Treiber & Firmware |
 | 📈 Belastung | ~2 min | CPU-Volllast mit Temperatur-/Takt-/Lüfterkurve (Drosselung, Lüfter reagieren?), Arbeitsspeicher-Mustertest, echtes Laufwerkstempo |
 | 🪟 Oberfläche | ~1 min | öffnet Apps, misst Startzeit, Titelleiste, Lage, Kontrast, Hell/Dunkel, Nähte – fotografiert und schließt alles |
@@ -213,6 +213,8 @@ ausgewertet, Mikrofonaufnahmen nur gemessen und gelöscht.
 
 Der Bericht (HTML, Markdown, JSON, Fotos, CPU-Kurve) bleibt in `~/Lotse-Berichte/`. Jeder Fund lässt sich mit
 **Melden …** über *Fehler melden* einreichen – vorausgefüllt, du prüfst und sendest selbst.
+Die Bildschirm-Tests prüfen außerdem, ob eine Oberfläche Sinn ergibt: Fenster größer als der Bildschirm, ohne Symbol oder ohne Titel.
+
 Im Terminal: `nordlicht-lotse --cli --profil gruendlich` oder `--gruppen basis,hardware,last --seed N --runden 3`.
 
 ### 📸 Bildschirmfoto & Aufnahme

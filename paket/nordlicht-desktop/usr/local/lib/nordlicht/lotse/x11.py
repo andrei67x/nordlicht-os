@@ -150,6 +150,16 @@ class Anzeige:
         w = self.zahlen(fenster, "_NET_FRAME_EXTENTS")
         return tuple(int(v) for v in w[:4]) if len(w) >= 4 else ()
 
+    def min_groesse(self, fenster):
+        """Mindestgröße aus WM_NORMAL_HINTS (PMinSize) als (b, h) oder None."""
+        w, fmt, _ = self._prop(fenster, "WM_NORMAL_HINTS")
+        if fmt != 32 or not w or len(w) < 7 or not (w[0] & 16):
+            return None
+        return int(w[5]), int(w[6])
+
+    def hat_symbol(self, fenster):
+        return bool(self.zahlen(fenster, "_NET_WM_ICON")[:2])
+
     def ohne_rahmen_gewuenscht(self, fenster):
         """True, wenn die App selbst keinen Rahmen will (_MOTIF_WM_HINTS, decorations = 0) – z.B. eigene
         Blätter mit ×-Knopf. Dann ist eine fehlende Titelleiste Absicht, kein Fehler."""

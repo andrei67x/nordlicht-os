@@ -30,6 +30,7 @@ BESCHREIBUNG = {
     "ui": "Öffnet Apps: Titelleiste, Lage, Lesbarkeit, Nähte, schwarze Flächen, Mitteilungen",
     "ux": "Startzeiten, Fokus, doppelte App-Namen, fehlende Apps-Kachel, Autostart",
     "hardware": "Sensoren, Lüfter, Akku, Laufwerk, Speicher, Grafik, Funk, Kamera, Ton, Eingabe",
+    "logik": "Apps mit gleicher Aufgabe, Dienste im Streit, widersprüchliche Standard-Apps, Starter ins Leere",
 }
 CSS = b"""
 .s-kritisch { background-color: alpha(#e5484d, 0.22); color: #ff6b70; }
@@ -357,7 +358,7 @@ class Lotse(nlui.Fenster):
                                    f"{g.get('ram_gb')} GB RAM" if g.get("ram_gb") else "",
                                    "Gruppen: " + ", ".join(GRUPPEN[x][0] for x in kopf.get("gruppen", []) if x in GRUPPEN))
                                    if x), "nl-klein"), False, False, 0)
-        raster = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=7,
+        raster = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=4,
                              min_children_per_line=4, column_spacing=8, row_spacing=8)
         for kat, (name, icon) in KATEGORIEN.items():
             liste = [f for f in self.funde if f["kategorie"] == kat]

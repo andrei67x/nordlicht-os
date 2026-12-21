@@ -1,479 +1,484 @@
 {
-  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
-  "versionen": [
+ "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
+ "versionen": [
+  {
+   "version": "0.8.7",
+   "datum": "Dezember 2026",
+   "titel": "Der Lotse wird erwachsen",
+   "einleitung": "Hardware-Tests, Belastungstest, Zufalls-Chaos, Mitmachen und ein Blick auf Doppeltes – und du wählst, was laufen soll.",
+   "punkte": [
     {
-      "version": "0.8.7",
-      "datum": "Dezember 2026",
-      "titel": "Der Lotse wird erwachsen",
-      "einleitung": "Hardware-Tests, Belastungstest, Zufalls-Chaos und Mitmachen – und du wählst, was laufen soll.",
-      "punkte": [
-        {
-          "icon": "nordlicht-lotse",
-          "titel": "Du wählst",
-          "text": "Profile Schnell, Gründlich und Alles – oder jede der sechs Testgruppen einzeln an- und ausschalten. Die Auswahl merkt sich der Lotse."
-        },
-        {
-          "icon": "computer",
-          "titel": "Hardware-Check",
-          "text": "Temperaturen und Lüfter, Akku-Gesundheit, Laufwerksfehler, Grafik, WLAN/Bluetooth, Kamera, Ton, Trackpad, Helligkeit, Ruhezustand und fehlende Firmware."
-        },
-        {
-          "icon": "utilities-system-monitor",
-          "titel": "Belastungstest",
-          "text": "CPU-Volllast mit Temperatur-, Takt- und Lüfterkurve, Arbeitsspeicher-Muster und echtes Laufwerkstempo."
-        },
-        {
-          "icon": "media-playlist-shuffle",
-          "titel": "Zufallstests",
-          "text": "Zufällige Apps, Fenster schubsen, Hell/Dunkel-Wirbel, Start/Stopp-Stress, Mitteilungsflut – wiederholbar per Startwert."
-        },
-        {
-          "icon": "user-available",
-          "titel": "Mitmachen",
-          "text": "Bildschirmfarben, Lautsprecher links/rechts, Mikrofon, Funktionstasten, Tastatur-Layout und Kamera – mit kurzen Fragen an dich."
-        }
-      ]
+     "icon": "nordlicht-lotse",
+     "titel": "Du wählst",
+     "text": "Profile Schnell, Gründlich und Alles – oder jede der sechs Testgruppen einzeln an- und ausschalten. Die Auswahl merkt sich der Lotse."
     },
     {
-      "version": "0.8.6.3",
-      "datum": "Dezember 2026",
-      "titel": "Claude nutzt den Schlüsselbund",
-      "einleitung": "Kein Hinweis mehr zum Passwortspeicher in der Claude-App.",
-      "punkte": [
-        {
-          "icon": "claude-desktop",
-          "titel": "Claude Desktop mit Schlüsselbund",
-          "text": "Unter XFCE erkannte die App den GNOME-Schlüsselbund nicht von selbst. Nordlicht startet sie jetzt immer mit --password-store=gnome-libsecret – über Launchpad, Dock, Menü und Terminal. SSH-Passwörter, Umgebungsvariablen und Erweiterungs-Geheimnisse liegen damit verschlüsselt."
-        }
-      ]
+     "icon": "computer",
+     "titel": "Hardware-Check",
+     "text": "Temperaturen und Lüfter, Akku-Gesundheit, Laufwerksfehler, Grafik, WLAN/Bluetooth, Kamera, Ton, Trackpad, Helligkeit, Ruhezustand und fehlende Firmware."
     },
     {
-      "version": "0.8.6.2",
-      "datum": "Dezember 2026",
-      "titel": "Lotse kennt die Uhrzeit",
-      "einleitung": "Der Lotse trennt alte Meldungen von aktuellen – Ab- und Anmelden räumt jetzt sichtbar auf.",
-      "punkte": [
-        {
-          "icon": "nordlicht-lotse",
-          "titel": "Seit der Anmeldung",
-          "text": "Meldungen von vor dem letzten Ab-/Anmelden zeigt der Lotse nur noch als Hinweis – mit Zahl „seit der Anmeldung“ und „seit dem Start“ und dem jüngsten Beispiel."
-        },
-        {
-          "icon": "emblem-synchronizing",
-          "titel": "Aufräumen beim Anmelden",
-          "text": "Sitzungsdienste (Portal, Mitteilungen, bamf), die beim Abmelden mit der alten Anzeige ausgingen, stehen nicht mehr als „fehlgeschlagen“ da."
-        },
-        {
-          "icon": "dialog-information",
-          "titel": "Genauere Namen",
-          "text": "„xfce4-notifyd“ statt „xfce4“ – und die Schlüsselbund-Meldung beim Anmelden gilt als bekannt und harmlos."
-        }
-      ]
+     "icon": "edit-copy",
+     "titel": "Logik & Doppeltes",
+     "text": "Findet zwei Apps für dieselbe Aufgabe, Dienste, die sich streiten, widersprüchliche Standard-Apps, Starter und Tastenkürzel ins Leere sowie Fenster, die größer als der Bildschirm sind."
     },
     {
-      "version": "0.8.6.1",
-      "datum": "Dezember 2026",
-      "titel": "Ruhigeres Protokoll, härterer Kernel",
-      "einleitung": "Die ersten Lotse-Berichte ausgewertet: weniger Fehlalarm, ein paar echte Verbesserungen.",
-      "punkte": [
-        {
-          "icon": "nordlicht-lotse",
-          "titel": "Lotse unterscheidet besser",
-          "text": "Bekannte, harmlose Treiber- und Debian-Meldungen werden als ein Hinweis mit Erklärung gezeigt. Der Rechnername „nordlicht-…“ macht keine Meldung mehr fälschlich zur Nordlicht-Meldung."
-        },
-        {
-          "icon": "security-high",
-          "titel": "Kernel-Härtung",
-          "text": "Kernel-Adressen, dmesg und ptrace geschützt, keine ICMP-Umleitungen, Absenderprüfung (rp_filter) – wirkt sofort nach dem Update."
-        },
-        {
-          "icon": "nordlicht-apps",
-          "titel": "Dock-Punkte zuverlässiger",
-          "text": "Die Sitzungs-Umgebung wird an systemd weitergegeben, damit bamfdaemon startet (Punkte unter laufenden Apps)."
-        },
-        {
-          "icon": "audio-volume-muted",
-          "titel": "Kein Piepser, keine sudo-Fehler",
-          "text": "Der PC-Lautsprecher-Treiber ist aus, und die Update-Prüfung schreibt auf installierten Systemen keine „a password is required“-Fehler mehr ins Protokoll."
-        }
-      ]
+     "icon": "utilities-system-monitor",
+     "titel": "Belastungstest",
+     "text": "CPU-Volllast mit Temperatur-, Takt- und Lüfterkurve, Arbeitsspeicher-Muster und echtes Laufwerkstempo."
     },
     {
-      "version": "0.8.6",
-      "datum": "Dezember 2026",
-      "titel": "Der Lotse ist an Bord",
-      "einleitung": "Ein eingebauter Bug-Bot prüft Nordlicht auf Sicherheit, Fehler und Ungereimtheiten – und schreibt einen Bericht.",
-      "punkte": [
-        {
-          "icon": "nordlicht-lotse",
-          "titel": "Lotse",
-          "text": "Rund 45 Prüfungen in sechs Bereichen: Sicherheit, Fehler, Zuverlässigkeit, Konsistenz, Oberfläche und Bedienung. Offline, ohne Passwort, ändert nichts."
-        },
-        {
-          "icon": "preferences-system-windows",
-          "titel": "Testet die Oberfläche selbst",
-          "text": "Mit Ansage öffnet er Apps, misst Startzeit, Titelleiste, Lage und Lesbarkeit, prüft hell/dunkel und fotografiert alles."
-        },
-        {
-          "icon": "nordlicht-fehler-melden",
-          "titel": "Ein Klick zum Fehlerbericht",
-          "text": "Jeder Fund lässt sich mit „Melden …“ vorausgefüllt (samt Foto) über „Fehler melden“ einreichen – du prüfst und sendest selbst."
-        }
-      ]
+     "icon": "media-playlist-shuffle",
+     "titel": "Zufallstests",
+     "text": "Zufällige Apps, Fenster schubsen, Hell/Dunkel-Wirbel, Start/Stopp-Stress, Mitteilungsflut – wiederholbar per Startwert."
     },
     {
-      "version": "0.8.5.12",
-      "datum": "Dezember 2026",
-      "titel": "Apps-Kachel und Programme – diesmal sicher",
-      "einleitung": "Nordlicht prüft nach jedem Anmelden und jedem Update, ob Apps-Kachel und „Programme“ wirklich angekommen sind.",
-      "punkte": [
-        {
-          "icon": "nordlicht-apps",
-          "titel": "Bis es klappt",
-          "text": "Fehlen Apps-Kachel im Dock oder „Programme“ in Thunar, ergänzt Nordlicht sie – so lange, bis es einmal nachweislich geklappt hat. Wer sie danach selbst entfernt, behält das so."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.11",
-      "datum": "Dezember 2026",
-      "titel": "Nahtlose Fensterleisten",
-      "einleitung": "Zwischen Titelleiste und Fenster schimmert kein Hintergrundbild mehr durch.",
-      "punkte": [
-        {
-          "icon": "preferences-system-windows",
-          "titel": "Leuchtlinie statt Lücke",
-          "text": "Die feine Linie unter der Titelleiste ist jetzt deckend in der Akzentfarbe des Looks – vorher war sie ein Spalt, durch den das Hintergrundbild schien."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.10",
-      "datum": "Dezember 2026",
-      "titel": "Fenster bleiben dran",
-      "einleitung": "Nordlicht passt jetzt auf, dass Fenstermanager, Menüleiste und Dock laufen – auch in virtuellen Maschinen.",
-      "punkte": [
-        {
-          "icon": "preferences-system-windows",
-          "titel": "Titelleisten bleiben",
-          "text": "Fehlt der Fenstermanager (Fenster oben links, ohne rote/gelbe/grüne Knöpfe), startet Nordlicht ihn von selbst neu – nach dem Anmelden und nach Updates."
-        },
-        {
-          "icon": "nordlicht-widgets",
-          "titel": "Kein schwarzer Streifen",
-          "text": "Ohne Transparenz schneiden sich die Widgets auf ihre Karten zu, statt die Menüleiste zu verdecken."
-        },
-        {
-          "icon": "nordlicht-apps",
-          "titel": "Apps-Kachel kommt zurück",
-          "text": "Fehlt die Apps-Kachel im Dock, setzt Nordlicht sie wieder an Platz 2 – Umstellungen gelten jetzt gleich nach dem Update."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.9",
-      "datum": "Dezember 2026",
-      "titel": "Dunkel, einheitlich, startklar",
-      "einleitung": "Ein einheitlicher Look in hell und dunkel, ein Launchpad, das wieder startet, und Hilfe, wenn die Mac-SSD nicht hochfährt.",
-      "punkte": [
-        {
-          "icon": "preferences-desktop-theme",
-          "titel": "Dunkel als Standard",
-          "text": "Fenster, Menüs, Popups und Mitteilungen folgen jetzt alle demselben Modus – hell oder dunkel. Umschalten geht in „Aussehen“."
-        },
-        {
-          "icon": "nordlicht-apps",
-          "titel": "Launchpad startet wieder",
-          "text": "Ein Klick auf eine App schloss das Launchpad, bevor sie starten konnte. Behoben."
-        },
-        {
-          "icon": "folder",
-          "titel": "„Programme“ im Dateimanager",
-          "text": "Wie beim Mac: alle Apps in der Seitenleiste von Thunar, mit Namen und Symbol – Doppelklick startet sie."
-        },
-        {
-          "icon": "drive-harddisk",
-          "titel": "Mac-SSD startet zuverlässiger",
-          "text": "Grafiktreiber (AMD, Intel, Umschaltung) sind schon beim Entsperren an Bord, wie auf dem Stick. Startprotokolle bleiben gespeichert."
-        },
-        {
-          "icon": "network-wireless",
-          "titel": "WLAN auf T2-Macs",
-          "text": "Der Installer holt die WLAN-Firmware gleich aus macOS. Klappt das nicht: Willkommen → WLAN- & Bluetooth-Firmware."
-        },
-        {
-          "icon": "nordlicht-fehler-melden",
-          "titel": "SSD-Protokoll",
-          "text": "Startet die SSD nicht? Vom Stick aus „Willkommen → SSD-Installation startet nicht?“ – liest das Startprotokoll und hängt es an einen Fehlerbericht."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.8",
-      "datum": "Dezember 2026",
-      "titel": "Verpixeln vor dem Melden",
-      "einleitung": "Bildschirmfotos in Fehlerberichten lassen sich jetzt vor dem Senden unkenntlich machen.",
-      "punkte": [
-        {
-          "icon": "nordlicht-fehler-melden",
-          "titel": "Erst prüfen, dann senden",
-          "text": "Nach dem Bildschirmfoto in „Fehler melden“ öffnet sich gleich der Editor mit dem Verpixeln-Werkzeug."
-        },
-        {
-          "icon": "dialog-warning",
-          "titel": "Sicherheitsfrage",
-          "text": "Ist ein Bild noch ungeprüft, fragt Nordlicht vor dem Senden nach – der Bericht ist schließlich öffentlich."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.7",
-      "datum": "Dezember 2026",
-      "titel": "Bildschirmfoto",
-      "einleitung": "Fotos und Videos vom Bildschirm – wie beim Mac, mit Editor wie Greenshot.",
-      "punkte": [
-        {
-          "icon": "nordlicht-foto",
-          "titel": "⇧⌘3, ⇧⌘4, ⇧⌘5",
-          "text": "Ganzer Bildschirm, Bereich mit Lupe oder Fenster per Klick. Das Bild landet unter Bilder/Bildschirmfotos und in der Zwischenablage."
-        },
-        {
-          "icon": "applications-graphics",
-          "titel": "Markieren & beschriften",
-          "text": "Pfeile, Rahmen, Text, Marker, Nummern, Zuschneiden – und Verpixeln für alles, was niemand sehen soll."
-        },
-        {
-          "icon": "media-record",
-          "titel": "Bildschirmaufnahme",
-          "text": "Ganzer Bildschirm oder Bereich als Video (MP4) oder GIF, auf Wunsch mit Ton. Stopp über den roten Punkt oben oder ⇧⌘5."
-        },
-        {
-          "icon": "preferences-desktop-keyboard-shortcuts",
-          "titel": "Druck-Taste wie Greenshot",
-          "text": "Mit externer Tastatur: Druck = Bereich, ⌥+Druck = Fenster, Strg+Druck = Bildschirm – jeweils direkt im Editor."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.6",
-      "datum": "Dezember 2026",
-      "titel": "Fehler melden",
-      "einleitung": "Etwas klappt nicht? Jetzt mit zwei Klicks melden – direkt aus Nordlicht.",
-      "punkte": [
-        {
-          "icon": "nordlicht-fehler-melden",
-          "titel": "Fehler melden",
-          "text": "Im Systemmenü oben links: kurz beschreiben, Nordlicht hängt Systeminfos an und bereitet den Bericht auf GitHub vor."
-        },
-        {
-          "icon": "dialog-password",
-          "titel": "Privates bleibt privat",
-          "text": "Benutzer- und Rechnername, WLAN-Namen und Adressen werden vor dem Senden unkenntlich gemacht. Die Vorschau zeigt alles."
-        },
-        {
-          "icon": "camera-photo",
-          "titel": "Mit Bildschirmfoto",
-          "text": "Ein Klick nimmt den Bildschirm auf – das Bild landet im Bericht-Ordner zum Anhängen."
-        },
-        {
-          "icon": "nordlicht-aktualisieren",
-          "titel": "Auch nach Updates",
-          "text": "Klappt ein Update nicht, meldest du es mit einem Klick – samt Update-Protokoll."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.5",
-      "datum": "Dezember 2026",
-      "titel": "Fehlerjagd",
-      "einleitung": "Gemeldete Fehler behoben – vor allem für die Installation auf der SSD.",
-      "punkte": [
-        {
-          "icon": "dialog-password",
-          "titel": "Tastatur bei der Passwortabfrage",
-          "text": "Auf T2-Macs wird die interne Tastatur jetzt geladen, bevor Nordlicht nach dem Passwort für die verschlüsselte SSD fragt."
-        },
-        {
-          "icon": "nordlicht",
-          "titel": "Dunkle Menüs aus der Menüleiste",
-          "text": "Systemmenü, Lautstärke, Netzwerk und Bluetooth passen jetzt zur dunklen Menüleiste – keine weißen Menüs mit blasser Schrift mehr."
-        },
-        {
-          "icon": "nordlicht-apps",
-          "titel": "Apps-Kachel kommt sicher ins Dock",
-          "text": "Fehlte die Apps-Kachel nach einem Update, wird sie jetzt nachgetragen."
-        },
-        {
-          "icon": "preferences-desktop-display",
-          "titel": "Ruhige Menüleiste nach Updates",
-          "text": "Kein Fehler „Leiste konnte nicht neu gestartet werden“ mehr beim Anmelden. Auswahllisten wie die Auflösung zeigen keine leere Fläche mehr."
-        },
-        {
-          "icon": "system-lock-screen",
-          "titel": "Aufgeräumter Anmeldebildschirm",
-          "text": "Kein Rechnername und kein „de_DE.utf8“ mehr in der Leiste oben."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.4",
-      "datum": "Dezember 2026",
-      "titel": "Aufgeräumt & abgesichert",
-      "einleitung": "Neue Fenster im Nordlicht-Stil und eine strengere Firewall.",
-      "punkte": [
-        {
-          "icon": "nordlicht-willkommen",
-          "titel": "Neue Fenster",
-          "text": "Willkommen, Kontor, Looks, Widgets und Bildschirm sehen jetzt aus wie der Rest des Systems – mit Karten, Schaltern und Suche. Sie passen auch auf kleine Bildschirme."
-        },
-        {
-          "icon": "network-wireless",
-          "titel": "Heimnetz statt offener Ports",
-          "text": "LocalSend und Syncthing sind nur noch im eigenen Netz erreichbar – und nur, wenn du das Netz als „Zuhause“ markierst und die App installiert ist. Einstellen unter „Heimnetz“."
-        },
-        {
-          "icon": "dialog-password",
-          "titel": "Admin immer mit Passwort",
-          "text": "„Ohne Passwort anmelden“ startet jetzt nur noch automatisch – für Admin-Aufgaben fragt Nordlicht immer nach deinem Passwort. Offene Live-Sticks bekommen einen Hinweis im Willkommen-Fenster."
-        },
-        {
-          "icon": "user-desktop",
-          "titel": "Klare Schreibtisch-Symbole",
-          "text": "Die Beschriftungen unter den Symbolen haben keine Kästen mehr, sondern einen leichten Schatten."
-        },
-        {
-          "icon": "nordlicht-looks",
-          "titel": "Neue Look-Vorschauen",
-          "text": "Alle Looks zeigen jetzt echte Bilder vom aktuellen Design – auch „Hanse dunkel“."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.3",
-      "datum": "Dezember 2026",
-      "titel": "Feinschliff",
-      "einleitung": "Pflege-Update: kleine Fehler behoben, Fenster laufen ruhiger.",
-      "punkte": [
-        {
-          "icon": "gnome-weather",
-          "titel": "Wetter-Widget repariert",
-          "text": "Der falsche Strich quer durchs Wettersymbol ist weg (auch bei Feiertagspunkten im Kalender)."
-        },
-        {
-          "icon": "org.xfce.xfwm4",
-          "titel": "Scharfe Fensterknöpfe",
-          "text": "Die Ampel-Knöpfe sind jetzt pixelgenau gezeichnet – ohne ausgefransten Rand."
-        },
-        {
-          "icon": "preferences-desktop-display",
-          "titel": "Ruhigeres Verschieben",
-          "text": "Fenster ruckeln beim Ziehen weniger (Bildsynchronisation über GLX, TearFree auf Radeon-Grafik)."
-        },
-        {
-          "icon": "nordlicht",
-          "titel": "Moin Linux",
-          "text": "Neue Tagline im Bootmenü und unter „Über Nordlicht“."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.2",
-      "datum": "Dezember 2026",
-      "titel": "Launchpad",
-      "einleitung": "Alle Programme auf einen Blick – über dem verschwommenen Desktop, mit Suche und Kategorien.",
-      "punkte": [
-        {
-          "icon": "nordlicht-apps",
-          "titel": "Nordlicht-Launchpad",
-          "text": "Apps-Kachel im Dock oder ⌘ + Leertaste: alle Programme als großes Raster."
-        },
-        {
-          "icon": "system-search",
-          "titel": "Sofort suchen",
-          "text": "Einfach lostippen – Enter startet den besten Treffer, Esc schließt."
-        },
-        {
-          "icon": "applications-other",
-          "titel": "Kategorien",
-          "text": "Internet, Büro, Grafik, Medien, Entwicklung, Einstellungen, System – ein Klick filtert."
-        },
-        {
-          "icon": "plank",
-          "titel": "Im Dock behalten",
-          "text": "Rechtsklick auf eine App legt sie dauerhaft ins Dock."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5.1",
-      "datum": "Dezember 2026",
-      "titel": "Systemmenü",
-      "einleitung": "Oben links gibt es jetzt nur noch das Systemmenü – wie das Apfel-Menü beim Mac. Programme findest du im Dock.",
-      "punkte": [
-        {
-          "icon": "nordlicht",
-          "titel": "Logo = Systemmenü",
-          "text": "Über Nordlicht, Einstellungen, Kontor, Updates, Sperren, Benutzer wechseln, Abmelden, Ruhezustand, Neu starten, Ausschalten."
-        },
-        {
-          "icon": "nordlicht-apps",
-          "titel": "Apps im Dock",
-          "text": "Die neue Apps-Kachel zeigt alle Programme als Raster mit Suche und Kategorien."
-        },
-        {
-          "icon": "system-search",
-          "titel": "⌘ + Leertaste",
-          "text": "Öffnet die App-Übersicht mit Suche: tippen, Enter, fertig."
-        },
-        {
-          "icon": "system-shutdown",
-          "titel": "Mit Rückfrage",
-          "text": "Abmelden, Neu starten und Ausschalten fragen kurz nach und passieren sonst nach 60 Sekunden von selbst."
-        }
-      ]
-    },
-    {
-      "version": "0.8.5",
-      "datum": "Dezember 2026",
-      "titel": "Leuchtsignal",
-      "einleitung": "Ein neuer Anstrich für das ganze System: eigene Designsprache, eigene Icons und Widgets, die du frei platzieren kannst.",
-      "punkte": [
-        {
-          "icon": "nordlicht-looks",
-          "titel": "Designsprache „Leuchtsignal“",
-          "text": "Kräftigere Farben, weiche Tiefe und Glas-Menüs – in allen acht Looks, hell und dunkel."
-        },
-        {
-          "icon": "org.xfce.thunar",
-          "titel": "Eigenes Icon-Pack",
-          "text": "Jede App hat jetzt ein eigenes, gut erkennbares Icon. Ordner tragen die Farbe deines Looks."
-        },
-        {
-          "icon": "nordlicht",
-          "titel": "Neues Logo",
-          "text": "Das Polarlicht-„N“ mit Signalstern – im Panel, im Bootmenü und beim Anmelden."
-        },
-        {
-          "icon": "nordlicht-widgets",
-          "titel": "Widgets frei platzieren",
-          "text": "Ziehen, im Raster einrasten, Größe ändern. Rechtsklick oder das Zahnrad öffnet die Einstellungen."
-        },
-        {
-          "icon": "seahorse",
-          "titel": "Schlüsselbund ab Werk",
-          "text": "WLAN- und App-Passwörter liegen sicher im GNOME-Schlüsselbund und werden beim Anmelden entsperrt."
-        },
-        {
-          "icon": "nordlicht-aktualisieren",
-          "titel": "Updates mit Übersicht",
-          "text": "Dieses Fenster: Fortschritt beim Aktualisieren und danach, was sich geändert hat."
-        },
-        {
-          "icon": "org.xfce.panel",
-          "titel": "Aufgeräumte Menüleiste",
-          "text": "Das verwirrende Fenster-Menü neben dem Logo ist weg; die Dateien-Seitenleiste ist flach und ruhig."
-        }
-      ]
+     "icon": "user-available",
+     "titel": "Mitmachen",
+     "text": "Bildschirmfarben, Lautsprecher links/rechts, Mikrofon, Funktionstasten, Tastatur-Layout und Kamera – mit kurzen Fragen an dich."
     }
-  ]
+   ]
+  },
+  {
+   "version": "0.8.6.3",
+   "datum": "Dezember 2026",
+   "titel": "Claude nutzt den Schlüsselbund",
+   "einleitung": "Kein Hinweis mehr zum Passwortspeicher in der Claude-App.",
+   "punkte": [
+    {
+     "icon": "claude-desktop",
+     "titel": "Claude Desktop mit Schlüsselbund",
+     "text": "Unter XFCE erkannte die App den GNOME-Schlüsselbund nicht von selbst. Nordlicht startet sie jetzt immer mit --password-store=gnome-libsecret – über Launchpad, Dock, Menü und Terminal. SSH-Passwörter, Umgebungsvariablen und Erweiterungs-Geheimnisse liegen damit verschlüsselt."
+    }
+   ]
+  },
+  {
+   "version": "0.8.6.2",
+   "datum": "Dezember 2026",
+   "titel": "Lotse kennt die Uhrzeit",
+   "einleitung": "Der Lotse trennt alte Meldungen von aktuellen – Ab- und Anmelden räumt jetzt sichtbar auf.",
+   "punkte": [
+    {
+     "icon": "nordlicht-lotse",
+     "titel": "Seit der Anmeldung",
+     "text": "Meldungen von vor dem letzten Ab-/Anmelden zeigt der Lotse nur noch als Hinweis – mit Zahl „seit der Anmeldung“ und „seit dem Start“ und dem jüngsten Beispiel."
+    },
+    {
+     "icon": "emblem-synchronizing",
+     "titel": "Aufräumen beim Anmelden",
+     "text": "Sitzungsdienste (Portal, Mitteilungen, bamf), die beim Abmelden mit der alten Anzeige ausgingen, stehen nicht mehr als „fehlgeschlagen“ da."
+    },
+    {
+     "icon": "dialog-information",
+     "titel": "Genauere Namen",
+     "text": "„xfce4-notifyd“ statt „xfce4“ – und die Schlüsselbund-Meldung beim Anmelden gilt als bekannt und harmlos."
+    }
+   ]
+  },
+  {
+   "version": "0.8.6.1",
+   "datum": "Dezember 2026",
+   "titel": "Ruhigeres Protokoll, härterer Kernel",
+   "einleitung": "Die ersten Lotse-Berichte ausgewertet: weniger Fehlalarm, ein paar echte Verbesserungen.",
+   "punkte": [
+    {
+     "icon": "nordlicht-lotse",
+     "titel": "Lotse unterscheidet besser",
+     "text": "Bekannte, harmlose Treiber- und Debian-Meldungen werden als ein Hinweis mit Erklärung gezeigt. Der Rechnername „nordlicht-…“ macht keine Meldung mehr fälschlich zur Nordlicht-Meldung."
+    },
+    {
+     "icon": "security-high",
+     "titel": "Kernel-Härtung",
+     "text": "Kernel-Adressen, dmesg und ptrace geschützt, keine ICMP-Umleitungen, Absenderprüfung (rp_filter) – wirkt sofort nach dem Update."
+    },
+    {
+     "icon": "nordlicht-apps",
+     "titel": "Dock-Punkte zuverlässiger",
+     "text": "Die Sitzungs-Umgebung wird an systemd weitergegeben, damit bamfdaemon startet (Punkte unter laufenden Apps)."
+    },
+    {
+     "icon": "audio-volume-muted",
+     "titel": "Kein Piepser, keine sudo-Fehler",
+     "text": "Der PC-Lautsprecher-Treiber ist aus, und die Update-Prüfung schreibt auf installierten Systemen keine „a password is required“-Fehler mehr ins Protokoll."
+    }
+   ]
+  },
+  {
+   "version": "0.8.6",
+   "datum": "Dezember 2026",
+   "titel": "Der Lotse ist an Bord",
+   "einleitung": "Ein eingebauter Bug-Bot prüft Nordlicht auf Sicherheit, Fehler und Ungereimtheiten – und schreibt einen Bericht.",
+   "punkte": [
+    {
+     "icon": "nordlicht-lotse",
+     "titel": "Lotse",
+     "text": "Rund 45 Prüfungen in sechs Bereichen: Sicherheit, Fehler, Zuverlässigkeit, Konsistenz, Oberfläche und Bedienung. Offline, ohne Passwort, ändert nichts."
+    },
+    {
+     "icon": "preferences-system-windows",
+     "titel": "Testet die Oberfläche selbst",
+     "text": "Mit Ansage öffnet er Apps, misst Startzeit, Titelleiste, Lage und Lesbarkeit, prüft hell/dunkel und fotografiert alles."
+    },
+    {
+     "icon": "nordlicht-fehler-melden",
+     "titel": "Ein Klick zum Fehlerbericht",
+     "text": "Jeder Fund lässt sich mit „Melden …“ vorausgefüllt (samt Foto) über „Fehler melden“ einreichen – du prüfst und sendest selbst."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.12",
+   "datum": "Dezember 2026",
+   "titel": "Apps-Kachel und Programme – diesmal sicher",
+   "einleitung": "Nordlicht prüft nach jedem Anmelden und jedem Update, ob Apps-Kachel und „Programme“ wirklich angekommen sind.",
+   "punkte": [
+    {
+     "icon": "nordlicht-apps",
+     "titel": "Bis es klappt",
+     "text": "Fehlen Apps-Kachel im Dock oder „Programme“ in Thunar, ergänzt Nordlicht sie – so lange, bis es einmal nachweislich geklappt hat. Wer sie danach selbst entfernt, behält das so."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.11",
+   "datum": "Dezember 2026",
+   "titel": "Nahtlose Fensterleisten",
+   "einleitung": "Zwischen Titelleiste und Fenster schimmert kein Hintergrundbild mehr durch.",
+   "punkte": [
+    {
+     "icon": "preferences-system-windows",
+     "titel": "Leuchtlinie statt Lücke",
+     "text": "Die feine Linie unter der Titelleiste ist jetzt deckend in der Akzentfarbe des Looks – vorher war sie ein Spalt, durch den das Hintergrundbild schien."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.10",
+   "datum": "Dezember 2026",
+   "titel": "Fenster bleiben dran",
+   "einleitung": "Nordlicht passt jetzt auf, dass Fenstermanager, Menüleiste und Dock laufen – auch in virtuellen Maschinen.",
+   "punkte": [
+    {
+     "icon": "preferences-system-windows",
+     "titel": "Titelleisten bleiben",
+     "text": "Fehlt der Fenstermanager (Fenster oben links, ohne rote/gelbe/grüne Knöpfe), startet Nordlicht ihn von selbst neu – nach dem Anmelden und nach Updates."
+    },
+    {
+     "icon": "nordlicht-widgets",
+     "titel": "Kein schwarzer Streifen",
+     "text": "Ohne Transparenz schneiden sich die Widgets auf ihre Karten zu, statt die Menüleiste zu verdecken."
+    },
+    {
+     "icon": "nordlicht-apps",
+     "titel": "Apps-Kachel kommt zurück",
+     "text": "Fehlt die Apps-Kachel im Dock, setzt Nordlicht sie wieder an Platz 2 – Umstellungen gelten jetzt gleich nach dem Update."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.9",
+   "datum": "Dezember 2026",
+   "titel": "Dunkel, einheitlich, startklar",
+   "einleitung": "Ein einheitlicher Look in hell und dunkel, ein Launchpad, das wieder startet, und Hilfe, wenn die Mac-SSD nicht hochfährt.",
+   "punkte": [
+    {
+     "icon": "preferences-desktop-theme",
+     "titel": "Dunkel als Standard",
+     "text": "Fenster, Menüs, Popups und Mitteilungen folgen jetzt alle demselben Modus – hell oder dunkel. Umschalten geht in „Aussehen“."
+    },
+    {
+     "icon": "nordlicht-apps",
+     "titel": "Launchpad startet wieder",
+     "text": "Ein Klick auf eine App schloss das Launchpad, bevor sie starten konnte. Behoben."
+    },
+    {
+     "icon": "folder",
+     "titel": "„Programme“ im Dateimanager",
+     "text": "Wie beim Mac: alle Apps in der Seitenleiste von Thunar, mit Namen und Symbol – Doppelklick startet sie."
+    },
+    {
+     "icon": "drive-harddisk",
+     "titel": "Mac-SSD startet zuverlässiger",
+     "text": "Grafiktreiber (AMD, Intel, Umschaltung) sind schon beim Entsperren an Bord, wie auf dem Stick. Startprotokolle bleiben gespeichert."
+    },
+    {
+     "icon": "network-wireless",
+     "titel": "WLAN auf T2-Macs",
+     "text": "Der Installer holt die WLAN-Firmware gleich aus macOS. Klappt das nicht: Willkommen → WLAN- & Bluetooth-Firmware."
+    },
+    {
+     "icon": "nordlicht-fehler-melden",
+     "titel": "SSD-Protokoll",
+     "text": "Startet die SSD nicht? Vom Stick aus „Willkommen → SSD-Installation startet nicht?“ – liest das Startprotokoll und hängt es an einen Fehlerbericht."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.8",
+   "datum": "Dezember 2026",
+   "titel": "Verpixeln vor dem Melden",
+   "einleitung": "Bildschirmfotos in Fehlerberichten lassen sich jetzt vor dem Senden unkenntlich machen.",
+   "punkte": [
+    {
+     "icon": "nordlicht-fehler-melden",
+     "titel": "Erst prüfen, dann senden",
+     "text": "Nach dem Bildschirmfoto in „Fehler melden“ öffnet sich gleich der Editor mit dem Verpixeln-Werkzeug."
+    },
+    {
+     "icon": "dialog-warning",
+     "titel": "Sicherheitsfrage",
+     "text": "Ist ein Bild noch ungeprüft, fragt Nordlicht vor dem Senden nach – der Bericht ist schließlich öffentlich."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.7",
+   "datum": "Dezember 2026",
+   "titel": "Bildschirmfoto",
+   "einleitung": "Fotos und Videos vom Bildschirm – wie beim Mac, mit Editor wie Greenshot.",
+   "punkte": [
+    {
+     "icon": "nordlicht-foto",
+     "titel": "⇧⌘3, ⇧⌘4, ⇧⌘5",
+     "text": "Ganzer Bildschirm, Bereich mit Lupe oder Fenster per Klick. Das Bild landet unter Bilder/Bildschirmfotos und in der Zwischenablage."
+    },
+    {
+     "icon": "applications-graphics",
+     "titel": "Markieren & beschriften",
+     "text": "Pfeile, Rahmen, Text, Marker, Nummern, Zuschneiden – und Verpixeln für alles, was niemand sehen soll."
+    },
+    {
+     "icon": "media-record",
+     "titel": "Bildschirmaufnahme",
+     "text": "Ganzer Bildschirm oder Bereich als Video (MP4) oder GIF, auf Wunsch mit Ton. Stopp über den roten Punkt oben oder ⇧⌘5."
+    },
+    {
+     "icon": "preferences-desktop-keyboard-shortcuts",
+     "titel": "Druck-Taste wie Greenshot",
+     "text": "Mit externer Tastatur: Druck = Bereich, ⌥+Druck = Fenster, Strg+Druck = Bildschirm – jeweils direkt im Editor."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.6",
+   "datum": "Dezember 2026",
+   "titel": "Fehler melden",
+   "einleitung": "Etwas klappt nicht? Jetzt mit zwei Klicks melden – direkt aus Nordlicht.",
+   "punkte": [
+    {
+     "icon": "nordlicht-fehler-melden",
+     "titel": "Fehler melden",
+     "text": "Im Systemmenü oben links: kurz beschreiben, Nordlicht hängt Systeminfos an und bereitet den Bericht auf GitHub vor."
+    },
+    {
+     "icon": "dialog-password",
+     "titel": "Privates bleibt privat",
+     "text": "Benutzer- und Rechnername, WLAN-Namen und Adressen werden vor dem Senden unkenntlich gemacht. Die Vorschau zeigt alles."
+    },
+    {
+     "icon": "camera-photo",
+     "titel": "Mit Bildschirmfoto",
+     "text": "Ein Klick nimmt den Bildschirm auf – das Bild landet im Bericht-Ordner zum Anhängen."
+    },
+    {
+     "icon": "nordlicht-aktualisieren",
+     "titel": "Auch nach Updates",
+     "text": "Klappt ein Update nicht, meldest du es mit einem Klick – samt Update-Protokoll."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.5",
+   "datum": "Dezember 2026",
+   "titel": "Fehlerjagd",
+   "einleitung": "Gemeldete Fehler behoben – vor allem für die Installation auf der SSD.",
+   "punkte": [
+    {
+     "icon": "dialog-password",
+     "titel": "Tastatur bei der Passwortabfrage",
+     "text": "Auf T2-Macs wird die interne Tastatur jetzt geladen, bevor Nordlicht nach dem Passwort für die verschlüsselte SSD fragt."
+    },
+    {
+     "icon": "nordlicht",
+     "titel": "Dunkle Menüs aus der Menüleiste",
+     "text": "Systemmenü, Lautstärke, Netzwerk und Bluetooth passen jetzt zur dunklen Menüleiste – keine weißen Menüs mit blasser Schrift mehr."
+    },
+    {
+     "icon": "nordlicht-apps",
+     "titel": "Apps-Kachel kommt sicher ins Dock",
+     "text": "Fehlte die Apps-Kachel nach einem Update, wird sie jetzt nachgetragen."
+    },
+    {
+     "icon": "preferences-desktop-display",
+     "titel": "Ruhige Menüleiste nach Updates",
+     "text": "Kein Fehler „Leiste konnte nicht neu gestartet werden“ mehr beim Anmelden. Auswahllisten wie die Auflösung zeigen keine leere Fläche mehr."
+    },
+    {
+     "icon": "system-lock-screen",
+     "titel": "Aufgeräumter Anmeldebildschirm",
+     "text": "Kein Rechnername und kein „de_DE.utf8“ mehr in der Leiste oben."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.4",
+   "datum": "Dezember 2026",
+   "titel": "Aufgeräumt & abgesichert",
+   "einleitung": "Neue Fenster im Nordlicht-Stil und eine strengere Firewall.",
+   "punkte": [
+    {
+     "icon": "nordlicht-willkommen",
+     "titel": "Neue Fenster",
+     "text": "Willkommen, Kontor, Looks, Widgets und Bildschirm sehen jetzt aus wie der Rest des Systems – mit Karten, Schaltern und Suche. Sie passen auch auf kleine Bildschirme."
+    },
+    {
+     "icon": "network-wireless",
+     "titel": "Heimnetz statt offener Ports",
+     "text": "LocalSend und Syncthing sind nur noch im eigenen Netz erreichbar – und nur, wenn du das Netz als „Zuhause“ markierst und die App installiert ist. Einstellen unter „Heimnetz“."
+    },
+    {
+     "icon": "dialog-password",
+     "titel": "Admin immer mit Passwort",
+     "text": "„Ohne Passwort anmelden“ startet jetzt nur noch automatisch – für Admin-Aufgaben fragt Nordlicht immer nach deinem Passwort. Offene Live-Sticks bekommen einen Hinweis im Willkommen-Fenster."
+    },
+    {
+     "icon": "user-desktop",
+     "titel": "Klare Schreibtisch-Symbole",
+     "text": "Die Beschriftungen unter den Symbolen haben keine Kästen mehr, sondern einen leichten Schatten."
+    },
+    {
+     "icon": "nordlicht-looks",
+     "titel": "Neue Look-Vorschauen",
+     "text": "Alle Looks zeigen jetzt echte Bilder vom aktuellen Design – auch „Hanse dunkel“."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.3",
+   "datum": "Dezember 2026",
+   "titel": "Feinschliff",
+   "einleitung": "Pflege-Update: kleine Fehler behoben, Fenster laufen ruhiger.",
+   "punkte": [
+    {
+     "icon": "gnome-weather",
+     "titel": "Wetter-Widget repariert",
+     "text": "Der falsche Strich quer durchs Wettersymbol ist weg (auch bei Feiertagspunkten im Kalender)."
+    },
+    {
+     "icon": "org.xfce.xfwm4",
+     "titel": "Scharfe Fensterknöpfe",
+     "text": "Die Ampel-Knöpfe sind jetzt pixelgenau gezeichnet – ohne ausgefransten Rand."
+    },
+    {
+     "icon": "preferences-desktop-display",
+     "titel": "Ruhigeres Verschieben",
+     "text": "Fenster ruckeln beim Ziehen weniger (Bildsynchronisation über GLX, TearFree auf Radeon-Grafik)."
+    },
+    {
+     "icon": "nordlicht",
+     "titel": "Moin Linux",
+     "text": "Neue Tagline im Bootmenü und unter „Über Nordlicht“."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.2",
+   "datum": "Dezember 2026",
+   "titel": "Launchpad",
+   "einleitung": "Alle Programme auf einen Blick – über dem verschwommenen Desktop, mit Suche und Kategorien.",
+   "punkte": [
+    {
+     "icon": "nordlicht-apps",
+     "titel": "Nordlicht-Launchpad",
+     "text": "Apps-Kachel im Dock oder ⌘ + Leertaste: alle Programme als großes Raster."
+    },
+    {
+     "icon": "system-search",
+     "titel": "Sofort suchen",
+     "text": "Einfach lostippen – Enter startet den besten Treffer, Esc schließt."
+    },
+    {
+     "icon": "applications-other",
+     "titel": "Kategorien",
+     "text": "Internet, Büro, Grafik, Medien, Entwicklung, Einstellungen, System – ein Klick filtert."
+    },
+    {
+     "icon": "plank",
+     "titel": "Im Dock behalten",
+     "text": "Rechtsklick auf eine App legt sie dauerhaft ins Dock."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5.1",
+   "datum": "Dezember 2026",
+   "titel": "Systemmenü",
+   "einleitung": "Oben links gibt es jetzt nur noch das Systemmenü – wie das Apfel-Menü beim Mac. Programme findest du im Dock.",
+   "punkte": [
+    {
+     "icon": "nordlicht",
+     "titel": "Logo = Systemmenü",
+     "text": "Über Nordlicht, Einstellungen, Kontor, Updates, Sperren, Benutzer wechseln, Abmelden, Ruhezustand, Neu starten, Ausschalten."
+    },
+    {
+     "icon": "nordlicht-apps",
+     "titel": "Apps im Dock",
+     "text": "Die neue Apps-Kachel zeigt alle Programme als Raster mit Suche und Kategorien."
+    },
+    {
+     "icon": "system-search",
+     "titel": "⌘ + Leertaste",
+     "text": "Öffnet die App-Übersicht mit Suche: tippen, Enter, fertig."
+    },
+    {
+     "icon": "system-shutdown",
+     "titel": "Mit Rückfrage",
+     "text": "Abmelden, Neu starten und Ausschalten fragen kurz nach und passieren sonst nach 60 Sekunden von selbst."
+    }
+   ]
+  },
+  {
+   "version": "0.8.5",
+   "datum": "Dezember 2026",
+   "titel": "Leuchtsignal",
+   "einleitung": "Ein neuer Anstrich für das ganze System: eigene Designsprache, eigene Icons und Widgets, die du frei platzieren kannst.",
+   "punkte": [
+    {
+     "icon": "nordlicht-looks",
+     "titel": "Designsprache „Leuchtsignal“",
+     "text": "Kräftigere Farben, weiche Tiefe und Glas-Menüs – in allen acht Looks, hell und dunkel."
+    },
+    {
+     "icon": "org.xfce.thunar",
+     "titel": "Eigenes Icon-Pack",
+     "text": "Jede App hat jetzt ein eigenes, gut erkennbares Icon. Ordner tragen die Farbe deines Looks."
+    },
+    {
+     "icon": "nordlicht",
+     "titel": "Neues Logo",
+     "text": "Das Polarlicht-„N“ mit Signalstern – im Panel, im Bootmenü und beim Anmelden."
+    },
+    {
+     "icon": "nordlicht-widgets",
+     "titel": "Widgets frei platzieren",
+     "text": "Ziehen, im Raster einrasten, Größe ändern. Rechtsklick oder das Zahnrad öffnet die Einstellungen."
+    },
+    {
+     "icon": "seahorse",
+     "titel": "Schlüsselbund ab Werk",
+     "text": "WLAN- und App-Passwörter liegen sicher im GNOME-Schlüsselbund und werden beim Anmelden entsperrt."
+    },
+    {
+     "icon": "nordlicht-aktualisieren",
+     "titel": "Updates mit Übersicht",
+     "text": "Dieses Fenster: Fortschritt beim Aktualisieren und danach, was sich geändert hat."
+    },
+    {
+     "icon": "org.xfce.panel",
+     "titel": "Aufgeräumte Menüleiste",
+     "text": "Das verwirrende Fenster-Menü neben dem Logo ist weg; die Dateien-Seitenleiste ist flach und ruhig."
+    }
+   ]
+  }
+ ]
 }

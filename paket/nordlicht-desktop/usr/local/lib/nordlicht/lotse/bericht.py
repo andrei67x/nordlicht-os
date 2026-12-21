@@ -131,7 +131,7 @@ body{{font-family:Inter,system-ui,sans-serif;background:#0d1b2a;color:#e8eef4;ma
 main{{max-width:980px;margin:auto}} h1{{font-family:"Space Grotesk",Inter,sans-serif;margin:0 0 4px}}
 .info{{opacity:.7;font-size:14px}} h2{{margin-top:34px;border-bottom:1px solid #ffffff22;padding-bottom:6px}}
 h2 small{{opacity:.55;font-size:14px}}
-.kats{{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin:22px 0}}
+.kats{{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0}}
 .kat{{border-radius:14px;padding:12px;background:#ffffff0d;display:flex;flex-direction:column;gap:4px}}
 .kat span{{font-size:22px;font-weight:700}} .kat.rot{{box-shadow:inset 0 0 0 2px #e5484d}}
 .kat.gelb{{box-shadow:inset 0 0 0 2px #e8b528}} .kat.gruen{{box-shadow:inset 0 0 0 2px #2fb57c}}
