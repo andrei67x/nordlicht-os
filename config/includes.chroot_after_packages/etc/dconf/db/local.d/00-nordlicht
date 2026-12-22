@@ -2,7 +2,7 @@
 [net/launchpad/plank/docks/dock1]
 position='bottom'
 alignment='center'
-theme='Nordlicht-Hanse'
+theme='Nordlicht-Kai-Dunkel'
 icon-size=44
 zoom-enabled=true
 zoom-percent=140

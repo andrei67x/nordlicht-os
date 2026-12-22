@@ -1,9 +1,0 @@
-<ellipse cx="64" cy="117" rx="46" ry="6" fill="url(#ga-bs{{m}})"/>
-<rect x="16" y="16" width="86" height="96" rx="6" fill="url(#ga-pap{{m}})"/>
-<rect x="26" y="28" width="66" height="10" rx="3" fill="#2a3340"/>
-<rect x="26" y="46" width="30" height="26" rx="3" fill="url(#ga-aqua{{m}})"/>
-<path d="M62 48h30M62 56h30M62 64h24M26 82h66M26 90h66M26 98h44" stroke="#9aa8b8" stroke-width="3" stroke-linecap="round"/>
-<circle cx="98" cy="24" r="20" fill="url(#ga-rot{{m}})"/>
-<text x="98" y="29" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">NEU</text>
-<ellipse cx="96" cy="15" rx="12" ry="5" fill="#fff" opacity=".45"/>
-<path d="M20 16.5h60" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

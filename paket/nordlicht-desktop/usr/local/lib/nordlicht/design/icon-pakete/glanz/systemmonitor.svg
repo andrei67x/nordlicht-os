@@ -1,8 +1,0 @@
-<ellipse cx="64" cy="117" rx="40" ry="6" fill="url(#ga-bs{{m}})"/>
-<path d="M54 94h20l6 18H48z" fill="url(#ga-alu{{m}})"/><ellipse cx="64" cy="112" rx="26" ry="4" fill="url(#ga-alu{{m}})"/>
-<rect x="8" y="14" width="112" height="82" rx="10" fill="url(#ga-alu{{m}})"/>
-<rect x="15" y="21" width="98" height="64" rx="4" fill="url(#ga-sch{{m}})"/>
-<path d="M15 41h98M15 61h98M47 21v64M80 21v64" stroke="{{c.schT}}" stroke-opacity=".15"/>
-<path d="M18 70l14-8 10 6 12-22 12 28 12-18 10 6 12-14 10 4" stroke="{{c.led}}" stroke-width="4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M15 21h98v20q-50-6-98 18z" fill="#fff" opacity=".1"/>
-<path d="M18 14.5h92" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

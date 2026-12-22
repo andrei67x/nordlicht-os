@@ -10,7 +10,7 @@ wm_neu=0
 vm=0; systemd-detect-virt -q --vm 2>/dev/null && vm=1
 
 # --- Einmalig nach dem Update auf 0.8.5: Look neu anwenden ---
-# (Designsprache „Leuchtsignal“, eigenes Icon-Pack, Fensterleisten, Dock; eigenes Hintergrundbild bleibt)
+# (damalige Designsprache, eigenes Icon-Pack, Fensterleisten, Dock; eigenes Hintergrundbild bleibt)
 if [[ ! -f "$STATE/design-085" && -s "$STATE/look" ]]; then
   touch "$STATE/design-085"
   (sleep 4; NL_OHNE_HINTERGRUND=1 nordlicht-look --anwenden "$(cat "$STATE/look")" >/dev/null 2>&1) &
@@ -193,6 +193,21 @@ if [[ ! -f "$STATE/leiste-08511" ]]; then
     sleep 1
     xfconf-query -c xfwm4 -p /general/theme -s "$t" 2>/dev/null
   fi
+fi
+
+# --- Einmalig (0.9.0): Designsprachen Kai und Seezeichen ersetzen alle früheren Looks ---
+# Früherer Look -> Kai bzw. Seezeichen (siehe nordlicht-look, neue_id). Das Hintergrundbild wird nur
+# getauscht, wenn es eines der früheren Nordlicht-Bilder war (die gibt es nicht mehr) – eigene bleiben.
+if [[ ! -f "$STATE/design-090" ]]; then
+  touch "$STATE/design-090"
+  rm -f "$STATE/icon-stil"
+  mon="$(xrandr --listmonitors 2>/dev/null | awk 'NR==2 {print $NF}')"
+  bild="$(xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor${mon}/workspace0/last-image" 2>/dev/null)"
+  ohne=""
+  if [[ -n "$bild" && -f "$bild" && "$bild" != /usr/share/backgrounds/nordlicht/* && "$bild" != /usr/share/nordlicht/themes/* ]]; then
+    ohne=1
+  fi
+  (sleep 4; NL_OHNE_HINTERGRUND="$ohne" nordlicht-look --anwenden "$(cat "$STATE/look" 2>/dev/null)" >/dev/null 2>&1) &
 fi
 
 # Apps-Kachel im Dock und „Programme“ in Thunar: prüft sitzung-pruefen (bis es einmal geklappt hat)

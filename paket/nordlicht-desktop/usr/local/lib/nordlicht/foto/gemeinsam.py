@@ -32,7 +32,7 @@ STANDARD = {
     "zeiger": True,
     "letzter_bereich": None,
 }
-AKZENT = (0.31, 0.61, 0.88)      # Leuchtsignal-Blau für Rahmen und Griffe
+AKZENT = (0.11, 0.44, 0.85)      # Elbblau (Kai) für Rahmen und Griffe
 LAUF = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
 AUFNAHME_STATUS = LAUF / "nordlicht-aufnahme.json"
 

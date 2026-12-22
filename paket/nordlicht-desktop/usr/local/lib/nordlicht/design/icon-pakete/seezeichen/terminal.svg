@@ -1,0 +1,5 @@
+<rect x="10" y="14" width="108" height="100" rx="24" fill="url(#ub-na{{m}})"/>
+<rect x="10" y="14" width="108" height="100" rx="24" fill="url(#ub-gl{{m}})"/>
+<path d="M34 48l18 16-18 16" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M60 82h28" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+<path d="M30 14.5h68" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" stroke-linecap="round"/>

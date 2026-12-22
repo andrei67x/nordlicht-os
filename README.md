@@ -11,7 +11,7 @@ du beim Start, welches System hochfährt.
 |---|---|
 | **Basis** | Debian 13 (stable), ohne „Recommends“, also nur das Nötigste |
 | **Kernel** | t2linux-Kernel (LTS), läuft auf T2-Macs (2018–2020) **und** älteren Intel-Macs (2012–2017) |
-| **Oberfläche** | XFCE 4.20 im Hanse-Look: eigenes Theme „Nordlicht-Hanse“ (Elbblau & Nachtblau), Plank-Dock, eigenes Icon-Pack „Leuchtsignal“, Inter-Schrift, Fenster-Buttons links |
+| **Oberfläche** | XFCE 4.20 mit zwei eigenen Designsprachen: **Kai** (nah an Debian) und **Seezeichen** (nah an Ubuntu), je hell und dunkel – mit eigenem Icon-Pack, Plank-Dock und eigenen Hintergründen |
 | **Apps** | Das **Kontor** bietet bei der ersten Anmeldung über 50 Open-Source-Apps zur Auswahl an, dazu optional **Claude** |
 | **Größe** | ca. 1 GB ISO, startet ab 2 GB RAM, flüssig ab 4 GB |
 | **WLAN** | Broadcom-`wl` fest eingebaut (MacBook Air 2013–2017, MacBook Pro 2012–2015). T2-Macs: Firmware per Willkommen-Fenster |
@@ -298,101 +298,62 @@ in der `linux`-Zeile `quiet` löschen und mit **F10** starten – dann sieht man
 **Wieder entfernen:** In macOS im Festplattendienstprogramm die drei Partitionen *Nordlicht EFI*,
 *Nordlicht Boot* und *Nordlicht* löschen (−) und den Platz macOS zuschlagen.
 
-## Hanseatischer Look
+## Designsprachen: Kai & Seezeichen
+
+Nordlicht hat zwei Designsprachen. Jede bringt alles mit, was zusammengehört: Fenster-Theme, Fensterleisten,
+Icon-Pack, Schrift, Menüleiste, Dock, Mitteilungen, Widgets, Hintergrund und Terminalfarben – jeweils **hell und
+dunkel**. Umschalten jederzeit unter **Nordlicht Looks** (Apps-Kachel im Dock oder Willkommen-Fenster).
+
+| | ⚓ **Kai** *(Standard)* | 🚩 **Seezeichen** |
+|---|---|---|
+| **Idee** | Ruhig und ehrlich wie die Kaikante am Morgen – nah an Debian/GNOME | Klare Zeichen im Fahrwasser – nah an Ubuntu |
+| **Formen** | Alles steht frontal auf seiner **Kaikante** (dunklere Unterkante) – die einzige Tiefe. Radien 8/10 | **Formcode:** Kreis = Aktion, Kachel = Werkzeug, freie Form = Ort/Gerät. Pillen-Knöpfe, Radien 12/16 |
+| **Farben** | Elbblau, Schiefer, Sand, Grün, Klinker | Hafenorange, Elbblau, Nachtblau, Steuerbordgrün, Türkis – **Farbcode** je Bereich |
+| **Schrift** | IBM Plex Sans | Rubik |
+| **Fensterknöpfe** | rechts, flache runde Knöpfe | links, als Seezeichen: Backbordrot, Gelb, Steuerbordgrün |
+| **Dock** | fest, mit Kante | Glas, schwebend |
+| **Hintergrund** | Containerkai am Morgen bzw. bei Nacht | Fahrwasser mit Tonnen und Leuchtturm bei Sonnenuntergang bzw. Nacht |
+
+**Hell, dunkel oder automatisch:** Standard ist dunkel. „Automatisch“ wechselt abends zu dunkel und morgens zu hell
+(Sonnenzeiten aus dem Wetter-Widget). Menüs, Popups, Mitteilungen und Widgets folgen immer dem Modus der Fenster.
+
+**Icons:** Eigene Motive gibt es für die Nordlicht-Werkzeuge und allgemeine Aufgaben (Dateien, Ordner mit Emblem,
+Terminal, Editor, Einstellungen, Laufwerke, Papierkorb …), je Sprache in einer Tag- und Nachtfassung.
+**Apps mit eigener Marke behalten ihr Original-Icon** (Firefox, LibreOffice, Claude …) – nichts wird übermalt oder
+in Kacheln gesperrt. Dafür reiht `Nordlicht-Originale` (die apps-Ordner von hicolor) die Original-Icons vor Papirus
+ein; Status-Symbole der Menüleiste kommen weiter von Papirus.
+
+**Frühere Looks** (Hanse, Speicherstadt, Ostsee, Hafen, Sorbet, Polarnacht, Arc Klassik) und die Icon-Stile gibt es seit
+0.9.0 nicht mehr. Beim ersten Anmelden nach dem Update wechselt Nordlicht von selbst: ruhige, blaue Looks zu Kai,
+kräftige und warme zu Seezeichen. Ein eigenes Hintergrundbild bleibt dabei erhalten.
+
+Im Terminal: `nordlicht-look --liste`, `--anwenden kai|seezeichen`, `--modus hell|dunkel|auto`,
+`--speichern "Mein Look"`, `--importieren datei.look`, `--exportieren kai ~/kai.look`.
+
+**Eigene Looks:** Erst alles nach Geschmack einstellen, dann im Look-Wechsler „Aktuellen speichern …“ – das legt
+`~/.local/share/nordlicht/looks/<name>.look` an. Eine `.look`-Datei ist eine simple Textdatei (wird nur gelesen, nicht
+ausgeführt), das Format steht in `usr/share/nordlicht/looks/LIESMICH`.
+
+**So ist es gebaut** (alles beim Paketbau, `paket/build-deb.sh`):
+
+| Teil | Datei |
+|---|---|
+| Farbrollen je Look, Formen je Sprache | `usr/share/nordlicht/designsprache/rollen.json` |
+| GTK-Grundlage aus Arc (GPL-3.0) umgefärbt | `usr/local/lib/nordlicht/themes/theme-gen.py` + `usr/share/nordlicht/themes/<look>/preset.json` |
+| Sprache: GTK 3/4, Fensterleisten (1×/1,5×/2×), Dock, Mitteilungen | `usr/local/lib/nordlicht/design/sprachen-gen.py` |
+| Icon-Packs `Nordlicht-Kai`, `-Kai-Dunkel`, `-Seezeichen`, `-Seezeichen-Dunkel` | `usr/local/lib/nordlicht/design/icon-pakete.py` + SVG-Vorlagen in `design/icon-pakete/<sprache>/` |
+| Hintergründe (im Code gezeichnet, pycairo) | `paket/quellen/tapeten-gen.py` → `usr/share/backgrounds/nordlicht/` |
+
+Ein neues Icon-Motiv ist eine SVG-Vorlage plus eine Zeile in `NAMEN`; `icon-pakete.py --vorschau bild.svg` zeigt alle
+Motive auf einen Blick. Die Motive sind auf dem Design-Canvas „Nordlicht Designsprachen – Kai & Seezeichen“ entstanden.
 
 | | |
 |---|---|
-| **Farben** | Elbblau `#1f5f99` (Akzent), Nachtblau `#122b45` (Menüleiste & Fensterleisten), Signalrot `#c8102e` (Logo) |
-| **Theme** | „Nordlicht-Hanse“ und drei weitere Varianten werden beim Build aus Arc (GPL-3.0) erzeugt, siehe `paket/nordlicht-desktop/usr/local/lib/nordlicht/hanse-theme.py`. Neue Farbvariante = eine Zeile in `VARIANTEN` |
-| **Hintergründe** | „Elbnacht“, „Nordlicht“, „Speicherstadt“ (Abendrot) und „Ostsee“ (Strand & Dünen). Wechseln per Look oder Rechtsklick auf den Desktop |
-| **Logo** | Leuchtendes Polarlicht-„N“ mit Signalstern auf Nachthimmel-Kachel (`nordlicht.svg`, erzeugt von `design/icons-gen.py`) |
+| **Logo** | Leuchtendes Polarlicht-„N“ (`usr/share/icons/hicolor/scalable/apps/nordlicht.svg`) – gilt in beiden Sprachen |
 | **Sprache** | „Moin!“ statt „Hallo“, Arbeitsflächen „Hafen“ & „Deck“, im Terminal ein norddeutscher Spruch (`nordlicht-schnack`) |
 
-### 🎨 Nordlicht Looks – Theme-Presets
-
-Ein **Look** schaltet mit einem Klick alles zusammen um: Fenster-Theme, Fensterleisten, Icons, Schrift, Menüleiste, Dock, Hintergrund, Terminalfarben und Hell/Dunkel für GTK4-Apps (z.B. App-Store).
-Öffnen: Apps-Kachel im Dock → **Nordlicht Looks**, oder im Willkommen-Fenster „🎨 Look wechseln“.
-
-**Standard ist dunkel.** Menüs, Popups und Mitteilungen folgen immer dem Modus der Fenster – hell oder dunkel, nie gemischt.
-
-| Look | Stil |
-|---|---|
-| ⚓ **Hanse** *(Standard)* | Elbblau & Nachtblau, „Elbnacht“-Hintergrund – Fenster hell, dunkel oder automatisch (abends dunkel) |
-| 🧱 **Speicherstadt** | Backsteinrot, Abendrot über den Speichern |
-| 🏖️ **Ostsee** | Hell: Sand, Strandhafer, Ostsee-Türkis |
-| 🏮 **Hafen** | Marineblau, Backstein, Kupfergrün & Messing, IBM Plex Sans, eckige Formen |
-| 🍧 **Sorbet** | Pastell: Creme, runde Pillen-Buttons, Clay als Akzent |
-| 🌠 **Polarnacht** | Dunkel: Nachthimmel, Polarlicht, Violett, Glas-Dock |
-| 🔹 **Arc Klassik** | Das originale Arc, neutral |
-| 🍏 **WhiteSur** | erscheint automatisch mit dem Extra `whitesur` |
-
-**Eigene Presets:**
-- **Aktuellen Look speichern:** Erst alles nach Geschmack einstellen (z.B. in den XFCE-Einstellungen), dann im Look-Wechsler „Aktuellen speichern …“. Das legt `~/.local/share/nordlicht/looks/<name>.look` an.
-- **Importieren:** Eine `.look`-Datei, z.B. von Freunden, per „Importieren …“ übernehmen. Ist das zugehörige Theme noch nicht installiert, erscheint der Look, sobald es da ist (Themes nach `~/.themes` oder `/usr/share/themes`).
-- **Für alle Sticks:** `.look`-Dateien in `paket/nordlicht-desktop/usr/share/nordlicht/looks/` legen – per Update (GitHub) oder neuem ISO landen sie auf allen Sticks. Das Format ist in der `LIESMICH` daneben beschrieben.
-
-Ein Look ist eine simple Textdatei (wird nur gelesen, nicht ausgeführt):
-
-```ini
-NAME=⭐ Mein Look
-GTK_THEME=Nordlicht-Ostsee
-ICON_THEME=Papirus-Dark
-WALLPAPER=/usr/share/backgrounds/nordlicht/ostsee.jpg
-PANEL_FARBE=#0d1b2a
-PANEL_DUNKEL=true
-DOCK_THEME=Nordlicht-Ostsee
-DUNKEL=true
-```
-
-Im Terminal: `nordlicht-look --liste`, `--anwenden ostsee`, `--modus hell|dunkel|auto`, `--icons werkbank`, `--speichern "Mein Look"`, `--importieren datei.look`, `--exportieren ostsee ~/ostsee.look`.
-Die Befehle aus dem Paket „Nordlicht-Themes“ gehen weiterhin: `nordlicht-theme list`, `nordlicht-theme set hafen`, `nordlicht-theme set standard`.
-
-**Eigenes Theme aus Arc erzeugen** (so sind Hafen, Sorbet und Polarnacht gebaut): Einen Ordner mit `preset.json` unter `paket/nordlicht-desktop/usr/share/nordlicht/themes/<id>/` anlegen, mit Akzentfarbe, Grautönen, Extra-CSS, Terminalpalette und Dock. Dazu eine `.look`-Datei, die auf das Theme zeigt. Der Generator `theme-gen.py` erzeugt beim Paketbau GTK 2/3/4 und xfwm4. Auf einem laufenden System geht das mit `sudo /usr/local/lib/nordlicht/themes/install-themes.sh`.
-Die Quellen der Hintergründe liegen als SVG unter `src/wallpapers/`.
-
-> IBM Plex Sans gibt es in Debian 13 nicht als Paket. Der Build lädt deshalb Version 1.1.0 direkt von IBM (SIL OFL 1.1, per SHA-256 geprüft). Ohne Internet nimmt „Hafen“ automatisch Inter.
-
-### ✨ Designsprache & Icon-Pack „Leuchtsignal“
-
-Lebhaft statt flach: kräftige Akzente mit Verlauf, Glas und Tiefe, ein leuchtender Fokusring und
-Space Grotesk für Überschriften. Alle Looks sprechen nur **Farbrollen** an (Fläche, Karte, Text,
-Akzent, Leiste …, siehe `usr/share/nordlicht/designsprache/rollen.json`). Formen, Schatten und
-Bewegung sind deshalb überall gleich – hell wie dunkel.
-
-| | |
-|---|---|
-| **Fenster** | Radien 8/12/18 px, Knöpfe mit Lichtkante, Hauptaktion als leuchtender Verlauf, Schalter & Regler mit Glow, Menüs & Popover aus Glas |
-| **Fensterleisten** | Ampel-Knöpfe, Leuchtlinie im Akzent, Titel in Space Grotesk – in 1×, 1,5× und 2× für Retina |
-| **Dock & Leiste** | Dock aus getöntem Glas, Menüleiste mit Akzent-Kante |
-| **Icons** | Eigenes Icon-Pack: Squircle-Kacheln mit kräftigem Verlauf, Lichtkante, Leuchthof und farbigem Schatten – darauf für jede App ein eigenes, gegenständliches Motiv (Ordner, Terminal, Umschlag, Zahnrad …), damit man sie sofort erkennt. Ordner tragen die Akzentfarbe des Looks, Dateitypen eine farbige Plakette. Rund 600 Icon-Namen; Symbole der Menüleiste und Seltenes kommen von Papirus |
-| **Anmeldung** | Glas-Karte im Look „Hanse dunkel“ |
-
-Erzeugt wird alles beim Paketbau: `design/leuchtsignal-gen.py` (GTK 3/4, xfwm4, Plank) und
-`design/icons-gen.py` (Icon-Themes `Nordlicht` und `Nordlicht-<Look>`). Alle Motive sind dort im Code
-gezeichnet – keine fremden Vorlagen oder Logos. Ein neues App-Icon ist eine Zeichenfunktion `m_…` plus
-eine Zeile in `APPS`; `icons-gen.py --vorschau bild.svg` zeigt alle Motive auf einen Blick.
-Schrift: Space Grotesk (SIL OFL 1.1).
-
-### 🧭 Icon-Stile: Glanz, Werkbank, Speicherstadt
-
-Neben „Leuchtsignal“ gibt es drei gegenständliche Icon-Stile ohne Kachel – wählbar unter **Looks → Icons**
-oder mit `nordlicht-look --icons glanz|werkbank|speicherstadt|leuchtsignal`. Der Stil gilt unabhängig vom Look.
-
-| Stil | Werkstoffe | Beispiele |
-|---|---|---|
-| **Glanz** | Aluminium, Glas, Aqua-Gel | Glasordner, Alu-Monitor, Gel-Kugel, Lupe als Lotse |
-| **Werkbank** | Stahlblech, Platine, Bakelit, Phosphor | Karteischrank, Oszilloskop, Multimeter, Router-Platine |
-| **Speicherstadt** | Backstein, Grünspan, Elbwasser | Speicher, Container, Fernsehturm, Riesenrad, Litfaßsäule |
-
-- **Tag und Nacht:** Jeder Stil gibt es als Tag- und Nachtfassung (Lichtkante, Lampen und Bildschirme an).
-  Welche gilt, folgt dem Look bzw. dem Hell/Dunkel-Modus – auch bei „Automatisch“.
-- **Original bleibt original:** Nordlicht-Apps und allgemeine Aufgaben (Ordner, Terminal, Editor, Einstellungen,
-  Laufwerke …) bekommen ein Objekt des Stils; Apps mit eigener Marke behalten ihr echtes Icon. Dafür reiht
-  `Nordlicht-Originale` (die apps-Ordner von hicolor) die Original-Icons vor Papirus ein – GTK würde hicolor
-  sonst zuletzt fragen. Status-Symbole der Menüleiste kommen weiter von Papirus.
-- Gebaut von `design/icon-pakete.py`: je Stil `Nordlicht-<Stil>` und `Nordlicht-<Stil>-Nacht` sowie je Look ein
-  schlankes `Nordlicht-<Look>-<Stil>`. Motive liegen als SVG-Vorlagen in `design/icon-pakete/<stil>/` – ein neues
-  Motiv ist eine Datei plus eine Zeile in `NAMEN`. `icon-pakete.py --vorschau bild.svg` zeigt alle auf einen Blick.
+> IBM Plex Sans gibt es in Debian 13 nicht als Paket. Der Build lädt deshalb Version 1.1.0 direkt von IBM (SIL OFL 1.1,
+> per SHA-256 geprüft). Ohne Internet nimmt Kai automatisch Inter. Rubik (SIL OFL 1.1) liegt im Paket bei.
 
 ### 🆕 Updates mit Übersicht
 
@@ -494,7 +455,6 @@ nicht von selbst.
 | `flatpak` | Flatpak + Flathub, also Zugriff auf tausende Apps |
 | `office` | LibreOffice Writer, Calc, Impress auf Deutsch |
 | `entwickler` | git, gcc/make, Python, ssh, rsync, jq, tmux |
-| `whitesur` | Theme & Icons im macOS-Big-Sur-Stil (wird beim Build von GitHub geladen) |
 
 ### Eigenes Modul
 ```bash
@@ -511,9 +471,9 @@ Ein Modul kann außerdem ein `hook.chroot`-Skript (läuft beim Build im System) 
 | Pakete | `config/package-lists/*.list.chroot` |
 | Desktop-Look (Panel, Fenster, Theme) | `config/includes.chroot_after_packages/etc/skel/.config/xfce4/…` |
 | Dock-Inhalt | `…/etc/dconf/db/local.d/00-nordlicht` + `…/etc/skel/.config/plank/dock1/launchers/` |
-| Hintergrundbilder | `paket/nordlicht-desktop/usr/share/backgrounds/nordlicht/` (Standard: `elbnacht.jpg`) |
+| Hintergrundbilder | `paket/nordlicht-desktop/usr/share/backgrounds/nordlicht/` (Standard: `kai-dunkel.jpg`, gezeichnet von `paket/quellen/tapeten-gen.py`) |
 | App-Katalog fürs Kontor | `paket/nordlicht-desktop/usr/share/nordlicht/kontor/katalog.tsv` |
-| Looks & Theme-Farben | `paket/nordlicht-desktop/usr/share/nordlicht/looks/`, `…/themes/`, `…/usr/local/lib/nordlicht/hanse-theme.py` |
+| Looks & Theme-Farben | `paket/nordlicht-desktop/usr/share/nordlicht/looks/`, `…/themes/`, `…/designsprache/rollen.json`, `…/usr/local/lib/nordlicht/design/` |
 | Widgets | `paket/nordlicht-desktop/usr/local/lib/nordlicht/widgets/` |
 | Nordlicht-Fenster (Willkommen, Kontor, Looks, Widgets, Bildschirm) | `paket/nordlicht-desktop/usr/local/lib/nordlicht/ui/` – gemeinsame GTK-Bausteine in `nlui.py` |
 | Einmalige Umstellungen nach Updates | `paket/nordlicht-desktop/usr/local/lib/nordlicht/umstellen.sh` (läuft nur, wenn sich die Paketversion geändert hat) |
@@ -635,12 +595,12 @@ nordlicht-os/
 │   └── includes.chroot_after_packages/    # Systemvorgaben (Panel, Dock, Anmeldung, udev)
 ├── paket/                   # Paket nordlicht-desktop + Update-Paketquelle
 │   ├── nordlicht-desktop/   # Looks, Themes, Widgets, Kontor, Updater, Wallpaper …
-│   ├── build-deb.sh         # baut das .deb (erzeugt dabei die Themes)
+│   ├── build-deb.sh         # baut das .deb (erzeugt dabei Themes, Icon-Packs, Fensterleisten)
+│   ├── quellen/             # Quellen, die nicht ins Paket gehören (tapeten-gen.py zeichnet die Hintergründe)
 │   ├── kernel-pakete.sh     # baut nordlicht-kernel + WLAN-Treiber wl
 │   ├── repo-bauen.sh        # baut die signierte apt-Paketquelle
 │   ├── paketquelle.conf     # Adresse + Fingerprint der Paketquelle
 │   └── nordlicht-archive-keyring.asc      # öffentlicher Signaturschlüssel
-├── src/wallpapers/          # SVG-Quellen der Hintergründe
 ├── extras/                  # optionale Module
 └── .github/workflows/       # ISO bauen (build-iso.yml), Updates veröffentlichen (paket.yml)
 ```
@@ -651,7 +611,7 @@ Nordlicht OS ist **Open Source** unter der [MIT-Lizenz](LICENSE): Build-Skripte,
 im Paket `nordlicht-desktop`, Wallpaper und Doku darfst du frei nutzen, ändern und weitergeben.
 
 Was im fertigen Image steckt, behält seine eigene Lizenz: Debian-Pakete (meist GPL), die aus *arc-theme*
-erzeugten Nordlicht-Themes (GPL-3.0), Papirus-Icons (GPL-3.0), Space Grotesk und IBM Plex (OFL),
+erzeugten Nordlicht-Themes (GPL-3.0), Papirus-Icons (GPL-3.0), IBM Plex und Rubik (OFL),
 der t2linux-Kernel (GPL-2.0). Das Nordlicht-Icon-Pack ist eigenes Werk und steht wie der Rest unter MIT.
 **Nicht** offen ist die Hardware-Firmware (WLAN von Broadcom/Realtek, Intel-Microcode, Sound, die
 T2-WLAN-Firmware aus macOS) – ohne sie gäbe es auf Macs kein WLAN. Details: [LICENSE](LICENSE).

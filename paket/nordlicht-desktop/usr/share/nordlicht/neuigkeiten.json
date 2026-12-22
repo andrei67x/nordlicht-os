@@ -2,35 +2,35 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
-   "version": "0.8.8",
+   "version": "0.9.0",
    "datum": "Dezember 2026",
-   "titel": "Drei neue Icon-Stile",
-   "einleitung": "Icons wechseln wie Looks: Glanz, Werkbank oder Speicherstadt – oder weiter Leuchtsignal. Unter Looks → Icons.",
+   "titel": "Zwei Designsprachen: Kai & Seezeichen",
+   "einleitung": "Nordlicht sieht neu aus. Zwei Designsprachen ersetzen alle früheren Looks – jede mit eigenem Theme, Icon-Pack, Fensterleisten, Dock und Hintergrund, hell und dunkel. Wechseln unter Nordlicht Looks.",
    "punkte": [
     {
      "icon": "nordlicht-looks",
-     "titel": "Glanz",
-     "text": "Aluminium, Glas und Aqua-Gel – Alltagsobjekte wie aus der klassischen Mac-Zeit."
-    },
-    {
-     "icon": "utilities-system-monitor",
-     "titel": "Werkbank",
-     "text": "Stahlblech, Platinen, Bakelit und Phosphor – der Lotse wird zum Multimeter, das Heimnetz zur Router-Platine."
-    },
-    {
-     "icon": "user-home",
-     "titel": "Speicherstadt",
-     "text": "Hamburg zum Anklicken: Speicher, Container, Fernsehturm, Riesenrad, Litfaßsäule und Flaschenpost."
+     "titel": "⚓ Kai",
+     "text": "Ruhig und frontal, nah an Debian: Elbblau auf Sand, IBM Plex Sans, Fensterknöpfe rechts. Einzige Tiefe ist die Kaikante – eine dunklere Unterkante an Knöpfen, Karten und Dock."
     },
     {
      "icon": "preferences-desktop-theme",
-     "titel": "Tag und Nacht",
-     "text": "Jeder Stil hat eine Nachtfassung mit Lichtkante und leuchtenden Lampen – sie folgt dem Hell/Dunkel-Modus des Looks von selbst."
+     "titel": "🚩 Seezeichen",
+     "text": "Klare Zeichen wie im Fahrwasser, nah an Ubuntu: Hafenorange, Pillen-Knöpfe, Rubik, Fensterknöpfe links in Backbordrot, Gelb und Steuerbordgrün."
     },
     {
-     "icon": "folder",
-     "titel": "Original bleibt original",
-     "text": "Apps mit eigener Marke (Browser, Office, Claude …) behalten ihr echtes Icon – nichts wird übermalt oder in Kacheln gesperrt."
+     "icon": "user-home",
+     "titel": "Eigene Icon-Packs",
+     "text": "Ordner mit Emblem, Terminal, Editor, Lotse & Co. in der Sprache des Looks – je in einer Tag- und Nachtfassung. Apps mit eigener Marke wie Firefox behalten ihr Original-Icon."
+    },
+    {
+     "icon": "preferences-desktop-wallpaper",
+     "titel": "Neue Hintergründe",
+     "text": "Containerkai am Morgen und bei Nacht, Fahrwasser mit Tonnen und Leuchtturm bei Sonnenuntergang und Nacht. Bei „Automatisch“ wechseln sie mit der Tageszeit."
+    },
+    {
+     "icon": "system-software-update",
+     "titel": "Wechsel von selbst",
+     "text": "Frühere Looks (Hanse, Hafen, Polarnacht …) wandern beim ersten Anmelden zu Kai oder Seezeichen. Ein eigenes Hintergrundbild bleibt."
     }
    ]
   },

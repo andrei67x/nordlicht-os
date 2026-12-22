@@ -1,8 +1,0 @@
-<ellipse cx="64" cy="118" rx="56" ry="6" fill="url(#hb-bs{{m}})"/>
-<rect x="92" y="28" width="22" height="36" rx="2" fill="{{c.we}}"/>
-<rect x="96" y="34" width="14" height="6" fill="{{c.fenster}}"/><rect x="100" y="16" width="6" height="14" fill="url(#hb-be{{m}})"/>
-<rect x="24" y="52" width="20" height="12" rx="1" fill="#c9453a"/><rect x="46" y="52" width="20" height="12" rx="1" fill="#1f5f99"/><rect x="68" y="52" width="20" height="12" rx="1" fill="#e0a63a"/><rect x="24" y="40" width="20" height="12" rx="1" fill="#3f8f6a"/><rect x="46" y="40" width="20" height="12" rx="1" fill="#e0a63a"/><rect x="68" y="40" width="20" height="12" rx="1" fill="#c9453a"/><rect x="46" y="28" width="20" height="12" rx="1" fill="#1f5f99"/>
-<path d="M6 64h116l-12 30H18z" fill="{{c.st}}"/>
-<path d="M12 78h104" stroke="{{c.rot}}" stroke-width="5"/>
-<rect x="6" y="108" width="116" height="9" rx="4.5" fill="url(#hb-wa{{m}})"/>
-<path d="M24 28.5h86" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

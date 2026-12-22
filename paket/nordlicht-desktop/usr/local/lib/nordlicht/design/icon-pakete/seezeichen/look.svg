@@ -1,0 +1,5 @@
+<circle cx="64" cy="64" r="54" fill="url(#ub-li{{m}})"/>
+<circle cx="64" cy="64" r="54" fill="url(#ub-gl{{m}})"/>
+<path d="M64 30c20 0 34 12 34 26 0 9-6 13-14 13-6 0-9 5-6 10 3 6-3 11-14 11-20 0-34-13-34-30s14-30 34-30z" fill="#fff"/>
+<circle cx="48" cy="54" r="6" fill="#e95420"/><circle cx="64" cy="44" r="6" fill="#f6c42d"/><circle cx="80" cy="50" r="6" fill="#2f86e0"/><circle cx="48" cy="72" r="6" fill="#2fb36b"/>
+<path d="M30 24a54 54 0 0 1 68 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

@@ -1,218 +1,129 @@
 {
-  "_info": "Nordlicht-Designsprache „Leuchtsignal“: Farbrollen je Look. Themes, Icons und Widgets lesen nur diese Rollen. akzent_hell = Leuchtfarbe (Fokus, Glanz, Widgets auf dunklem Grund). tapete_hell = heller Hintergrund (Desktop-Beschriftung dunkel statt weiß).",
-  "looks": {
-    "hanse": {
-      "theme": "Nordlicht-Hanse",
-      "modus": "hell",
-      "flaeche": "#f4f7fa",
-      "karte": "#ffffff",
-      "text": "#122b45",
-      "leise": "#4d6177",
-      "linie": "#d5dee8",
-      "akzent": "#1f5f99",
-      "akzent_hell": "#4f9be0",
-      "auf_akzent": "#ffffff",
-      "leiste": "#122b45",
-      "leiste_text": "#e6eef7",
-      "leiste_dunkel": true,
-      "papirus": "Papirus",
-      "tapete_hell": false
-    },
-    "hanse-dunkel": {
-      "theme": "Nordlicht-Hanse-Dunkel",
-      "modus": "dunkel",
-      "flaeche": "#0e1d2e",
-      "karte": "#152a40",
-      "text": "#e6eef7",
-      "leise": "#9fb3c8",
-      "linie": "#24405e",
-      "akzent": "#3a86c8",
-      "akzent_hell": "#5aa6ea",
-      "auf_akzent": "#ffffff",
-      "leiste": "#0a1726",
-      "leiste_text": "#e6eef7",
-      "leiste_dunkel": true,
-      "papirus": "Papirus-Dark",
-      "tapete_hell": false
-    },
-    "speicherstadt": {
-      "theme": "Nordlicht-Speicherstadt",
-      "modus": "hell",
-      "flaeche": "#f8f3ef",
-      "karte": "#ffffff",
-      "text": "#2e1a16",
-      "leise": "#6e5550",
-      "linie": "#eadfd8",
-      "akzent": "#a63a2b",
-      "akzent_hell": "#f08a68",
-      "auf_akzent": "#ffffff",
-      "leiste": "#4a2620",
-      "leiste_text": "#f8ebe5",
-      "leiste_dunkel": true,
-      "papirus": "Papirus",
-      "tapete_hell": false
-    },
-    "ostsee": {
-      "theme": "Nordlicht-Ostsee",
-      "modus": "hell",
-      "flaeche": "#f7f4ee",
-      "karte": "#ffffff",
-      "text": "#15353a",
-      "leise": "#50686b",
-      "linie": "#e3ddd0",
-      "akzent": "#1b7f8c",
-      "akzent_hell": "#2fb4c4",
-      "auf_akzent": "#ffffff",
-      "leiste": "#f4f1ea",
-      "leiste_text": "#15353a",
-      "leiste_dunkel": false,
-      "papirus": "Papirus-Light",
-      "tapete_hell": true
-    },
-    "hafen": {
-      "theme": "Nordlicht-Hafen",
-      "modus": "hell",
-      "flaeche": "#eef1f3",
-      "karte": "#ffffff",
-      "text": "#1b2b3a",
-      "leise": "#4a5866",
-      "linie": "#d3dbe2",
-      "akzent": "#9c3b2a",
-      "akzent_hell": "#c9a227",
-      "auf_akzent": "#ffffff",
-      "leiste": "#0f2a44",
-      "leiste_text": "#eef1f3",
-      "leiste_dunkel": true,
-      "papirus": "Papirus",
-      "tapete_hell": false
-    },
-    "sorbet": {
-      "theme": "Nordlicht-Sorbet",
-      "modus": "hell",
-      "flaeche": "#fbf8f3",
-      "karte": "#ffffff",
-      "text": "#2a2622",
-      "leise": "#6b635b",
-      "linie": "#e9e3da",
-      "akzent": "#b04f2c",
-      "akzent_hell": "#f0855e",
-      "auf_akzent": "#ffffff",
-      "leiste": "#f3ece2",
-      "leiste_text": "#2a2622",
-      "leiste_dunkel": false,
-      "papirus": "Papirus-Light",
-      "tapete_hell": true
-    },
-    "polarnacht": {
-      "theme": "Nordlicht-Polarnacht",
-      "modus": "dunkel",
-      "flaeche": "#0e1422",
-      "karte": "#141c2e",
-      "text": "#e6f0ff",
-      "leise": "#9fb0c8",
-      "linie": "#26324a",
-      "akzent": "#6c4ff0",
-      "akzent_hell": "#8f7bff",
-      "auf_akzent": "#ffffff",
-      "leiste": "#0a0f1c",
-      "leiste_text": "#e6f0ff",
-      "leiste_dunkel": true,
-      "papirus": "Papirus-Dark",
-      "tapete_hell": false
-    },
-    "klassik": {
-      "theme": "Arc",
-      "modus": "hell",
-      "flaeche": "#f5f6f7",
-      "karte": "#ffffff",
-      "text": "#2f343f",
-      "leise": "#5c616c",
-      "linie": "#dcdfe3",
-      "akzent": "#5294e2",
-      "akzent_hell": "#79b0f0",
-      "auf_akzent": "#ffffff",
-      "leiste": "#e7e8eb",
-      "leiste_text": "#2f343f",
-      "leiste_dunkel": false,
-      "papirus": "Papirus",
-      "tapete_hell": false
-    }
+ "_info": "Nordlicht-Designsprachen „Kai“ und „Seezeichen“: Farbrollen je Look, Formen je Sprache. Themes, Icons, Widgets und Nordlicht-Fenster lesen nur diese Werte. kopf = Fensterleiste, kante = Kaikante (dunklere Unterkante), schalter = Farbe eingeschalteter Schalter, tapete_hell = heller Hintergrund (Desktop-Beschriftung dunkel).",
+ "looks": {
+  "kai": {
+   "theme": "Nordlicht-Kai",
+   "sprache": "kai",
+   "modus": "hell",
+   "flaeche": "#f6f5f4",
+   "karte": "#ffffff",
+   "text": "#241f31",
+   "leise": "#5e5c64",
+   "linie": "#deddda",
+   "akzent": "#1c71d8",
+   "akzent_hell": "#62a0ea",
+   "auf_akzent": "#ffffff",
+   "schalter": "#1c71d8",
+   "kopf": "#f6f5f4",
+   "kopf_text": "#241f31",
+   "kante": "#c0bfbc",
+   "leiste": "#241f31",
+   "leiste_text": "#f6f5f4",
+   "leiste_dunkel": true,
+   "papirus": "Papirus",
+   "tapete_hell": true
   },
-  "kategorien": {
-    "_info": "Farbpaare der Icon-Kategorien (Verlauf von a nach b). sys folgt dem Akzent des Looks.",
-    "net": [
-      "#22d3ee",
-      "#2563eb"
-    ],
-    "komm": [
-      "#a78bfa",
-      "#4f46e5"
-    ],
-    "dev": [
-      "#34d399",
-      "#0e7490"
-    ],
-    "office": [
-      "#fbbf24",
-      "#ea580c"
-    ],
-    "media": [
-      "#f472b6",
-      "#f97316"
-    ],
-    "grafik": [
-      "#c084fc",
-      "#db2777"
-    ],
-    "store": [
-      "#a3e635",
-      "#059669"
-    ],
-    "ai": [
-      "#fb7185",
-      "#c2410c"
-    ],
-    "tools": [
-      "#2dd4bf",
-      "#4f46e5"
-    ],
-    "sicher": [
-      "#818cf8",
-      "#3730a3"
-    ],
-    "spiele": [
-      "#fb7185",
-      "#9333ea"
-    ],
-    "wissen": [
-      "#fcd34d",
-      "#b45309"
-    ],
-    "geraet": [
-      "#a5b4cf",
-      "#475a7e"
-    ],
-    "rot": [
-      "#fb7185",
-      "#dc2626"
-    ]
+  "kai-dunkel": {
+   "theme": "Nordlicht-Kai-Dunkel",
+   "sprache": "kai",
+   "modus": "dunkel",
+   "flaeche": "#1e2430",
+   "karte": "#242a35",
+   "text": "#eef0f3",
+   "leise": "#a7adb8",
+   "linie": "#12161d",
+   "akzent": "#3584e4",
+   "akzent_hell": "#62a0ea",
+   "auf_akzent": "#ffffff",
+   "schalter": "#3584e4",
+   "kopf": "#1e2430",
+   "kopf_text": "#eef0f3",
+   "kante": "#0b0e13",
+   "leiste": "#0f131a",
+   "leiste_text": "#eef0f3",
+   "leiste_dunkel": true,
+   "papirus": "Papirus-Dark",
+   "tapete_hell": false
   },
-  "status": {
-    "erfolg": "#22c55e",
-    "warnung": "#f59e0b",
-    "fehler": "#dc2626",
-    "info": "#38bdf8"
+  "seezeichen": {
+   "theme": "Nordlicht-Seezeichen",
+   "sprache": "seezeichen",
+   "modus": "hell",
+   "flaeche": "#f4f6f9",
+   "karte": "#ffffff",
+   "text": "#122b45",
+   "leise": "#4f6580",
+   "linie": "#e3e9f0",
+   "akzent": "#e95420",
+   "akzent_hell": "#f58a4a",
+   "auf_akzent": "#ffffff",
+   "schalter": "#2a9d5c",
+   "kopf": "#f4f6f9",
+   "kopf_text": "#122b45",
+   "kante": "",
+   "leiste": "#101e30",
+   "leiste_text": "#ffffff",
+   "leiste_dunkel": true,
+   "papirus": "Papirus",
+   "tapete_hell": false
   },
-  "form": {
-    "radius_s": 8,
-    "radius_m": 12,
-    "radius_l": 18,
-    "bedienhoehe": 40,
-    "raster": 4
-  },
-  "schrift": {
-    "titel": "Space Grotesk",
-    "text": "Inter",
-    "zahlen": "IBM Plex Mono"
+  "seezeichen-dunkel": {
+   "theme": "Nordlicht-Seezeichen-Dunkel",
+   "sprache": "seezeichen",
+   "modus": "dunkel",
+   "flaeche": "#13243a",
+   "karte": "#182a40",
+   "text": "#e8f0f8",
+   "leise": "#9fb2c7",
+   "linie": "#22384f",
+   "akzent": "#f07a3c",
+   "akzent_hell": "#ff9a5c",
+   "auf_akzent": "#ffffff",
+   "schalter": "#3fbf78",
+   "kopf": "#13243a",
+   "kopf_text": "#e8f0f8",
+   "kante": "",
+   "leiste": "#060e18",
+   "leiste_text": "#e8f0f8",
+   "leiste_dunkel": true,
+   "papirus": "Papirus-Dark",
+   "tapete_hell": false
   }
+ },
+ "sprachen": {
+  "_info": "Formen je Designsprache. knoepfe = Seite der Fensterknöpfe (rechts: Kai, links: Seezeichen).",
+  "kai": {
+   "name": "Kai",
+   "titel": "IBM Plex Sans",
+   "text": "IBM Plex Sans",
+   "knopf_radius": 8,
+   "feld_radius": 8,
+   "karten_radius": 10,
+   "menue_radius": 10,
+   "dock_radius": 14,
+   "kaikante": true,
+   "knoepfe": "rechts"
+  },
+  "seezeichen": {
+   "name": "Seezeichen",
+   "titel": "Rubik",
+   "text": "Rubik",
+   "knopf_radius": 999,
+   "feld_radius": 12,
+   "karten_radius": 16,
+   "menue_radius": 14,
+   "dock_radius": 28,
+   "kaikante": false,
+   "knoepfe": "links"
+  }
+ },
+ "status": {
+  "erfolg": "#26a269",
+  "warnung": "#e5a50a",
+  "fehler": "#c01c28",
+  "info": "#1c71d8"
+ },
+ "schrift": {
+  "zahlen": "IBM Plex Mono"
+ }
 }

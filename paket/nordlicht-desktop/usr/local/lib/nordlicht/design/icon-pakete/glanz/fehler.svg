@@ -1,5 +1,0 @@
-<ellipse cx="64" cy="117" rx="42" ry="6" fill="url(#ga-bs{{m}})"/>
-<path d="M64 12c30 0 50 18 50 42s-20 42-50 42c-6 0-12-1-17-2l-21 14 5-20C20 80 14 68 14 54c0-24 20-42 50-42z" fill="url(#ga-rot{{m}})"/>
-<rect x="58" y="28" width="12" height="36" rx="6" fill="#fff"/><circle cx="64" cy="76" r="7" fill="#fff"/>
-<ellipse cx="60" cy="28" rx="38" ry="12" fill="url(#ga-gl{{m}})"/>
-<path d="M30 22a54 44 0 0 1 68 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

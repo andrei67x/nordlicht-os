@@ -128,7 +128,7 @@ def schreiben(ktx, funde, protokoll, gestartet, dauer, abgebrochen=False):
 <html lang="de"><head><meta charset="utf-8"><title>Lotse-Bericht {gestartet:%d.%m.%Y %H:%M}</title>
 <style>
 body{{font-family:Inter,system-ui,sans-serif;background:#0d1b2a;color:#e8eef4;margin:0;padding:32px;line-height:1.45}}
-main{{max-width:980px;margin:auto}} h1{{font-family:"Space Grotesk",Inter,sans-serif;margin:0 0 4px}}
+main{{max-width:980px;margin:auto}} h1{{font-family:"IBM Plex Sans",Inter,sans-serif;margin:0 0 4px}}
 .info{{opacity:.7;font-size:14px}} h2{{margin-top:34px;border-bottom:1px solid #ffffff22;padding-bottom:6px}}
 h2 small{{opacity:.55;font-size:14px}}
 .kats{{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0}}

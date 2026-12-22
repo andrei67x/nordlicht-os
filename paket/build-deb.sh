@@ -23,29 +23,18 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 cp -a "$HIER/$PAKET/." "$STAGE/"
 
-echo "==> Themes erzeugen"
-python3 -I "$STAGE/usr/local/lib/nordlicht/hanse-theme.py" "$STAGE/usr/share/themes"
+echo "==> Themes Kai & Seezeichen (aus Arc umgefärbt)"
 python3 -I "$STAGE/usr/local/lib/nordlicht/themes/theme-gen.py" \
   "$STAGE"/usr/share/nordlicht/themes/*/preset.json --dest "$STAGE/usr/share/themes"
-for p in "$STAGE"/usr/share/nordlicht/themes/*/preset.json; do
-  name="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["name"])' "$p")"
-  d="$(dirname "$p")"
-  [[ -f "$d/plank/dock.theme" ]] && install -Dm644 "$d/plank/dock.theme" "$STAGE/usr/share/plank/themes/$name/dock.theme"
-  id="$(basename "$d")"
-  ln -sf "/usr/share/nordlicht/themes/$id/wallpaper.png" "$STAGE/usr/share/backgrounds/nordlicht/$id.png"
-done
 
-echo "==> Designsprache Leuchtsignal (GTK, Fensterleisten, Dock)"
-python3 -I "$STAGE/usr/local/lib/nordlicht/design/leuchtsignal-gen.py" "$STAGE/usr/share/themes" \
+echo "==> Designsprachen Kai & Seezeichen (GTK, Fensterleisten, Dock, Mitteilungen)"
+python3 -I "$STAGE/usr/local/lib/nordlicht/design/sprachen-gen.py" "$STAGE/usr/share/themes" \
   --rollen "$STAGE/usr/share/nordlicht/designsprache/rollen.json" --plank "$STAGE/usr/share/plank/themes"
 
-echo "==> Icon-Pack Leuchtsignal (eigene Motive)"
-python3 -I "$STAGE/usr/local/lib/nordlicht/design/icons-gen.py" "$STAGE/usr/share/icons" \
-  --rollen "$STAGE/usr/share/nordlicht/designsprache/rollen.json"
-
-echo "==> Icon-Stile Glanz, Werkbank, Speicherstadt (Tag & Nacht, je Look)"
+echo "==> Icon-Packs Kai & Seezeichen (Tag & Nacht, je Look)"
 python3 -I "$STAGE/usr/local/lib/nordlicht/design/icon-pakete.py" "$STAGE/usr/share/icons" \
-  --rollen "$STAGE/usr/share/nordlicht/designsprache/rollen.json"
+  --rollen "$STAGE/usr/share/nordlicht/designsprache/rollen.json" \
+  --logo "$STAGE/usr/share/icons/hicolor/scalable/apps/nordlicht.svg"
 
 echo "==> Paketquelle"
 if [[ -f "$HIER/paketquelle.conf" && -f "$HIER/nordlicht-archive-keyring.asc" ]]; then
@@ -178,7 +167,7 @@ find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
 find "$STAGE" -type d -exec chmod 0755 {} +
 find "$STAGE" -type f -exec chmod 0644 {} +
 chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* "$STAGE"/etc/kernel/*/zz-nordlicht-boot "$STAGE"/etc/initramfs/post-update.d/zz-nordlicht-boot \
-  "$STAGE"/usr/local/lib/nordlicht/*.py "$STAGE"/usr/local/lib/nordlicht/gsk-renderer \
+  "$STAGE"/usr/local/lib/nordlicht/gsk-renderer "$STAGE"/usr/local/lib/nordlicht/design/*.py \
   "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py \
   "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart "$STAGE"/usr/local/lib/nordlicht/sitzung-pruefen "$STAGE"/usr/local/lib/nordlicht/claude-starter "$STAGE"/usr/local/lib/nordlicht/originale-verknuepfen \
   "$STAGE"/usr/share/initramfs-tools/hooks/* "$STAGE"/usr/share/initramfs-tools/scripts/init-premount/*
@@ -190,6 +179,8 @@ Nordlicht OS – nordlicht-desktop
 
 Die Themes Nordlicht-* werden aus arc-theme (GPL-3.0-or-later,
 https://github.com/jnsh/arc-theme) erzeugt und stehen daher ebenfalls unter GPL-3.0.
+Schrift Rubik (/usr/share/fonts/truetype/rubik): SIL Open Font License 1.1,
+Copyright 2015 The Rubik Project Authors – siehe /usr/share/doc/fonts-rubik/OFL.txt.
 Wetterdaten: Open-Meteo.com (CC BY 4.0) bzw. MET Norway (CC BY 4.0).
 Pegeldaten: Wasserstraßen- und Schifffahrtsverwaltung des Bundes, PEGELONLINE (DL-DE->Zero-2.0).
 EOF
@@ -211,7 +202,7 @@ Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-t
 Recommends: network-manager, libnotify-bin, flatpak, spice-vdagent
 Homepage: https://github.com/andrei67x/nordlicht-os
 Description: Nordlicht OS – Desktop, Looks, Widgets und Werkzeuge
- Alles, was Nordlicht OS ausmacht: hanseatische Looks und Themes,
+ Alles, was Nordlicht OS ausmacht: die Designsprachen Kai und Seezeichen,
  Widget-Seitenleiste (Uhr, Wetter, Kalender, Tide St. Pauli),
  Kontor (App-Auswahl), Willkommen-Fenster und der Updater.
 EOF
@@ -223,7 +214,7 @@ if [ "$1" = configure ]; then
     case "$t" in */Nordlicht-Originale) continue ;; esac   # zeigt live auf hicolor – kein Cache
     [ -d "$t" ] && gtk-update-icon-cache -f -q "$t" 2>/dev/null || true
   done
-  # Icon-Stile: Original-Icons von Flatpak-Apps vor Papirus (siehe icon-pakete.py)
+  # Original-Icons von Flatpak-Apps vor Papirus (siehe icon-pakete.py)
   /usr/local/lib/nordlicht/originale-verknuepfen /var/lib/flatpak/exports/share/icons || true
   update-desktop-database -q /usr/share/applications 2>/dev/null || true
   fc-cache -s >/dev/null 2>&1 || true
@@ -253,6 +244,13 @@ if [ "$1" = configure ]; then
   # Anmeldebildschirm: kein Rechnername oben links, kein „de_DE.utf8“ (Sprache gilt pro Konto)
   # (nur wenn die Zeile noch der alten Vorgabe entspricht – eigene Änderungen bleiben)
   G=/etc/lightdm/lightdm-gtk-greeter.conf
+  # 0.9.0: Anmeldebildschirm in Kai (dunkel), falls noch der frühere Hanse-Look eingetragen ist
+  if [ -f "$G" ]; then
+    sed -i 's|^background=/usr/share/backgrounds/nordlicht/elbnacht.jpg$|background=/usr/share/backgrounds/nordlicht/kai-dunkel.jpg|;
+            s|^theme-name=Nordlicht-Hanse-Dunkel$|theme-name=Nordlicht-Kai-Dunkel|;
+            s|^icon-theme-name=Nordlicht-Hanse-Dunkel$|icon-theme-name=Nordlicht-Kai-Dunkel|;
+            s|^font-name=Inter 11$|font-name=IBM Plex Sans 11|' "$G"
+  fi
   if [ -f "$G" ] && grep -qx 'indicators=~host;~spacer;~clock;~spacer;~session;~language;~a11y;~power' "$G"; then
     sed -i 's/^indicators=.*/indicators=~spacer;~clock;~spacer;~a11y;~power/' "$G"
   fi

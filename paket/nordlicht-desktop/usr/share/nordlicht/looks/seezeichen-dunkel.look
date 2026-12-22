@@ -1,0 +1,32 @@
+# Designsprache Seezeichen – Themes, Icons, Fensterleisten und Dock erzeugt der Paketbau aus designsprache/rollen.json
+NAME=🚩 Seezeichen (dunkel)
+BESCHREIBUNG=Seezeichen mit dunklen Fenstern
+REIHENFOLGE=20
+GTK_THEME=Nordlicht-Seezeichen-Dunkel
+WM_THEME=Nordlicht-Seezeichen-Dunkel
+ICON_THEME=Nordlicht-Seezeichen-Dunkel
+CURSOR_THEME=Adwaita
+FONT=Rubik 10
+FONT_ERSATZ=Inter 10
+WALLPAPER=/usr/share/backgrounds/nordlicht/seezeichen-dunkel.jpg
+PANEL_FARBE=#060e18
+PANEL_DECKKRAFT=0.82
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Seezeichen-Dunkel
+DUNKEL=true
+FENSTERKNOEPFE=CHM|
+# Dunkle Variante – erscheint nicht in der Liste
+VERSTECKT=true
+TERMINAL_VORDERGRUND=#e8f0f8
+TERMINAL_HINTERGRUND=#0f1e30
+TERMINAL_CURSOR=#ff9a5c
+TERMINAL_PALETTE=#0a1626;#ff5f57;#3fbf78;#febc2e;#5aa6ea;#c592c9;#2bc0c0;#dfe6ee;#33475e;#ff8f88;#8ff0b8;#ffd98a;#86c0f2;#d8b0dc;#94dbe6;#ffffff
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#182a40
+WIDGET_DECKKRAFT=0.82
+WIDGET_TEXT=#e8f0f8
+WIDGET_GEDAEMPFT=#9fb2c7
+WIDGET_AKZENT=#ff9a5c
+WIDGET_LINIE=
+WIDGET_RAND=0.12
+WIDGET_RADIUS=16

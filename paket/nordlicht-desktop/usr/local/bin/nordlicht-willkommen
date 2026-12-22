@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# nordlicht-willkommen – Startcenter für die ersten Schritte (Leuchtsignal-Stil, GTK 3).
+# nordlicht-willkommen – Startcenter für die ersten Schritte (Designsprache des Looks, GTK 3).
 # Ein Klick öffnet die Aktion; das Fenster kommt danach nicht von selbst zurück
 # (wieder öffnen: N-Symbol im Dock oder Apps → Willkommen).
 import os
@@ -38,7 +38,7 @@ def ist_t2():
 
 
 def look_name():
-    lid = (HOME / ".config/nordlicht/look").read_text().strip() if (HOME / ".config/nordlicht/look").exists() else "hanse"
+    lid = (HOME / ".config/nordlicht/look").read_text().strip() if (HOME / ".config/nordlicht/look").exists() else "kai"
     for d in (HOME / ".local/share/nordlicht/looks", Path("/usr/share/nordlicht/looks")):
         f = d / f"{lid}.look"
         if f.exists():

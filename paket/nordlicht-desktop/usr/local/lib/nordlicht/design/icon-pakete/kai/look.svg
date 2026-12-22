@@ -1,0 +1,5 @@
+<path d="M64 26c32 0 54 18 54 40 0 14-10 20-22 20-10 0-14 8-10 16 4 8-4 14-22 14C34 116 10 96 10 70s22-44 54-44z" fill="{{c.brD}}"/>
+<path d="M64 18c32 0 54 18 54 40 0 14-10 20-22 20-10 0-14 8-10 16 4 8-4 14-22 14C34 108 10 88 10 62s22-44 54-44z" fill="url(#de-he{{m}})"/>
+<circle cx="38" cy="54" r="10" fill="#e01b24"/><circle cx="62" cy="38" r="10" fill="#f6d32d"/><circle cx="90" cy="46" r="10" fill="#3584e4"/><circle cx="34" cy="82" r="10" fill="#33d17a"/>
+<circle cx="62" cy="88" r="9" fill="{{c.bg}}" opacity="0"/>
+<path d="M30 30a54 40 0 0 1 68 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

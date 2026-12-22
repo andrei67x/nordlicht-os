@@ -1,0 +1,42 @@
+{
+ "id": "seezeichen-dunkel",
+ "name": "Nordlicht-Seezeichen-Dunkel",
+ "base": "Arc-Dark",
+ "accent": "#f07a3c",
+ "description": "Seezeichen dunkel – Nachtblau mit Hafenorange",
+ "neutrals": [
+  [
+   "#2b2e39",
+   "#0a1626"
+  ],
+  [
+   "#2f343f",
+   "#0f1e30"
+  ],
+  [
+   "#383c4a",
+   "#13243a"
+  ],
+  [
+   "#404552",
+   "#182a40"
+  ],
+  [
+   "#505666",
+   "#22384f"
+  ],
+  [
+   "#5d626e",
+   "#33475e"
+  ],
+  [
+   "#bac3cf",
+   "#9fb2c7"
+  ],
+  [
+   "#d3dae3",
+   "#e8f0f8"
+  ]
+ ],
+ "icons": "Nordlicht-Seezeichen-Dunkel"
+}

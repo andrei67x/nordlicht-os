@@ -1,6 +1,0 @@
-<ellipse cx="64" cy="117" rx="52" ry="6" fill="url(#ga-bs{{m}})"/>
-<path d="M12 32q0-6 6-6h28l8 8h56q6 0 6 6v64q0 6-6 6H18q-6 0-6-6z" fill="url(#ga-aquaD{{m}})"/>
-<rect x="20" y="38" width="88" height="40" rx="2" fill="url(#ga-pap{{m}})"/>
-<path d="M10 56q0-6 6-6h96q6 0 6 6v48q0 8-8 8H18q-8 0-8-8z" fill="url(#ga-aqua{{m}})" opacity=".94"/>
-<path d="M16 51h96q4 0 4 4v14q-52 10-104 0V55q0-4 4-4z" fill="url(#ga-gl{{m}})"/>
-<path d="M16 50.5h96" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" stroke-linecap="round"/>

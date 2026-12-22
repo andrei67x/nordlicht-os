@@ -1,0 +1,34 @@
+# Designsprache Kai – Themes, Icons, Fensterleisten und Dock erzeugt der Paketbau aus designsprache/rollen.json
+NAME=⚓ Kai
+BESCHREIBUNG=Ruhig und frontal wie die Kaikante – nah an Debian. Hell, dunkel oder automatisch
+REIHENFOLGE=10
+GTK_THEME=Nordlicht-Kai
+WM_THEME=Nordlicht-Kai
+ICON_THEME=Nordlicht-Kai
+CURSOR_THEME=Adwaita
+FONT=IBM Plex Sans 10
+FONT_ERSATZ=Inter 10
+WALLPAPER=/usr/share/backgrounds/nordlicht/kai-hell.jpg
+PANEL_FARBE=#241f31
+PANEL_DECKKRAFT=0.97
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Kai
+DUNKEL=false
+FENSTERKNOEPFE=|HMC
+# Dunkler Fenster-Modus (nordlicht-look --modus hell|dunkel|auto)
+DUNKEL_VARIANTE=kai-dunkel
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/kai.png
+DESKTOP_TEXT=#241f31
+TERMINAL_VORDERGRUND=#241f31
+TERMINAL_HINTERGRUND=#fafafa
+TERMINAL_CURSOR=#1c71d8
+TERMINAL_PALETTE=#241f31;#c01c28;#26a269;#a2734c;#12488b;#a347ba;#2aa1b3;#d0cfcc;#5e5c64;#f66151;#33d17a;#c88800;#2a7bde;#c061cb;#33c7de;#ffffff
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#f6f5f4
+WIDGET_DECKKRAFT=0.94
+WIDGET_TEXT=#241f31
+WIDGET_GEDAEMPFT=#5e5c64
+WIDGET_AKZENT=#1c71d8
+WIDGET_LINIE=
+WIDGET_RAND=0
+WIDGET_RADIUS=10

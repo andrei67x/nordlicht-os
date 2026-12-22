@@ -1,0 +1,4 @@
+<path d="M64 22c30 0 50 18 50 40s-20 40-50 40c-6 0-12-1-17-3l-21 13 5-19C20 84 14 74 14 62c0-22 20-40 50-40z" fill="{{c.klD}}"/>
+<path d="M64 14c30 0 50 18 50 40s-20 40-50 40c-6 0-12-1-17-3l-21 13 5-19C20 76 14 66 14 54c0-22 20-40 50-40z" fill="url(#de-kl{{m}})"/>
+<rect x="58" y="28" width="12" height="34" rx="6" fill="#fff"/><circle cx="64" cy="74" r="7" fill="#fff"/>
+<path d="M32 24a50 40 0 0 1 64 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

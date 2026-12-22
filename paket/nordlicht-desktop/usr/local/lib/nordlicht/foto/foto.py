@@ -62,7 +62,7 @@ class Countdown(Gtk.Window):
         cr.set_source_rgba(0.05, 0.10, 0.18, 0.82)
         cr.fill()
         lay = PangoCairo.create_layout(cr)
-        lay.set_font_description(Pango.FontDescription("Space Grotesk Bold 64px"))
+        lay.set_font_description(Pango.FontDescription("IBM Plex Sans Bold 64px"))
         lay.set_text(str(self.n), -1)
         tw, th = lay.get_pixel_size()
         cr.move_to(80 - tw / 2, 80 - th / 2)

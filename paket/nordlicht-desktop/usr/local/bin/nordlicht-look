@@ -3,11 +3,9 @@
 #
 #   nordlicht-look                       Auswahlfenster
 #   nordlicht-look --liste               alle verfügbaren Looks
-#   nordlicht-look --anwenden ID         hanse, speicherstadt, ostsee, hafen, sorbet, polarnacht, klassik
-#   nordlicht-look --modus hell|dunkel|auto   Fenster-Modus für Looks mit dunkler Variante (Hanse);
+#   nordlicht-look --anwenden ID         kai oder seezeichen (die beiden Designsprachen)
+#   nordlicht-look --modus hell|dunkel|auto   Fenster-Modus (Kai und Seezeichen gibt es hell und dunkel);
 #                                        auto: abends dunkel, morgens hell (Sonnenzeiten)
-#   nordlicht-look --icons [STIL]        Icon-Stil: leuchtsignal, glanz, werkbank, speicherstadt
-#                                        (ohne STIL: Liste; Tag/Nacht folgt dem Look von selbst)
 #   nordlicht-look --speichern "Name"    aktuellen Look als eigenes Preset sichern
 #   nordlicht-look --fensterleisten      Fensterleisten passend zur Skalierung (HiDPI) wählen
 #   nordlicht-look --stil                Lesbarkeit (Menüleiste, Kästchen, Desktop-Schrift) auffrischen
@@ -24,12 +22,11 @@ SYS_DIR=/usr/share/nordlicht/looks
 USER_DIR="$HOME/.local/share/nordlicht/looks"
 STATE="$HOME/.config/nordlicht/look"
 YAD=(yad --center --window-icon=preferences-desktop-theme --borders=14 --name=nordlicht-looks --class=NordlichtLooks)
-SCHLUESSEL="NAME BESCHREIBUNG REIHENFOLGE GTK_THEME WM_THEME ICON_THEME CURSOR_THEME FONT FONT_ERSATZ WALLPAPER PANEL_FARBE PANEL_DECKKRAFT PANEL_DUNKEL DOCK_THEME DUNKEL TERMINAL_VORDERGRUND TERMINAL_HINTERGRUND TERMINAL_CURSOR TERMINAL_PALETTE VORSCHAU WIDGET_KARTE WIDGET_DECKKRAFT WIDGET_TEXT WIDGET_GEDAEMPFT WIDGET_AKZENT WIDGET_LINIE WIDGET_RAND WIDGET_RADIUS WIDGET_SCHRIFT DESKTOP_TEXT DUNKEL_VARIANTE VERSTECKT"
+SCHLUESSEL="NAME BESCHREIBUNG REIHENFOLGE GTK_THEME WM_THEME ICON_THEME CURSOR_THEME FONT FONT_ERSATZ WALLPAPER PANEL_FARBE PANEL_DECKKRAFT PANEL_DUNKEL DOCK_THEME DUNKEL TERMINAL_VORDERGRUND TERMINAL_HINTERGRUND TERMINAL_CURSOR TERMINAL_PALETTE VORSCHAU WIDGET_KARTE WIDGET_DECKKRAFT WIDGET_TEXT WIDGET_GEDAEMPFT WIDGET_AKZENT WIDGET_LINIE WIDGET_RAND WIDGET_RADIUS WIDGET_SCHRIFT DESKTOP_TEXT DUNKEL_VARIANTE VERSTECKT FENSTERKNOEPFE"
 TERM_MARKE="$HOME/.config/nordlicht/look-terminal"
 MODUS_DATEI="$HOME/.config/nordlicht/look-modus"
 PHASE_DATEI="${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht/look-phase"
-ICON_STIL_DATEI="$HOME/.config/nordlicht/icon-stil"
-ICON_STILE="leuchtsignal glanz werkbank speicherstadt"
+STANDARD_LOOK=kai
 
 declare -A L
 
@@ -106,18 +103,17 @@ verfuegbare_ids() {
 
 aktiv() { cat "$STATE" 2>/dev/null; }
 
-# ------------------------------------------------------------- Icon-Stil ---
-# Leuchtsignal = die Icon-Themes der Looks (Nordlicht-<Look>). Die anderen Stile gibt es je Look als
-# Nordlicht-<Look>-<Stil> (Tag- oder Nachtfassung passend zum Look, fremde Apps behalten ihr Original-Icon).
-icon_stil() { local s; s="$(cat "$ICON_STIL_DATEI" 2>/dev/null)"; [[ " $ICON_STILE " == *" $s "* ]] && echo "$s" || echo leuchtsignal; }
-icon_stil_titel() { case "$1" in glanz) echo Glanz ;; werkbank) echo Werkbank ;; speicherstadt) echo Speicherstadt ;; *) echo "" ;; esac; }
-icons_da() { [[ -d "/usr/share/icons/$1" || -d "$HOME/.icons/$1" || -d "$HOME/.local/share/icons/$1" ]]; }
-
-icon_theme_fuer() {   # ICON_THEME des Looks -> Theme im gewählten Icon-Stil (falls vorhanden)
-  local basis="$1" t
-  for t in Glanz Werkbank Speicherstadt; do basis="${basis%-$t}"; done   # gespeicherte Looks: Stil-Endung weg
-  t="$(icon_stil_titel "$(icon_stil)")"
-  if [[ -n "$t" && "$basis" == Nordlicht-* ]] && icons_da "$basis-$t"; then echo "$basis-$t"; else echo "$basis"; fi
+# ----------------------------------------------------------- Frühere Looks ---
+# Seit 0.9.0 gibt es nur noch die Designsprachen Kai und Seezeichen. Frühere Looks wandern mit:
+# ruhige, blaue Looks zu Kai, kräftige und warme zu Seezeichen. Dunkle Looks schalten auf „dunkel“.
+neue_id() {
+  case "$1" in
+    hanse|klassik|ostsee|"")       echo kai ;;
+    nacht|hanse-dunkel)            echo kai; mkdir -p "$(dirname "$MODUS_DATEI")"; echo dunkel > "$MODUS_DATEI" ;;
+    speicherstadt|hafen|sorbet)    echo seezeichen ;;
+    polarnacht)                    echo seezeichen; mkdir -p "$(dirname "$MODUS_DATEI")"; echo dunkel > "$MODUS_DATEI" ;;
+    *)                             echo "$1" ;;
+  esac
 }
 
 originale_verknuepfen() {   # Original-Icons aus Flatpak- und eigenen hicolor-Ordnern ebenfalls vor Papirus
@@ -125,32 +121,27 @@ originale_verknuepfen() {   # Original-Icons aus Flatpak- und eigenen hicolor-Or
   return 0
 }
 
-icons_setzen() {   # nur das Icon-Theme umstellen (schnell, ohne den ganzen Look neu anzuwenden)
-  local theme; theme="$(icon_theme_fuer "$1")"
-  [[ "$theme" == *-Glanz || "$theme" == *-Werkbank || "$theme" == *-Speicherstadt ]] && originale_verknuepfen
-  [[ -n "$theme" ]] || return 0
-  xq -c xsettings -p /Net/IconThemeName -n -t string -s "$theme"
-  gsettings list-schemas 2>/dev/null | grep -qx org.gnome.desktop.interface && \
-    gsettings set org.gnome.desktop.interface icon-theme "$theme"
-  echo "$theme"
+mitteilungen() {   # xfce4-notifyd: Thema liegt im GTK-Theme der Sprache (xfce-notify-4.0)
+  local t="$1"
+  if [[ -d "/usr/share/themes/$t/xfce-notify-4.0" || -d "$HOME/.themes/$t/xfce-notify-4.0" ]]; then
+    xq -c xfce4-notifyd -p /theme -n -t string -s "$t"
+  fi
 }
 
-icons_waehlen() {
-  local stil="${1,,}" a f
-  [[ " $ICON_STILE " == *" $stil "* ]] || fail "Icon-Stil '$1' gibt es nicht (leuchtsignal, glanz, werkbank, speicherstadt)"
-  mkdir -p "$(dirname "$ICON_STIL_DATEI")"; echo "$stil" > "$ICON_STIL_DATEI"
-  a="$(aktiv)"; f="$(datei_fuer "${a:-hanse}")"
-  [[ -n "$f" ]] || { echo "Icon-Stil: $stil (wirkt beim nächsten Look)"; return 0; }
-  lies_look "$f"
-  if [[ -n "${L[DUNKEL_VARIANTE]}" && "$(phase)" == dunkel && -n "$(datei_fuer "${L[DUNKEL_VARIANTE]}")" ]]; then
-    lies_look "$(datei_fuer "${L[DUNKEL_VARIANTE]}")"
-  fi
-  local theme; theme="$(icons_setzen "${L[ICON_THEME]}")"
-  if [[ "$stil" != leuchtsignal && "$theme" != *-"$(icon_stil_titel "$stil")" ]]; then
-    echo "Icon-Stil: $stil – der Look „${L[NAME]}“ nutzt eigene Icons ($theme), daher bleibt es dabei."
-  else
-    echo "Icon-Stil: $stil ($theme)"
-  fi
+knoepfe() {   # Fensterknöpfe: Kai rechts (|HMC), Seezeichen links (CHM|) – für xfwm4 und GTK-Kopfleisten
+  local l="$1" gtk=""
+  [[ "$l" =~ ^[CHMOST|]*$ && "$l" == *"|"* ]] || return 0
+  xq -c xfwm4 -p /general/button_layout -n -t string -s "$l"
+  local links="${l%%|*}" rechts="${l#*|}" teil z w
+  for teil in "$links" "$rechts"; do
+    w=""
+    for (( i=0; i<${#teil}; i++ )); do
+      case "${teil:i:1}" in C) z=close ;; H) z=minimize ;; M) z=maximize ;; *) z="" ;; esac
+      [[ -n "$z" ]] && w+="${w:+,}$z"
+    done
+    gtk+="$w:"
+  done
+  xq -c xsettings -p /Gtk/DecorationLayout -n -t string -s "${gtk%:}"
 }
 
 xq() { xfconf-query "$@" 2>/dev/null; }
@@ -224,7 +215,7 @@ auto_wache_starten() {   # läuft nur bei Modus „auto“ und Looks mit dunkler
   (setsid "$0" --auto-wache >/dev/null 2>&1 &)
 }
 
-# Fensterleisten passend zur Skalierung (Leuchtsignal liefert -hdpi/-xhdpi mit) und Titel in Space Grotesk
+# Fensterleisten passend zur Skalierung (die Sprachen liefern -hdpi/-xhdpi mit) und Titel in der Schrift der Sprache
 fensterleisten() {
   local wm="${1:-$(xfconf-query -c xfwm4 -p /general/theme 2>/dev/null)}" s basis
   basis="${wm%-xhdpi}"; basis="${basis%-hdpi}"
@@ -235,15 +226,18 @@ fensterleisten() {
     wm="$basis"
   fi
   xq -c xfwm4 -p /general/theme -n -t string -s "$wm"
-  if [[ "$basis" == Nordlicht-* ]] && fc-list "Space Grotesk" 2>/dev/null | grep -q .; then
-    xq -c xfwm4 -p /general/title_font -n -t string -s "Space Grotesk Bold 10"
-  fi
+  local titel=""
+  case "$basis" in
+    Nordlicht-Seezeichen*) fc-list "Rubik" 2>/dev/null | grep -q . && titel="Rubik Medium 10" ;;
+    Nordlicht-Kai*)        fc-list "IBM Plex Sans" 2>/dev/null | grep -q . && titel="IBM Plex Sans SemiBold 10" ;;
+  esac
+  xq -c xfwm4 -p /general/title_font -n -t string -s "${titel:-Inter Semi-Bold 10}"
 }
 
 anwenden() {
   local id="$1" f
-  # Der frühere Look „Nordlicht-Nacht“ ist jetzt Hanse im Dunkel-Modus
-  if [[ "$id" == nacht || "$id" == hanse-dunkel ]]; then id=hanse; mkdir -p "$(dirname "$MODUS_DATEI")"; echo dunkel > "$MODUS_DATEI"; fi
+  # Frühere Looks (Hanse, Hafen, Polarnacht …) wandern zu Kai bzw. Seezeichen
+  [[ -n "$(datei_fuer "$id")" ]] || id="$(neue_id "$id")"
   f="$(datei_fuer "$id")"; [[ -n "$f" ]] || fail "Look '$id' gibt es nicht (nordlicht-look --liste)"
   lies_look "$f"
   [[ "${L[VERSTECKT]}" == true ]] && fail "'$id' ist eine Variante – bitte den Haupt-Look anwenden"
@@ -258,8 +252,9 @@ anwenden() {
 
   xq -c xsettings -p /Net/ThemeName -n -t string -s "${L[GTK_THEME]}"
   fensterleisten "${L[WM_THEME]:-${L[GTK_THEME]}}"
-  [[ "$(icon_stil)" != leuchtsignal ]] && originale_verknuepfen
-  [[ -n "${L[ICON_THEME]}" ]]   && xq -c xsettings -p /Net/IconThemeName  -n -t string -s "$(icon_theme_fuer "${L[ICON_THEME]}")"
+  [[ -n "${L[FENSTERKNOEPFE]}" ]] && knoepfe "${L[FENSTERKNOEPFE]}"
+  originale_verknuepfen
+  [[ -n "${L[ICON_THEME]}" ]]   && xq -c xsettings -p /Net/IconThemeName  -n -t string -s "${L[ICON_THEME]}"
   [[ -n "${L[CURSOR_THEME]}" ]] && xq -c xsettings -p /Gtk/CursorThemeName -n -t string -s "${L[CURSOR_THEME]}"
   local schrift=""
   if [[ -n "${L[FONT]}" ]] && schrift_da "${L[FONT]}"; then schrift="${L[FONT]}"
@@ -280,11 +275,7 @@ anwenden() {
   # Menüs, Kalender, Lautstärke, Netzwerk & Mitteilungen folgen dem Fenster-Modus (hell/dunkel) –
   # die Farbe der Leiste selbst kommt aus PANEL_FARBE bzw. dem Theme
   xq -c xfce4-panel -p /panels/dark-mode -n -t bool -s "${L[DUNKEL]:-false}"
-  if [[ "${L[DUNKEL]:-false}" == true ]]; then
-    xq -c xfce4-notifyd -p /theme -n -t string -s Nordlicht-Dunkel
-  else
-    xq -c xfce4-notifyd -p /theme -n -t string -s Nordlicht-Hell
-  fi
+  mitteilungen "${L[GTK_THEME]}"
   if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then
     (/usr/local/lib/nordlicht/panel-neustart 5 >/dev/null 2>&1 &)
   fi
@@ -312,7 +303,7 @@ anwenden() {
   # GTK4-/libadwaita-Apps (z.B. App-Store) hell oder dunkel
   if gsettings list-schemas 2>/dev/null | grep -qx org.gnome.desktop.interface; then
     gsettings set org.gnome.desktop.interface gtk-theme "${L[GTK_THEME]}"
-    gsettings set org.gnome.desktop.interface icon-theme "$(icon_theme_fuer "${L[ICON_THEME]:-Papirus}")"
+    gsettings set org.gnome.desktop.interface icon-theme "${L[ICON_THEME]:-Papirus}"
     if [[ "${L[DUNKEL]}" == true ]]; then
       gsettings set org.gnome.desktop.interface color-scheme prefer-dark
     else
@@ -393,7 +384,7 @@ importieren() {
 }
 
 gui() {
-  # Neues Fenster im Leuchtsignal-Stil; die yad-Fassung unten bleibt als Rückfall
+  # Neues Fenster in der Designsprache; die yad-Fassung unten bleibt als Rückfall
   [[ -r /usr/local/lib/nordlicht/ui/looks.py && -z "${NL_YAD:-}" ]] && exec python3 -I /usr/local/lib/nordlicht/ui/looks.py
   while true; do
     local ROWS=() id akt status bild
@@ -450,20 +441,14 @@ case "${1:-}" in
                      s="ok"; theme_da "${L[GTK_THEME]}" || s="Theme fehlt"; [[ "$id" == "$(aktiv)" ]] && s="aktiv"
                      printf '%-16s %-26s %s\n' "$id" "${L[NAME]}" "$s"; done ;;
   --anwenden)      anwenden "${2:-}" ;;
-  --icons)         if [[ -z "${2:-}" ]]; then
-                     for st in $ICON_STILE; do
-                       t="$(icon_stil_titel "$st")"; z=""
-                       [[ "$st" == "$(icon_stil)" ]] && z="aktiv"
-                       [[ -n "$t" ]] && ! icons_da "Nordlicht-$t" && z="${z:+$z, }nicht installiert"
-                       printf '%-14s %s\n' "$st" "$z"
-                     done
-                   else icons_waehlen "$2"; fi ;;
+  --icons)         echo "Seit 0.9.0 gehören die Icons zur Designsprache: Kai und Seezeichen bringen je ein eigenes Icon-Pack mit."
+                   echo "Wechseln: nordlicht-look --anwenden kai | seezeichen" ;;
   --modus)         case "${2:-}" in hell|dunkel|auto) ;; automatisch) set -- "$1" auto ;; *) fail "Aufruf: --modus hell|dunkel|auto" ;; esac
                    mkdir -p "$(dirname "$MODUS_DATEI")"; echo "$2" > "$MODUS_DATEI"
-                   a="$(aktiv)"; f="$(datei_fuer "${a:-hanse}")"
+                   a="$(aktiv)"; [[ -n "$(datei_fuer "$a")" ]] || a="$(neue_id "$a")"; f="$(datei_fuer "$a")"
                    if [[ -n "$f" ]]; then lies_look "$f"; fi
                    if [[ -n "${L[DUNKEL_VARIANTE]}" ]]; then anwenden "$a"
-                   else echo "Modus: $2 (gilt für Looks mit dunkler Variante, z.B. Hanse)"; fi ;;
+                   else echo "Modus: $2 (gilt für Looks mit dunkler Variante, z.B. Kai und Seezeichen)"; fi ;;
   --auto-wache)    # Hintergrund: wechselt bei Modus „auto“ morgens/abends zwischen hell und dunkel
                    mkdir -p "$(dirname "$PHASE_DATEI")"
                    exec 9>"$(dirname "$PHASE_DATEI")/look-auto.lock"; flock -n 9 || exit 0
@@ -475,8 +460,11 @@ case "${1:-}" in
                      sleep 120
                    done ;;
   --stil)          a="$(aktiv)"                    # beim Login: Lesbarkeit auffrischen
-                   # früherer Look „Nordlicht-Nacht“ -> Hanse dunkel; bei „auto“ die Tageszeit nachziehen
-                   if [[ "$a" == nacht ]]; then anwenden nacht >/dev/null; exit 0; fi
+                   # frühere Looks (vor 0.9.0) -> Kai bzw. Seezeichen, einmalig ganz anwenden
+                   if [[ -z "$(datei_fuer "$a")" ]] || ! theme_da "$( lies_look "$(datei_fuer "$a")"; echo "${L[GTK_THEME]}")"; then
+                     n="$(neue_id "$a")"; [[ "$n" == "$a" ]] && n="$STANDARD_LOOK"   # eigener Look mit altem Theme
+                     anwenden "$n" >/dev/null; exit 0
+                   fi
                    f="$(datei_fuer "$a")"; [[ -n "$f" ]] || exit 0
                    lies_look "$f"
                    # hell/dunkel/auto: stimmt das angewendete Theme noch? (Standard ist seit 0.8.5.9 dunkel)
@@ -488,8 +476,10 @@ case "${1:-}" in
                    fi
                    # Menüs der Leiste und Mitteilungen passend zum Fenster-Modus
                    xq -c xfce4-panel -p /panels/dark-mode -n -t bool -s "$dunkel"
-                   if [[ "$dunkel" == true ]]; then xq -c xfce4-notifyd -p /theme -n -t string -s Nordlicht-Dunkel
-                   else xq -c xfce4-notifyd -p /theme -n -t string -s Nordlicht-Hell; fi
+                   if [[ -n "${L[DUNKEL_VARIANTE]}" && "$(phase)" == dunkel && -n "$(datei_fuer "${L[DUNKEL_VARIANTE]}")" ]]; then
+                     lies_look "$(datei_fuer "${L[DUNKEL_VARIANTE]}")"
+                   fi
+                   mitteilungen "${L[GTK_THEME]}"
                    if panel_schrift && pgrep -u "$(id -u)" -x xfce4-panel >/dev/null; then (/usr/local/lib/nordlicht/panel-neustart 5 >/dev/null 2>&1 &); fi
                    desktop_schrift
                    # Terminalfarben des Looks, falls noch nie gesetzt (frischer Stick, Standard-Look)

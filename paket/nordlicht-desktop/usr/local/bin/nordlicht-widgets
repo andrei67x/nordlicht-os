@@ -62,11 +62,11 @@ look_wert() {   # look_wert DATEI SCHLÜSSEL
 
 look_datei() {
   local id f
-  id="$(cat "$HOME/.config/nordlicht/look" 2>/dev/null)"; id="${id:-hanse}"
+  id="$(cat "$HOME/.config/nordlicht/look" 2>/dev/null)"; id="${id:-kai}"
   for f in "$HOME/.local/share/nordlicht/looks/$id.look" "/usr/share/nordlicht/looks/$id.look"; do
     [[ -f "$f" ]] && { echo "$f"; return; }
   done
-  echo /usr/share/nordlicht/looks/hanse.look
+  echo /usr/share/nordlicht/looks/kai.look
 }
 
 skala_hidpi() {
@@ -210,7 +210,7 @@ einstellungen_gui() {
 }
 
 gui() {
-  # Neues Fenster im Leuchtsignal-Stil; die yad-Fassung unten bleibt als Rückfall
+  # Neues Fenster in der Designsprache; die yad-Fassung unten bleibt als Rückfall
   [[ -r /usr/local/lib/nordlicht/ui/widgets.py && -z "${NL_YAD:-}" ]] && exec python3 -I /usr/local/lib/nordlicht/ui/widgets.py
   while true; do
     conf_lesen

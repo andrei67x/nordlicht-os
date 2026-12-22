@@ -101,14 +101,14 @@ setzen() {   # setzen KANAL PFAD TYP WERT  – nur schreiben, wenn sich etwas ä
 
 look_wallpaper() {
   local id f w
-  id="$(cat "$HOME/.config/nordlicht/look" 2>/dev/null)"; id="${id:-hanse}"
+  id="$(cat "$HOME/.config/nordlicht/look" 2>/dev/null)"; id="${id:-kai}"
   for f in "$HOME/.local/share/nordlicht/looks/$id.look" "/usr/share/nordlicht/looks/$id.look"; do
     if [[ -f "$f" ]]; then
       w="$(sed -n 's/^WALLPAPER=//p' "$f" | head -n1)"
       [[ -f "$w" ]] && { echo "$w"; return; }
     fi
   done
-  echo /usr/share/backgrounds/nordlicht/elbnacht.jpg
+  echo /usr/share/backgrounds/nordlicht/kai-dunkel.jpg
 }
 
 hintergrund_neue_bildschirme() {
@@ -167,7 +167,7 @@ anpassen() {   # anpassen [erzwingen]
 
   # Retina-Faktor und Textgröße (GTK-Apps übernehmen das sofort)
   setzen xsettings /Gdk/WindowScalingFactor int "$hidpi" && { geaendert=1; plank_neu=1; }
-  # Fensterleisten in passender Auflösung (Leuchtsignal liefert -xhdpi für Retina)
+  # Fensterleisten in passender Auflösung (Kai und Seezeichen liefern -xhdpi für Retina)
   command -v nordlicht-look >/dev/null && nordlicht-look --fensterleisten >/dev/null 2>&1
   setzen xsettings /Xft/DPI int "$xft" && geaendert=1
   setzen xsettings /Gtk/CursorThemeSize int "$(( (24 * xft / 96 + 1) / 2 * 2 * hidpi ))" && geaendert=1
@@ -267,7 +267,7 @@ status_text() {
 }
 
 gui() {
-  # Neues Fenster im Leuchtsignal-Stil; die yad-Fassung unten bleibt als Rückfall
+  # Neues Fenster in der Designsprache; die yad-Fassung unten bleibt als Rückfall
   [[ -r /usr/local/lib/nordlicht/ui/anzeige.py && -z "${NL_YAD:-}" ]] && exec python3 -I /usr/local/lib/nordlicht/ui/anzeige.py
   conf_lesen
   local wahl auswahl="" opt aus rc vm

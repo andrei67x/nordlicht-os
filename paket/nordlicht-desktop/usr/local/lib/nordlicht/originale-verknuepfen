@@ -1,5 +1,5 @@
 #!/bin/sh
-# Für die Icon-Stile (Glanz, Werkbank, Speicherstadt): legt in jedem angegebenen Icon-Ordner, der ein
+# Für die Icon-Packs Kai und Seezeichen: legt in jedem angegebenen Icon-Ordner, der ein
 # hicolor enthält, Nordlicht-Originale/<größe>/apps -> ../../hicolor/<größe>/apps an. So kommen auch die
 # Original-Icons von Flatpak-Apps und selbst installierten Apps vor Papirus (GTK sucht hicolor sonst zuletzt).
 # Aufruf: originale-verknuepfen ORDNER...   (z.B. /var/lib/flatpak/exports/share/icons ~/.local/share/icons)

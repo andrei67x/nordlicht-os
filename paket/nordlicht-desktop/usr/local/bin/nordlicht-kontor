@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# nordlicht-kontor – Apps an Bord holen (Leuchtsignal-Stil, GTK 3).
+# nordlicht-kontor – Apps an Bord holen (Designsprache des Looks, GTK 3).
 #   1. Ladung wählen (Jolle · Kutter · Lotse · Containerschiff · selbst packen)
 #   2. Ladeliste: Apps an- oder abwählen (Suche, Kategorien)
 #   3. Bestätigen → Installation sichtbar im Terminal (nordlicht-kontor-install)

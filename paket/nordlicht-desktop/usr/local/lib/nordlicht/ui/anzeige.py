@@ -1,4 +1,4 @@
-"""Bildschirm & Skalierung (Leuchtsignal-Stil). Aufgerufen von `nordlicht-anzeige` ohne Option.
+"""Bildschirm & Skalierung (Designsprache des Looks). Aufgerufen von `nordlicht-anzeige` ohne Option.
 Übernommen wird über `nordlicht-anzeige --skalierung …` und `--vm an|aus`."""
 import subprocess
 import sys

@@ -236,9 +236,9 @@ class Kontext:
     def look_daten(self):
         st = self.home / ".config/nordlicht"
         try:
-            self.look = (st / "look").read_text().strip() or "hanse"
+            self.look = (st / "look").read_text().strip() or "kai"
         except OSError:
-            self.look = "hanse"
+            self.look = "kai"
         try:
             m = (st / "look-modus").read_text().strip()
         except OSError:

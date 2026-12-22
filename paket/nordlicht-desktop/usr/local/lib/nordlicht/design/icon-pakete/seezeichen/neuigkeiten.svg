@@ -1,0 +1,2 @@
+<rect x="10" y="14" width="108" height="100" rx="24" fill="url(#ub-or{{m}})"/><rect x="10" y="14" width="108" height="100" rx="24" fill="url(#ub-gl{{m}})"/><rect x="32" y="34" width="64" height="58" rx="6" fill="#fff"/><rect x="40" y="42" width="48" height="8" rx="3" fill="{{c.or1}}"/>
+<path d="M40 60h20M40 68h20M40 76h20M66 60h22v20H66z" stroke="{{c.or1}}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M30 14.5h68" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

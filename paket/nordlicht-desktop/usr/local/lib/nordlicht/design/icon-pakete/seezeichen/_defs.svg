@@ -1,0 +1,11 @@
+<linearGradient id="ub-bl{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.bl0}}"/><stop offset="1" stop-color="{{c.bl1}}"/></linearGradient>
+<linearGradient id="ub-or{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.or0}}"/><stop offset="1" stop-color="{{c.or1}}"/></linearGradient>
+<linearGradient id="ub-na{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.na0}}"/><stop offset="1" stop-color="{{c.na1}}"/></linearGradient>
+<linearGradient id="ub-tu{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.tu0}}"/><stop offset="1" stop-color="{{c.tu1}}"/></linearGradient>
+<linearGradient id="ub-gr{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.gr0}}"/><stop offset="1" stop-color="{{c.gr1}}"/></linearGradient>
+<linearGradient id="ub-li{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.li0}}"/><stop offset="1" stop-color="{{c.li1}}"/></linearGradient>
+<linearGradient id="ub-fo{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.fo0}}"/><stop offset="1" stop-color="{{c.fo1}}"/></linearGradient>
+<linearGradient id="ub-ge{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.ge0}}"/><stop offset="1" stop-color="{{c.ge1}}"/></linearGradient>
+<linearGradient id="ub-ro{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.ro0}}"/><stop offset="1" stop-color="{{c.ro1}}"/></linearGradient>
+<linearGradient id="ub-sl{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.sl0}}"/><stop offset="1" stop-color="{{c.sl1}}"/></linearGradient>
+<linearGradient id="ub-gl{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>

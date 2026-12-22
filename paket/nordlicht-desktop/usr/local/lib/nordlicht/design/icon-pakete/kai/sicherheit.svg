@@ -1,0 +1,4 @@
+<path d="M64 16l44 14v30c0 28-20 46-44 56-24-10-44-28-44-56V30z" fill="{{c.blD}}"/>
+<path d="M64 8l44 14v30c0 28-20 46-44 56-24-10-44-28-44-56V22z" fill="url(#de-bl{{m}})"/>
+<path d="M46 58l12 12 24-26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M24 21.5l40-13 40 13" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

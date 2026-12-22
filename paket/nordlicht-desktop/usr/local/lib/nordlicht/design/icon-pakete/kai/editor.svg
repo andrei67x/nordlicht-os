@@ -1,0 +1,5 @@
+<path d="M26 22h56l20 20v74H26z" fill="{{c.grD}}"/>
+<path d="M26 14h56l20 20v74H26z" fill="url(#de-he{{m}})"/><path d="M82 14v20h20" fill="{{c.he1}}"/>
+<path d="M38 46h40M38 58h52M38 70h46M38 82h52M38 94h30" stroke="{{c.grD}}" stroke-width="4" stroke-linecap="round"/>
+<g transform="rotate(38 92 76)"><rect x="84" y="34" width="16" height="64" rx="3" fill="{{c.geD}}"/><rect x="84" y="30" width="16" height="64" rx="3" fill="url(#de-ge{{m}})"/><path d="M84 94l8 14 8-14z" fill="#f6d5b0"/><path d="M89.5 103.5l2.5 4.5 2.5-4.5z" fill="#241f31"/></g>
+<path d="M30 14.5h50" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

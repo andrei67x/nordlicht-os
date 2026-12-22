@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0">
   <property name="general" type="empty">
-    <property name="theme" type="string" value="Nordlicht-Hanse"/>
-    <property name="title_font" type="string" value="Inter Semi-Bold 10"/>
+    <property name="theme" type="string" value="Nordlicht-Kai-Dunkel"/>
+    <property name="title_font" type="string" value="IBM Plex Sans SemiBold 10"/>
     <property name="title_alignment" type="string" value="center"/>
-    <!-- Schließen / Minimieren / Maximieren links – wie am Mac -->
-    <property name="button_layout" type="string" value="CHM|"/>
+    <!-- Kai: Minimieren / Maximieren / Schließen rechts (Seezeichen: links – setzt nordlicht-look) -->
+    <property name="button_layout" type="string" value="|HMC"/>
     <property name="use_compositing" type="bool" value="true"/>
     <!-- Bildsynchronisation fest über GLX: „auto“ wählt oft XPresent – das ruckelt beim
          Verschieben von Fenstern und zeigt Streifen (Intel- und AMD-Macs) -->

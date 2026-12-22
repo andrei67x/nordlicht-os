@@ -1,4 +1,4 @@
-"""Nordlicht Widgets – Einstellungsfenster (Leuchtsignal-Stil). Aufgerufen von `nordlicht-widgets` ohne Option.
+"""Nordlicht Widgets – Einstellungsfenster (Designsprache des Looks). Aufgerufen von `nordlicht-widgets` ohne Option.
 Übernommen wird mit einem Aufruf `nordlicht-widgets --konfig …` (und ggf. `--ort`)."""
 import subprocess
 import sys

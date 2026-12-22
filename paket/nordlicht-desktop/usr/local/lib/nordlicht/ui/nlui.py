@@ -1,10 +1,12 @@
-"""nlui – gemeinsame Bausteine für Nordlicht-Fenster im Leuchtsignal-Stil (GTK 3).
+"""nlui – gemeinsame Bausteine für Nordlicht-Fenster (GTK 3) in der Designsprache des Looks.
 
-Farben kommen aus dem aktiven Look (GTK-Theme), Formen sind überall gleich:
-Kopf mit großem Icon und Titel in Space Grotesk, Karten-Listen, Status-Pillen,
-Hinweis-Banner und eine Knopfleiste unten rechts.
+Farben kommen aus dem aktiven Look (GTK-Theme), Formen aus der Designsprache:
+  Kai        – IBM Plex Sans, Radius 10, Karten mit Kaikante (dunklere Unterkante)
+  Seezeichen – Rubik, Radius 16, Pillen, weiche Schatten
+Kopf mit großem Icon und Titel, Karten-Listen, Status-Pillen, Hinweis-Banner und Knopfleiste unten rechts.
 """
 import os
+from pathlib import Path
 import shlex
 import subprocess
 
@@ -15,14 +17,14 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
 
-CSS = b"""
+CSS = """
 .nl-kopf { padding: 22px 26px 10px 26px; }
-.nl-titel { font-family: "Space Grotesk", "Inter", sans-serif; font-size: 19pt; font-weight: 700; }
+.nl-titel { font-family: "@TITEL@", "Inter", sans-serif; font-size: 19pt; font-weight: 600; }
 .nl-unter { font-size: 10.5pt; opacity: 0.72; }
-.nl-abschnitt { font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 700; font-size: 9pt;
+.nl-abschnitt { font-family: "@TITEL@", "Inter", sans-serif; font-weight: 600; font-size: 9pt;
                 letter-spacing: 0.08em; opacity: 0.55; margin: 10px 4px 2px 4px; }
 list.nl-liste { background-color: transparent; }
-list.nl-liste row { border-radius: 14px; margin: 3px 0; padding: 10px 12px;
+list.nl-liste row { border-radius: @RADIUS@; margin: 3px 0; padding: 10px 12px;
                     background-color: alpha(@theme_fg_color, 0.045); outline: none; }
 list.nl-liste row:hover { background-color: alpha(@theme_fg_color, 0.085); }
 list.nl-liste row:selected, list.nl-liste row:selected:hover {
@@ -36,19 +38,39 @@ list.nl-liste row:selected label { color: @theme_fg_color; }
 .nl-pille.ok { background-color: alpha(#2fb57c, 0.18); color: #1f9d6a; }
 .nl-pille.warn { background-color: alpha(#f0a020, 0.20); color: #b9720a; }
 .nl-pille.akzent { background-color: alpha(@theme_selected_bg_color, 0.18); }
-.nl-hinweis { border-radius: 14px; padding: 12px 14px; background-color: alpha(@theme_selected_bg_color, 0.10); }
+.nl-hinweis { border-radius: @RADIUS@; padding: 12px 14px; background-color: alpha(@theme_selected_bg_color, 0.10); }
 .nl-hinweis.warn { background-color: alpha(#f0a020, 0.16); }
 .nl-hinweis-titel { font-weight: 700; }
 .nl-fuss { padding: 12px 22px 18px 22px; }
-.nl-karte { border-radius: 16px; padding: 10px; background-color: alpha(@theme_fg_color, 0.045); }
+.nl-karte { border-radius: @RADIUS@; padding: 10px; background-color: alpha(@theme_fg_color, 0.045); }
 .nl-karte:hover { background-color: alpha(@theme_fg_color, 0.085); }
 .nl-karte.gewaehlt { box-shadow: inset 0 0 0 2px @theme_selected_bg_color; background-color: alpha(@theme_selected_bg_color, 0.12); }
 .nl-klein { font-size: 9pt; opacity: 0.65; }
-flowbox.nl-raster flowboxchild { padding: 0; border-radius: 16px; outline: none; background-color: transparent; }
+flowbox.nl-raster flowboxchild { padding: 0; border-radius: @RADIUS@; outline: none; background-color: transparent; }
 flowbox.nl-raster flowboxchild:selected { background-color: transparent; background-image: none; }
 """
 
 _stil_da = False
+
+
+def sprache():
+    """Designsprache des aktiven Looks: „kai“ oder „seezeichen“ (frühere Looks zählen als Kai)."""
+    try:
+        lid = (Path.home() / ".config/nordlicht/look").read_text().strip()
+    except OSError:
+        lid = ""
+    return "seezeichen" if lid.startswith(("seezeichen", "hafen", "sorbet", "polarnacht", "speicherstadt")) else "kai"
+
+
+def sprach_css():
+    if sprache() == "seezeichen":
+        titel, radius = "Rubik", "16px"
+        extra = ".nl-karte, list.nl-liste row { box-shadow: 0 4px 14px alpha(black, 0.10); }\n" \
+                "button.text-button { border-radius: 999px; }\n"
+    else:
+        titel, radius = "IBM Plex Sans", "10px"
+        extra = ".nl-karte, list.nl-liste row { box-shadow: 0 2px alpha(@theme_fg_color, 0.16); }\n"
+    return (CSS.replace("@TITEL@", titel).replace("@RADIUS@", radius) + extra).encode()
 
 
 def stil():
@@ -56,7 +78,7 @@ def stil():
     if _stil_da:
         return
     prov = Gtk.CssProvider()
-    prov.load_from_data(CSS)
+    prov.load_from_data(sprach_css())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     _stil_da = True
 

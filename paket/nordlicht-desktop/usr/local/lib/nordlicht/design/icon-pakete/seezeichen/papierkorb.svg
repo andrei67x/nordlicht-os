@@ -1,0 +1,3 @@
+<path d="M28 34h72l-6 76q-1 8-9 8H43q-8 0-9-8z" fill="url(#ub-sl{{m}})"/><path d="M28 34h72l-6 76q-1 8-9 8H43q-8 0-9-8z" fill="url(#ub-gl{{m}})"/>
+<path d="M48 50v50M64 50v50M80 50v50" stroke="#fff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>
+<rect x="20" y="22" width="88" height="14" rx="7" fill="url(#ub-sl{{m}})"/><rect x="50" y="12" width="28" height="12" rx="5" fill="url(#ub-sl{{m}})"/><path d="M24 22.5h80" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

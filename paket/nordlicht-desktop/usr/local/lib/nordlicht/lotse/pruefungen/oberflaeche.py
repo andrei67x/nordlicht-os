@@ -205,7 +205,7 @@ def _fenster_pruefen(ktx, anz, w, name, bereich, modus_pruefen):
     # Titelleiste & Rahmen
     if csd:
         yield Fund("niedrig", f"{name} zeichnet eine eigene Titelleiste",
-                   "Statt der Nordlicht-Leiste mit roten/gelben/grünen Knöpfen – sieht anders aus als die übrigen "
+                   "Statt der Nordlicht-Leiste der Designsprache (Kai oder Seezeichen) – sieht anders aus als die übrigen "
                    "Fenster.", bild=bild, kategorie="konsistenz", bereich=bereich)
     elif o < 8 and not eigen:
         yield Fund("hoch", f"{name}: keine Titelleiste",

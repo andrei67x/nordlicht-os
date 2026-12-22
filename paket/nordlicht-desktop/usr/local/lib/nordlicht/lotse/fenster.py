@@ -1,4 +1,4 @@
-"""Nordlicht Lotse – Fenster (Leuchtsignal-Stil). Der eigentliche Lauf passiert in motor.py
+"""Nordlicht Lotse – Fenster (Designsprache des Looks). Der eigentliche Lauf passiert in motor.py
 (eigener Prozess); das Fenster liest dessen Ereignisse Zeile für Zeile mit."""
 import datetime
 import json
@@ -42,7 +42,7 @@ CSS = b"""
 .ampel.rot { box-shadow: inset 0 0 0 2px alpha(#e5484d, 0.85); }
 .ampel.gelb { box-shadow: inset 0 0 0 2px alpha(#e8b528, 0.85); }
 .ampel.gruen { box-shadow: inset 0 0 0 2px alpha(#2fb57c, 0.75); }
-.ampel-zahl { font-family: "Space Grotesk", "Inter", sans-serif; font-size: 18pt; font-weight: 700; }
+.ampel-zahl { font-family: "IBM Plex Sans", "Inter", sans-serif; font-size: 18pt; font-weight: 700; }
 .lotse-beleg { font-family: monospace; font-size: 9pt; }
 """
 

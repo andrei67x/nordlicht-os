@@ -30,7 +30,7 @@ VOLLBILD = MODUS != "test" or "--vollbild" in sys.argv   # mit --test: Vollbild 
 ROOT = "/usr/local/sbin/nordlicht-einrichtung-root"
 LOOKS = Path("/usr/share/nordlicht/looks")
 KATALOG = Path("/usr/share/nordlicht/kontor/katalog.tsv")
-HINTERGRUND = "/usr/share/backgrounds/nordlicht/elbnacht.jpg"
+HINTERGRUND = "/usr/share/backgrounds/nordlicht/kai-dunkel.jpg"
 SICHER = re.compile(r"^[A-Za-z0-9 ._()&/+-]*$")
 
 # --------------------------------------------------------------- Sprachen ----
@@ -230,7 +230,7 @@ def touchpads():
 CSS = b"""
 .karte { background-color: rgba(248,250,252,0.95); border-radius: 22px; padding: 34px 44px;
          border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 24px 70px rgba(4,14,28,0.45); }
-.titel { font-family: "Space Grotesk", "Inter", sans-serif; font-size: 25pt; font-weight: 700; color: #102a43; }
+.titel { font-family: "IBM Plex Sans", "Inter", sans-serif; font-size: 25pt; font-weight: 700; color: #102a43; }
 .text  { font-size: 12pt; color: #334e68; }
 .klein { font-size: 10pt; color: #627d98; }
 .fehler { font-size: 10.5pt; color: #b42318; }
@@ -257,7 +257,7 @@ class Assistent(Gtk.Window):
         super().__init__(title="Nordlicht einrichten")
         self.set_icon_name("nordlicht")
         self.wahl = {"sprache": "de_DE.UTF-8", "tastatur": "de-mac", "tippen": True, "natuerlich": True,
-                     "tempo": 0.2, "look": "hanse", "modus": "dunkel", "auto_updates": True,
+                     "tempo": 0.2, "look": "kai", "modus": "dunkel", "auto_updates": True,
                      "widgets": True, "ort": "Hamburg", "apps": set(), "pw_ohne": False, "sperre": True}
         self.aktuelle_tastatur = self._aktuelle_tastatur()
         self.wahl["tastatur"] = self.aktuelle_tastatur
@@ -789,8 +789,8 @@ class Assistent(Gtk.Window):
     # Look ---------------------------------------------------------------------
     def seite_look(self):
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        fluss = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=4,
-                            min_children_per_line=3, column_spacing=10, row_spacing=10, homogeneous=True)
+        fluss = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=2,
+                            min_children_per_line=2, column_spacing=10, row_spacing=10, homogeneous=True)
         self.modus_zeile = Gtk.Box(spacing=12)
         self.modus_zeile.set_no_show_all(True)
         gewaehlt_dunkel = False
@@ -802,7 +802,7 @@ class Assistent(Gtk.Window):
             vs = LOOKS / "vorschau" / f"{lid}.png"
             if vs.exists():
                 try:
-                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(vs), 168, 105, True)
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(vs), 280, 175, True)
                     box.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
                 except GLib.Error:
                     pass
@@ -1014,7 +1014,7 @@ class Assistent(Gtk.Window):
 
     def _look_jetzt(self):
         rc, out = befehl("nordlicht-look", "--anwenden", self.wahl["look"], timeout=120)
-        if rc == 0 and self.wahl["look"] == "hanse":
+        if rc == 0 and self.wahl["look"] in ("kai", "seezeichen"):
             befehl("nordlicht-look", "--modus", self.wahl["modus"], timeout=120)
         return rc, out
 

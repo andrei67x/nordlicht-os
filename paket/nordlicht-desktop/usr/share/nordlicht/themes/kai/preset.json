@@ -1,0 +1,38 @@
+{
+ "id": "kai",
+ "name": "Nordlicht-Kai",
+ "base": "Arc",
+ "accent": "#1c71d8",
+ "description": "Kai hell – ruhig und frontal, Elbblau auf Sand",
+ "neutrals": [
+  [
+   "#2f343f",
+   "#241f31"
+  ],
+  [
+   "#5c616c",
+   "#3d3846"
+  ],
+  [
+   "#bac3cf",
+   "#c0bfbc"
+  ],
+  [
+   "#dcdfe3",
+   "#deddda"
+  ],
+  [
+   "#e7e8eb",
+   "#ebeae8"
+  ],
+  [
+   "#f5f6f7",
+   "#f6f5f4"
+  ],
+  [
+   "#fbfbfc",
+   "#fafafa"
+  ]
+ ],
+ "icons": "Nordlicht-Kai"
+}

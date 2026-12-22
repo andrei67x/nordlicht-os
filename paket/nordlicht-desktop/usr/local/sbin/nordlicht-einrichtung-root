@@ -220,7 +220,7 @@ EOF
     ;;
 
   vorgaben)
-    look="${1:-hanse}" modus="${2:-auto}" widgets="${3:-an}" ort="${4:-Hamburg}"
+    look="${1:-kai}" modus="${2:-auto}" widgets="${3:-an}" ort="${4:-Hamburg}"
     [[ "$look" =~ ^[a-z0-9_-]+$ && -f "/usr/share/nordlicht/looks/$look.look" ]] || fail "Unbekannter Look."
     [[ "$modus" =~ ^(auto|hell|dunkel)$ && "$widgets" =~ ^(an|aus)$ ]] || fail "Ungültige Vorgaben."
     ort="$(printf '%s' "$ort" | tr -d '\n\r' | sed 's/[^[:alnum:] ._(),/+-]//g' | cut -c1-60)"

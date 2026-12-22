@@ -1,0 +1,6 @@
+<path d="M10 30q0-10 10-10h26q5 0 8 4l5 6h49q10 0 10 10v64q0 10-10 10H20q-10 0-10-10z" fill="url(#ub-fo{{m}})"/>
+<rect x="18" y="34" width="92" height="34" rx="4" fill="#fff" opacity=".95"/>
+<rect x="10" y="48" width="108" height="66" rx="10" fill="url(#ub-bl{{m}})"/>
+<rect x="10" y="48" width="108" height="66" rx="10" fill="url(#ub-gl{{m}})"/>
+<path d="M20 48.5h88" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" stroke-linecap="round"/>
+<path d="M58 72l18-4v22a5.5 5 0 1 1-4-4.8V75l-10 2.2V95a5.5 5 0 1 1-4-4.8z" fill="{{c.emb}}"/>

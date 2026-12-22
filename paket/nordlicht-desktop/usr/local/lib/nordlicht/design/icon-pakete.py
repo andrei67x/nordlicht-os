@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
-"""Nordlicht Icon-Stile „Glanz“, „Werkbank“ und „Speicherstadt“ – wählbar wie die Looks.
+"""Nordlicht Icon-Packs „Kai“ und „Seezeichen“ – je Look ein Icon-Theme (Tag- oder Nachtfassung).
 
-Gegenständliche Icons ohne Kachel, je Stil in einer Tag- und einer Nacht-Fassung:
-  * Nordlicht-Apps und allgemeine Aufgaben (Ordner, Terminal, Editor, Einstellungen …) bekommen
-    ein eigenes Objekt des Stils.
-  * Apps mit eigener Marke (Browser, Office, Claude …) behalten ihr Original-Icon: Die Themes fallen
-    zuerst auf „hicolor“ zurück, wo die Apps ihre eigenen Icons ablegen – erst danach auf Papirus.
-  * Status- und Symbol-Icons der Menüleiste kommen weiter von Papirus (passend zum Look).
+Kai: frontal, flach, mit Kaikante (dunklere Unterkante), Ordner mit Emblem – nah an Debian/GNOME.
+Seezeichen: Formcode (Kreis = Aktion, Kachel = Werkzeug, freie Form = Ort/Gerät) und Farbcode – nah an Ubuntu.
 
-Motive liegen als SVG-Vorlagen in icon-pakete/<stil>/<motiv>.svg (Ausschnitt eines 128er-Icons).
-Platzhalter: {{c.name}} = Farbe aus _farben.json (tag/nacht), {{m}} = Kennung für eindeutige IDs.
-_defs.svg enthält die Verläufe des Stils. Ein neues Motiv = eine SVG-Datei + Eintrag in NAMEN.
+  * Nordlicht-Apps und allgemeine Aufgaben (Ordner, Terminal, Editor, Einstellungen …) bekommen ein Motiv
+    der Sprache.
+  * Apps mit eigener Marke (Browser, Office, Claude …) behalten ihr Original-Icon: Die Themes erben zuerst
+    „Nordlicht-Originale“ (die apps-Ordner von hicolor), erst danach Papirus.
+  * Status- und Symbol-Icons der Menüleiste kommen von Papirus (passend zum Look).
+
+Motive liegen als SVG-Vorlagen in icon-pakete/<sprache>/<motiv>.svg (Inhalt eines 128er-Icons), entworfen
+auf dem Canvas „Nordlicht Designsprachen – Kai & Seezeichen“. Platzhalter: {{c.name}} = Farbe aus
+_farben.json (tag/nacht), {{m}} = Kennung für eindeutige IDs. _defs.svg enthält die Verläufe.
+Ein neues Motiv = eine SVG-Datei + Eintrag in NAMEN.
 
 Aufruf:  icon-pakete.py ZIEL [--rollen rollen.json] [--vorschau bild.svg]
-Erzeugt  Nordlicht-<Stil>, Nordlicht-<Stil>-Nacht (die Icons) und je Look Nordlicht-<Look>-<Stil>
-(nur index.theme: Stil in Tag- oder Nachtfassung + Original-Icons + Papirus-Variante des Looks).
+Erzeugt  je Look aus rollen.json das Icon-Theme rollen["looks"][id]["theme"] (z.B. Nordlicht-Kai-Dunkel)
+und Nordlicht-Originale.
 """
 import argparse
 import json
@@ -24,21 +27,23 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent / "icon-pakete"
 
 STILE = {
-    "glanz": ("Glanz", "Aluminium, Glas und Aqua-Gel – klassisch Mac-artig"),
-    "werkbank": ("Werkbank", "Stahlblech, Platinen und Phosphor – für Bastler und Admins"),
-    "speicherstadt": ("Speicherstadt", "Backstein, Grünspan und Elbwasser – Hamburg-Wahrzeichen"),
+    "kai": ("Kai", "frontal, flach, mit Kaikante – nah an Debian"),
+    "seezeichen": ("Seezeichen", "Form- und Farbcode wie im Fahrwasser – nah an Ubuntu"),
 }
 
-# Motiv -> (Kontext, Icon-Namen). Namen wie im Leuchtsignal-Pack, damit dieselben Apps abgedeckt sind.
+# Motiv -> (Kontext, Icon-Namen). Nur Nordlicht-Werkzeuge und allgemeine Aufgaben – Marken-Apps bleiben Original.
 NAMEN = {
     "dateien": ("apps", ["org.xfce.filemanager", "org.xfce.thunar", "thunar", "system-file-manager", "file-manager", "Thunar",
                          "org.gnome.Nautilus", "nemo"]),
     "ordner": ("places", ["folder", "inode-directory", "folder-open", "folder-new", "folder-saved-search", "folder-drag-accept",
-                          "user-home", "folder-home", "folder-documents", "folder-document", "folder-download", "folder-downloads",
-                          "folder-music", "folder-pictures", "folder-images", "folder-image", "folder-videos", "folder-video",
-                          "folder-desktop", "user-desktop", "desktop", "folder-templates", "folder-template", "folder-publicshare",
-                          "folder-public", "folder-remote", "folder-network", "folder-cloud", "network-workgroup", "folder-git",
-                          "folder-development", "folder-projects"]),
+                          "folder-publicshare", "folder-public", "folder-remote", "folder-network", "folder-cloud",
+                          "network-workgroup", "folder-git", "folder-development", "folder-projects"]),
+    "ordner-haus": ("places", ["user-home", "folder-home"]),
+    "ordner-dokument": ("places", ["folder-documents", "folder-document", "folder-templates", "folder-template"]),
+    "ordner-download": ("places", ["folder-download", "folder-downloads"]),
+    "ordner-bild": ("places", ["folder-pictures", "folder-images", "folder-image", "folder-videos", "folder-video"]),
+    "ordner-musik": ("places", ["folder-music"]),
+    "ordner-schreibtisch": ("places", ["user-desktop", "folder-desktop", "desktop"]),
     "terminal": ("apps", ["org.xfce.terminal", "org.xfce.terminalemulator", "org.xfce.terminal-settings", "utilities-terminal",
                           "terminal", "xfce4-terminal", "org.gnome.Terminal", "xterm"]),
     "editor": ("apps", ["org.xfce.mousepad", "mousepad", "accessories-text-editor", "text-editor", "org.gnome.TextEditor",
@@ -73,7 +78,10 @@ NAMEN = {
 # Motive, die eine andere Vorlage mitbenutzen
 VORLAGE = {"laufwerk_app": "laufwerk", "usb_app": "usb"}
 KONTEXTE = {"apps": "Applications", "places": "Places", "devices": "Devices"}
-ORIGINALE = "Nordlicht-Originale"   # = hicolor (Symlink), damit Original-Icons vor Papirus kommen
+ORIGINALE = "Nordlicht-Originale"   # apps-Ordner von hicolor, damit Original-Icons vor Papirus kommen
+# Das Nordlicht-Zeichen (hicolor/scalable/apps/nordlicht.svg) gilt in beiden Sprachen auch für diese Namen
+LOGO_NAMEN = ["nordlicht-willkommen", "nordlicht-logo", "distributor-logo", "start-here", "debian-logo", "xfce4-whiskermenu",
+              "org.xfce.panel.whiskermenu", "org.xfce.panel.applicationsmenu"]
 
 
 def lade(stil):
@@ -101,7 +109,9 @@ def fuellen(text, farbe, kennung):
 
 
 def schatten(farbe, kennung):
-    s = farbe.get("schatten", {"dx": 0, "dy": 5, "weich": 3, "farbe": "#122b45", "deckkraft": .22})
+    s = farbe.get("schatten")
+    if not s:   # Kai und Seezeichen: Tiefe steckt im Motiv (Kaikante bzw. Grundfläche), kein Filter
+        return ""
     weich = f'<feGaussianBlur in="SourceAlpha" stdDeviation="{s["weich"]}"/>' if s["weich"] else ""
     quelle = "" if s["weich"] else ' in="SourceAlpha"'
     return (f'<filter id="sw{kennung}" x="-20%" y="-20%" width="145%" height="150%">{weich}'
@@ -118,9 +128,10 @@ def icon(stil, modus, motiv, daten):
     farbe = farben[modus]
     kennung = f"-{stil[:2]}{modus[0]}-{vorlage}"
     inhalt = fuellen(motive[vorlage], farbe, kennung)
+    filt = schatten(farbe, kennung)
+    gruppe = f'<g filter="url(#sw{kennung})">{inhalt}</g>' if filt else inhalt
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">'
-            f'<defs>{fuellen(defs, farbe, kennung)}{schatten(farbe, kennung)}</defs>'
-            f'<g filter="url(#sw{kennung})">{inhalt}</g></svg>\n')
+            f'<defs>{fuellen(defs, farbe, kennung)}{filt}</defs>{gruppe}</svg>\n')
 
 
 def index_theme(name, kommentar, erbt, kontexte):
@@ -149,7 +160,7 @@ def originale_bauen(ziel_root):
     if o.is_symlink():
         o.unlink()
     o.mkdir(parents=True, exist_ok=True)
-    z = ["[Icon Theme]", f"Name={ORIGINALE}", "Comment=Original-Icons der Apps (hicolor) – für die Icon-Stile",
+    z = ["[Icon Theme]", f"Name={ORIGINALE}", "Comment=Original-Icons der Apps (hicolor) – für die Icon-Packs Kai und Seezeichen",
          "Hidden=true", "Directories=" + ",".join(f"{g}/apps" for g in GROESSEN), ""]
     for g in GROESSEN:
         (o / g).mkdir(exist_ok=True)
@@ -168,50 +179,52 @@ def originale_bauen(ziel_root):
     (o / "index.theme").write_text("\n".join(z), encoding="utf-8")
 
 
-def bauen(ziel_root, rollen):
+def bauen(ziel_root, rollen, logo=None):
     ziel_root = Path(ziel_root)
     # GTK sucht „hicolor“ immer zuletzt, egal wo es in Inherits steht – dann gewönne Papirus gegen die
     # Original-Icons der Apps. „Nordlicht-Originale“ zeigt nur auf die apps-Ordner von hicolor und lässt
     # sich vor Papirus einreihen; Status-Symbole der Menüleiste kommen so weiter von Papirus.
     originale_bauen(ziel_root)
-    for stil, (titel, text) in STILE.items():
-        daten = lade(stil)
-        for modus, endung in (("tag", ""), ("nacht", "-Nacht")):
-            name = f"Nordlicht-{titel}{endung}"
-            ziel = ziel_root / name
-            n = 0
-            kontexte = set()
-            for motiv, (kontext, namen) in NAMEN.items():
-                svg = icon(stil, modus, motiv, daten)
-                if svg is None:
-                    continue
-                d = ziel / "scalable" / kontext
-                d.mkdir(parents=True, exist_ok=True)
-                kontexte.add(kontext)
-                (d / f"{namen[0]}.svg").write_text(svg, encoding="utf-8")
-                for weitere in namen[1:]:
-                    p = d / f"{weitere}.svg"
-                    if p.exists() or p.is_symlink():
-                        p.unlink()
-                    p.symlink_to(f"{namen[0]}.svg")
-                n += len(namen)
-            # erbt nichts: die Look-Themes unten legen die Reihenfolge fest (hicolor vor Papirus)
-            (ziel / "index.theme").write_text(index_theme(
-                name, f"Nordlicht Icon-Stil {titel} ({'Nacht' if modus == 'nacht' else 'Tag'}) – {text}", "",
-                sorted(kontexte)), encoding="utf-8")
-            print(f"  {name}: {n} Icon-Namen")
-        # je Look ein schlankes Theme: Stil (Tag/Nacht passend zum Look) -> Originale -> Papirus des Looks
-        for look_id, r in rollen["looks"].items():
-            nacht = r.get("modus") == "dunkel"
-            name = f"{theme_name(look_id)}-{titel}"
-            ziel = ziel_root / name
-            ziel.mkdir(parents=True, exist_ok=True)
-            basis = f"Nordlicht-{titel}{'-Nacht' if nacht else ''}"
-            (ziel / "index.theme").write_text(
-                "[Icon Theme]\n"
-                f"Name={name}\nComment=Nordlicht Icon-Stil {titel} im Look {look_id}\n"
-                f"Inherits={basis},{ORIGINALE},{r['papirus']},Adwaita,hicolor\nExample=folder\nDirectories=\n", encoding="utf-8")
-        print(f"  {len(rollen['looks'])} Look-Themes für {titel}")
+    daten = {stil: lade(stil) for stil in STILE}
+    for look_id, r in rollen["looks"].items():
+        stil = r["sprache"]
+        titel, text = STILE[stil]
+        modus = "nacht" if r.get("modus") == "dunkel" else "tag"
+        name = r["theme"]
+        ziel = ziel_root / name
+        n = 0
+        kontexte = set()
+        for motiv, (kontext, namen) in NAMEN.items():
+            svg = icon(stil, modus, motiv, daten[stil])
+            if svg is None:
+                print(f"  ! {stil}: Motiv {motiv} fehlt")
+                continue
+            d = ziel / "scalable" / kontext
+            d.mkdir(parents=True, exist_ok=True)
+            kontexte.add(kontext)
+            (d / f"{namen[0]}.svg").write_text(svg, encoding="utf-8")
+            for weitere in namen[1:]:
+                p = d / f"{weitere}.svg"
+                if p.exists() or p.is_symlink():
+                    p.unlink()
+                p.symlink_to(f"{namen[0]}.svg")
+            n += len(namen)
+        if logo and Path(logo).exists():
+            d = ziel / "scalable" / "apps"
+            d.mkdir(parents=True, exist_ok=True)
+            kontexte.add("apps")
+            (d / "nordlicht.svg").write_bytes(Path(logo).read_bytes())
+            for weitere in LOGO_NAMEN:
+                p = d / f"{weitere}.svg"
+                if p.exists() or p.is_symlink():
+                    p.unlink()
+                p.symlink_to("nordlicht.svg")
+            n += len(LOGO_NAMEN) + 1
+        erbt = f"{ORIGINALE},{r['papirus']},Adwaita,hicolor"
+        (ziel / "index.theme").write_text(index_theme(
+            name, f"Nordlicht Icons {titel} ({'Nacht' if modus == 'nacht' else 'Tag'}) – {text}", erbt,
+            sorted(kontexte)), encoding="utf-8")
+        print(f"  {name}: {n} Icon-Namen ({titel}, {modus})")
 
 
 def vorschau(ziel_svg, groesse=96):
@@ -250,11 +263,12 @@ def main():
     ap.add_argument("ziel", nargs="?")
     ap.add_argument("--rollen", default="/usr/share/nordlicht/designsprache/rollen.json")
     ap.add_argument("--vorschau")
+    ap.add_argument("--logo", default=str(Path(__file__).resolve().parents[4] / "share/icons/hicolor/scalable/apps/nordlicht.svg"))
     a = ap.parse_args()
     if a.vorschau:
         vorschau(a.vorschau)
     if a.ziel:
-        bauen(a.ziel, json.loads(Path(a.rollen).read_text(encoding="utf-8")))
+        bauen(a.ziel, json.loads(Path(a.rollen).read_text(encoding="utf-8")), a.logo)
 
 
 if __name__ == "__main__":

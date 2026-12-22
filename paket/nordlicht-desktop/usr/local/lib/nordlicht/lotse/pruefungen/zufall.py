@@ -230,7 +230,7 @@ def _look_stimmt(ktx):
     ktx.look_daten()
     L, dunkel = ktx.L, ktx.L.get("DUNKEL", "false") == "true"
     soll = {"xsettings /Net/ThemeName": L.get("GTK_THEME"), "xfwm4 /general/theme": L.get("WM_THEME"),
-            "xfce4-notifyd /theme": "Nordlicht-Dunkel" if dunkel else "Nordlicht-Hell",
+            "xfce4-notifyd /theme": L.get("GTK_THEME"), "xfwm4 /general/button_layout": L.get("FENSTERKNOEPFE"),
             "xfce4-panel /panels/dark-mode": "true" if dunkel else "false"}
     ab = []
     for k, erwartet in soll.items():

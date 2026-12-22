@@ -1,7 +1,0 @@
-<ellipse cx="64" cy="118" rx="30" ry="5" fill="url(#ga-bs{{m}})"/>
-<rect x="50" y="8" width="28" height="30" rx="3" fill="url(#ga-alu{{m}})"/>
-<rect x="56" y="16" width="6" height="6" rx="1" fill="#5d6875"/><rect x="66" y="16" width="6" height="6" rx="1" fill="#5d6875"/>
-<rect x="38" y="34" width="52" height="82" rx="12" fill="url(#ga-aqua{{m}})"/>
-<rect x="44" y="40" width="14" height="70" rx="6" fill="#fff" opacity=".35"/>
-<circle cx="64" cy="96" r="5" fill="#fff" opacity=".85"/>
-<path d="M48 34.5h32" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

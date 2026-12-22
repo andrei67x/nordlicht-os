@@ -1,0 +1,5 @@
+<circle cx="64" cy="64" r="54" fill="url(#ub-na{{m}})"/>
+<circle cx="64" cy="64" r="54" fill="url(#ub-gl{{m}})"/>
+<path d="M28 54q0-8 8-8h10l6-8h24l6 8h10q8 0 8 8v32q0 8-8 8H36q-8 0-8-8z" fill="#fff"/>
+<circle cx="64" cy="69" r="13" fill="{{c.na1}}"/><circle cx="64" cy="69" r="6" fill="{{c.or0}}"/>
+<path d="M30 24a54 54 0 0 1 68 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

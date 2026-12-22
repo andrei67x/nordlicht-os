@@ -4,9 +4,9 @@
 case "${1:-}" in
   ""|gui|--gui) exec nordlicht-look ;;
   list)         exec nordlicht-look --liste ;;
-  current)      cat "$HOME/.config/nordlicht/look" 2>/dev/null || echo hanse ;;
+  current)      cat "$HOME/.config/nordlicht/look" 2>/dev/null || echo kai ;;
   set)          id="${2:-}"
-                [[ "$id" == standard ]] && id="$(cat /etc/nordlicht/standard-look 2>/dev/null || echo hanse)"
+                [[ "$id" == standard ]] && id="$(cat /etc/nordlicht/standard-look 2>/dev/null || echo kai)"
                 exec nordlicht-look --anwenden "$id" ;;
   *)            echo "Aufruf: nordlicht-theme [list|current|set ID]  (mehr: nordlicht-look --help)"; exit 2 ;;
 esac

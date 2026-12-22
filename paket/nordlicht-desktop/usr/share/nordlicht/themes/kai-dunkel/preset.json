@@ -1,0 +1,42 @@
+{
+ "id": "kai-dunkel",
+ "name": "Nordlicht-Kai-Dunkel",
+ "base": "Arc-Dark",
+ "accent": "#3584e4",
+ "description": "Kai dunkel – Schiefer und Elbblau",
+ "neutrals": [
+  [
+   "#2b2e39",
+   "#151a22"
+  ],
+  [
+   "#2f343f",
+   "#1a1f28"
+  ],
+  [
+   "#383c4a",
+   "#1e2430"
+  ],
+  [
+   "#404552",
+   "#242a35"
+  ],
+  [
+   "#505666",
+   "#303846"
+  ],
+  [
+   "#5d626e",
+   "#4a5263"
+  ],
+  [
+   "#bac3cf",
+   "#a7adb8"
+  ],
+  [
+   "#d3dae3",
+   "#eef0f3"
+  ]
+ ],
+ "icons": "Nordlicht-Kai-Dunkel"
+}

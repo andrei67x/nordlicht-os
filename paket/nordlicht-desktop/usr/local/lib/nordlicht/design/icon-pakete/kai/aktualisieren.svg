@@ -1,0 +1,7 @@
+<circle cx="64" cy="66" r="50" fill="{{c.grnD}}"/>
+<circle cx="64" cy="58" r="50" fill="url(#de-gr{{m}})"/>
+<path d="M40 52a26 26 0 0 1 44-12" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>
+<path d="M78 26l10 16-18 3z" fill="#fff"/>
+<path d="M88 64a26 26 0 0 1-44 12" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>
+<path d="M50 90l-10-16 18-3z" fill="#fff"/>
+<path d="M32 22a50 50 0 0 1 64 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

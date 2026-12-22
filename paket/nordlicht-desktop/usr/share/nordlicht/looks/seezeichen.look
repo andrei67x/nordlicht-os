@@ -1,0 +1,33 @@
+# Designsprache Seezeichen – Themes, Icons, Fensterleisten und Dock erzeugt der Paketbau aus designsprache/rollen.json
+NAME=🚩 Seezeichen
+BESCHREIBUNG=Klare Zeichen im Fahrwasser – Form und Farbe sagen, was etwas ist. Nah an Ubuntu
+REIHENFOLGE=20
+GTK_THEME=Nordlicht-Seezeichen
+WM_THEME=Nordlicht-Seezeichen
+ICON_THEME=Nordlicht-Seezeichen
+CURSOR_THEME=Adwaita
+FONT=Rubik 10
+FONT_ERSATZ=Inter 10
+WALLPAPER=/usr/share/backgrounds/nordlicht/seezeichen-hell.jpg
+PANEL_FARBE=#101e30
+PANEL_DECKKRAFT=0.80
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Seezeichen
+DUNKEL=false
+FENSTERKNOEPFE=CHM|
+# Dunkler Fenster-Modus (nordlicht-look --modus hell|dunkel|auto)
+DUNKEL_VARIANTE=seezeichen-dunkel
+VORSCHAU=/usr/share/nordlicht/looks/vorschau/seezeichen.png
+TERMINAL_VORDERGRUND=#122b45
+TERMINAL_HINTERGRUND=#ffffff
+TERMINAL_CURSOR=#e95420
+TERMINAL_PALETTE=#122b45;#d6332a;#2a9d5c;#b7791f;#1c71d8;#8e44ad;#1fa3a3;#dfe6ee;#4f6580;#e95420;#3fbf78;#d4a017;#3a8be0;#a35ec4;#2bc0c0;#ffffff
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#ffffff
+WIDGET_DECKKRAFT=0.86
+WIDGET_TEXT=#122b45
+WIDGET_GEDAEMPFT=#4f6580
+WIDGET_AKZENT=#e95420
+WIDGET_LINIE=
+WIDGET_RAND=0.25
+WIDGET_RADIUS=16

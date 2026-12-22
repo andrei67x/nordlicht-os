@@ -1,8 +1,8 @@
 #!/bin/sh
-# IBM Plex Sans (SIL Open Font License 1.1) für den Look „Hafen“.
+# IBM Plex Sans (SIL Open Font License 1.1) für die Designsprache „Kai“.
 # Debian 13 hat kein Paket dafür, deshalb direkt vom offiziellen IBM-Release.
 # Fester Prüfwert: Wenn die Datei nicht passt, wird nichts installiert.
-# Ohne Internet schlägt der Build nicht fehl – „Hafen“ nimmt dann Inter.
+# Ohne Internet schlägt der Build nicht fehl – „Kai“ nimmt dann Inter.
 set -e
 VER="1.1.0"
 URL="https://github.com/IBM/plex/releases/download/%40ibm%2Fplex-sans%40${VER}/ibm-plex-sans.zip"
@@ -21,6 +21,6 @@ if curl -fsSL --retry 3 -o "$TMP/plex.zip" "$URL" \
   fc-cache -f "$DEST" >/dev/null 2>&1 || true
   echo "IBM Plex Sans $VER installiert ($(ls "$DEST" | wc -l) Schnitte)"
 else
-  echo "WARNUNG: IBM Plex Sans nicht geladen – Look „Hafen“ nutzt Inter." >&2
+  echo "WARNUNG: IBM Plex Sans nicht geladen – „Kai“ nutzt Inter." >&2
 fi
 rm -rf "$TMP"

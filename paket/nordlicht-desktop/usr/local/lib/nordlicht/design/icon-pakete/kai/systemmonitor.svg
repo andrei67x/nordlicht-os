@@ -1,0 +1,6 @@
+<rect x="10" y="22" width="108" height="90" rx="10" fill="{{c.grD}}"/>
+<rect x="10" y="14" width="108" height="90" rx="10" fill="url(#de-he{{m}})"/>
+<rect x="18" y="22" width="92" height="74" rx="5" fill="#ffffff"/>
+<path d="M18 46h92M18 72h92" stroke="{{c.he1}}" stroke-width="2"/>
+<path d="M22 80l14-10 10 6 12-26 12 30 12-18 10 6 14-16" stroke="url(#de-gr{{m}})" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20 14.5h88" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

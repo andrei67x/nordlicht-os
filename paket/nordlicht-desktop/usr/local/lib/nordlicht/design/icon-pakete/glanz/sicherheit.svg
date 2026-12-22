@@ -1,6 +1,0 @@
-<ellipse cx="64" cy="117" rx="38" ry="6" fill="url(#ga-bs{{m}})"/>
-<path d="M64 8l44 14v34c0 28-20 48-44 58-24-10-44-30-44-58V22z" fill="url(#ga-alu{{m}})"/>
-<path d="M64 16l36 12v28c0 23-16 40-36 49-20-9-36-26-36-49V28z" fill="url(#ga-gel{{m}})"/>
-<path d="M46 60l12 12 24-26" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M30 32l34-11 34 11v10q-34-12-68 6z" fill="#fff" opacity=".35"/>
-<path d="M24 21.5l40-13 40 13" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

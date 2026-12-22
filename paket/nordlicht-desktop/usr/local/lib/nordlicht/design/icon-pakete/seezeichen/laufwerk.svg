@@ -1,0 +1,2 @@
+<rect x="10" y="38" width="108" height="64" rx="14" fill="url(#ub-sl{{m}})"/><rect x="10" y="38" width="108" height="64" rx="14" fill="url(#ub-gl{{m}})"/>
+<rect x="22" y="76" width="60" height="8" rx="4" fill="#fff" opacity=".85"/><circle cx="100" cy="80" r="5" fill="#6fd38f"/><path d="M24 38.5h80" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

@@ -1,8 +1,0 @@
-<ellipse cx="64" cy="118" rx="56" ry="6" fill="url(#hb-bs{{m}})"/>
-<rect x="12" y="70" width="104" height="40" fill="url(#hb-zi{{m}})"/>
-<path d="M16 78h96M16 88h96M16 98h96" stroke="#000" stroke-opacity=".12" stroke-width="1.5"/>
-<path d="M12 70V44q16-14 32-4 16-14 32-2 16-14 40 2v30z" fill="url(#hb-gl{{m}})"/>
-<path d="M20 70V40M28 70V36M36 70V38M44 70V40M52 70V34M60 70V30M68 70V33M76 70V38M84 70V32M92 70V29M100 70V31M108 70V36" stroke="#fff" stroke-opacity=".45" stroke-width="1"/>
-<path d="M12 56q16-8 32-2 16-8 32 0 16-8 40 2" stroke="#fff" stroke-opacity=".5" stroke-width="1.5" fill="none"/>
-<path d="M12 44q16-14 32-4 16-14 32-2 16-14 40 2" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-<rect x="6" y="108" width="116" height="9" rx="4.5" fill="url(#hb-wa{{m}})"/>

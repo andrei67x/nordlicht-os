@@ -1,0 +1,8 @@
+<linearGradient id="de-bl{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.bl0}}"/><stop offset="1" stop-color="{{c.bl1}}"/></linearGradient>
+<linearGradient id="de-he{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.he0}}"/><stop offset="1" stop-color="{{c.he1}}"/></linearGradient>
+<linearGradient id="de-du{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.du0}}"/><stop offset="1" stop-color="{{c.du1}}"/></linearGradient>
+<linearGradient id="de-gr{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.gr0}}"/><stop offset="1" stop-color="{{c.gr1}}"/></linearGradient>
+<linearGradient id="de-br{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.br0}}"/><stop offset="1" stop-color="{{c.br1}}"/></linearGradient>
+<linearGradient id="de-or{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.or0}}"/><stop offset="1" stop-color="{{c.or1}}"/></linearGradient>
+<linearGradient id="de-ge{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.ge0}}"/><stop offset="1" stop-color="{{c.ge1}}"/></linearGradient>
+<linearGradient id="de-kl{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.kl0}}"/><stop offset="1" stop-color="{{c.kl1}}"/></linearGradient>

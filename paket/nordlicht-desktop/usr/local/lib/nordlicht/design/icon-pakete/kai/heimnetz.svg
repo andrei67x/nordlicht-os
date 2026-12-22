@@ -1,0 +1,8 @@
+<path d="M40 40q24-20 48 0" stroke="url(#de-bl{{m}})" stroke-width="8" fill="none" stroke-linecap="round"/>
+<path d="M50 52q14-11 28 0" stroke="url(#de-bl{{m}})" stroke-width="8" fill="none" stroke-linecap="round"/>
+<rect x="26" y="40" width="8" height="40" rx="4" fill="url(#de-du{{m}})"/>
+<rect x="94" y="40" width="8" height="40" rx="4" fill="url(#de-du{{m}})"/>
+<rect x="12" y="78" width="104" height="36" rx="8" fill="{{c.grD}}"/>
+<rect x="12" y="70" width="104" height="36" rx="8" fill="url(#de-he{{m}})"/>
+<circle cx="30" cy="88" r="4" fill="#33d17a"/><circle cx="44" cy="88" r="4" fill="#33d17a"/><circle cx="58" cy="88" r="4" fill="#f6d32d"/>
+<path d="M20 70.5h88" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" stroke-linecap="round"/>

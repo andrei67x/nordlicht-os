@@ -1,0 +1,5 @@
+<rect x="10" y="46" width="108" height="64" rx="10" fill="{{c.grD}}"/>
+<rect x="10" y="38" width="108" height="64" rx="10" fill="url(#de-he{{m}})"/>
+<rect x="20" y="76" width="64" height="8" rx="4" fill="{{c.he1}}"/>
+<circle cx="100" cy="80" r="5" fill="#33d17a"/>
+<path d="M20 38.5h88" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

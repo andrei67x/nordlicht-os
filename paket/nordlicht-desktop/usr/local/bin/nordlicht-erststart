@@ -14,10 +14,10 @@ systemctl --user reset-failed bamfdaemon.service xdg-desktop-portal-gtk.service 
   xfce4-notifyd.service >/dev/null 2>&1 || true
 
 STATE="$HOME/.config/nordlicht"
-WALL="/usr/share/backgrounds/nordlicht/elbnacht.jpg"
+WALL="/usr/share/backgrounds/nordlicht/kai-dunkel.jpg"
 mkdir -p "$STATE"
 [[ -s "$STATE/look" ]] || cat /etc/nordlicht/standard-look 2>/dev/null > "$STATE/look"
-[[ -s "$STATE/look" ]] || echo hanse > "$STATE/look"   # Standard-Look (siehe nordlicht-look)
+[[ -s "$STATE/look" ]] || echo kai > "$STATE/look"   # Standard-Look (siehe nordlicht-look)
 # Neue Bildschirme bekommen das Hintergrundbild des aktiven Looks
 LOOK="$(cat "$STATE/look")"
 for f in "$HOME/.local/share/nordlicht/looks/$LOOK.look" "/usr/share/nordlicht/looks/$LOOK.look"; do

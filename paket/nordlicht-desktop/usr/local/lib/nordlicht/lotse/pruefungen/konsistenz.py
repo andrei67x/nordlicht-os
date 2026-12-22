@@ -13,25 +13,6 @@ def theme_da(name, unterordner=""):
     return any((d / name / unterordner).is_dir() for d in THEMES) if name else False
 
 
-STILE = {"glanz": "Glanz", "werkbank": "Werkbank", "speicherstadt": "Speicherstadt"}
-
-
-def erwartetes_icon_theme(ktx, basis):
-    """Wie nordlicht-look: ICON_THEME des Looks im gewählten Icon-Stil (Nordlicht-<Look>-<Stil>), falls vorhanden."""
-    if not basis:
-        return basis
-    for t in STILE.values():
-        basis = basis.removesuffix(f"-{t}")
-    try:
-        stil = (ktx.home / ".config/nordlicht/icon-stil").read_text().strip()
-    except OSError:
-        stil = ""
-    titel = STILE.get(stil)
-    if titel and basis.startswith("Nordlicht-") and any((d / f"{basis}-{titel}").is_dir() for d in ICONS):
-        return f"{basis}-{titel}"
-    return basis
-
-
 @pruefung("Look: Fenster, Leiste, Mitteilungen im selben Modus", "konsistenz")
 def look(ktx):
     L = ktx.L
@@ -45,9 +26,10 @@ def look(ktx):
     ist = {
         "GTK-Theme (Fenster)": (ktx.xfconf("xsettings", "/Net/ThemeName"), L.get("GTK_THEME")),
         "Fensterrahmen (xfwm4)": (ktx.xfconf("xfwm4", "/general/theme"), L.get("WM_THEME")),
-        "Symbole": (ktx.xfconf("xsettings", "/Net/IconThemeName"), erwartetes_icon_theme(ktx, L.get("ICON_THEME"))),
+        "Symbole": (ktx.xfconf("xsettings", "/Net/IconThemeName"), L.get("ICON_THEME")),
         "Mitteilungen": (ktx.xfconf("xfce4-notifyd", "/theme"),
-                         "Nordlicht-Dunkel" if soll_dunkel else "Nordlicht-Hell"),
+                         L.get("GTK_THEME") if theme_da(L.get("GTK_THEME"), "xfce-notify-4.0") else None),
+        "Fensterknöpfe": (ktx.xfconf("xfwm4", "/general/button_layout"), L.get("FENSTERKNOEPFE")),
         "Menüleiste/Popups (dark-mode)": (ktx.xfconf("xfce4-panel", "/panels/dark-mode"),
                                           "true" if soll_dunkel else "false"),
     }
@@ -65,9 +47,8 @@ def look(ktx):
     for schluessel, unter in (("GTK_THEME", "gtk-3.0"), ("WM_THEME", "xfwm4")):
         if L.get(schluessel) and not theme_da(L[schluessel], unter):
             fehlt.append(f"{schluessel}={L[schluessel]} ({unter} fehlt)")
-    for name in ("Nordlicht-Dunkel", "Nordlicht-Hell"):
-        if not theme_da(name, "xfce-notify-4.0"):
-            fehlt.append(f"Mitteilungs-Theme {name}")
+    if L.get("GTK_THEME", "").startswith("Nordlicht-") and not theme_da(L["GTK_THEME"], "xfce-notify-4.0"):
+        fehlt.append(f"Mitteilungen im Theme {L['GTK_THEME']} (xfce-notify-4.0 fehlt)")
     if L.get("ICON_THEME") and not any((d / L["ICON_THEME"]).is_dir() for d in ICONS):
         fehlt.append(f"ICON_THEME={L['ICON_THEME']}")
     if L.get("WALLPAPER") and not Path(L["WALLPAPER"]).is_file():

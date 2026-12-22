@@ -1,0 +1,32 @@
+# Designsprache Kai – Themes, Icons, Fensterleisten und Dock erzeugt der Paketbau aus designsprache/rollen.json
+NAME=⚓ Kai (dunkel)
+BESCHREIBUNG=Kai mit dunklen Fenstern
+REIHENFOLGE=10
+GTK_THEME=Nordlicht-Kai-Dunkel
+WM_THEME=Nordlicht-Kai-Dunkel
+ICON_THEME=Nordlicht-Kai-Dunkel
+CURSOR_THEME=Adwaita
+FONT=IBM Plex Sans 10
+FONT_ERSATZ=Inter 10
+WALLPAPER=/usr/share/backgrounds/nordlicht/kai-dunkel.jpg
+PANEL_FARBE=#0f131a
+PANEL_DECKKRAFT=0.97
+PANEL_DUNKEL=true
+DOCK_THEME=Nordlicht-Kai-Dunkel
+DUNKEL=true
+FENSTERKNOEPFE=|HMC
+# Dunkle Variante – erscheint nicht in der Liste
+VERSTECKT=true
+TERMINAL_VORDERGRUND=#eef0f3
+TERMINAL_HINTERGRUND=#1e2430
+TERMINAL_CURSOR=#62a0ea
+TERMINAL_PALETTE=#171421;#ed333b;#57e389;#f8e45c;#62a0ea;#c061cb;#5bc8af;#deddda;#5e5c64;#f66151;#8ff0a4;#f9f06b;#99c1f1;#dc8add;#93ddc2;#ffffff
+# Widgets (Seitenleiste)
+WIDGET_KARTE=#242a35
+WIDGET_DECKKRAFT=0.90
+WIDGET_TEXT=#eef0f3
+WIDGET_GEDAEMPFT=#a7adb8
+WIDGET_AKZENT=#62a0ea
+WIDGET_LINIE=
+WIDGET_RAND=0
+WIDGET_RADIUS=10

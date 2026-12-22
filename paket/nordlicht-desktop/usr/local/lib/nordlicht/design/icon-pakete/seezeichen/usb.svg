@@ -1,0 +1,3 @@
+<rect x="48" y="8" width="32" height="34" rx="4" fill="#c9d2dc"/><rect x="55" y="16" width="7" height="7" rx="1" fill="#6c7888"/><rect x="66" y="16" width="7" height="7" rx="1" fill="#6c7888"/>
+<rect x="36" y="36" width="56" height="80" rx="16" fill="url(#ub-bl{{m}})"/><rect x="36" y="36" width="56" height="80" rx="16" fill="url(#ub-gl{{m}})"/>
+<path d="M64 56v40M64 56l-6 8M64 56l6 8M64 82l-12-8M64 76l12-8" stroke="#fff" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 36.5h28" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" fill="none" stroke-linecap="round"/>

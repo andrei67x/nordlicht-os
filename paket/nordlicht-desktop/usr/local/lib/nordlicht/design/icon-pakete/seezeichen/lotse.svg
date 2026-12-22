@@ -1,0 +1,6 @@
+<rect x="10" y="14" width="108" height="100" rx="24" fill="url(#ub-bl{{m}})"/>
+<rect x="10" y="14" width="108" height="100" rx="24" fill="url(#ub-gl{{m}})"/>
+<rect x="30" y="40" width="26" height="46" rx="10" fill="#fff"/><rect x="72" y="40" width="26" height="46" rx="10" fill="#fff"/>
+<rect x="54" y="50" width="20" height="14" rx="3" fill="#fff"/>
+<circle cx="43" cy="74" r="8" fill="{{c.bl1}}"/><circle cx="85" cy="74" r="8" fill="{{c.bl1}}"/>
+<path d="M30 14.5h68" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" stroke-linecap="round"/>

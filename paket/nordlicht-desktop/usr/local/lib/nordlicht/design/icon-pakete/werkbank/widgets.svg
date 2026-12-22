@@ -1,9 +1,0 @@
-<ellipse cx="64" cy="117" rx="52" ry="6" fill="url(#wb-bs{{m}})"/>
-<rect x="8" y="14" width="112" height="98" rx="8" fill="url(#wb-st{{m}})"/>
-<circle cx="38" cy="40" r="20" fill="url(#wb-bk{{m}})"/><circle cx="38" cy="40" r="15" fill="{{c.weiss}}"/>
-<path d="M28 46a12 12 0 0 1 20 0" stroke="#d6453b" stroke-width="2" fill="none" stroke-dasharray="2 2"/><path d="M38 40l7 -8" stroke="#1d2125" stroke-width="2.5" stroke-linecap="round"/><circle cx="90" cy="40" r="20" fill="url(#wb-bk{{m}})"/><circle cx="90" cy="40" r="15" fill="{{c.weiss}}"/>
-<path d="M80 46a12 12 0 0 1 20 0" stroke="#d6453b" stroke-width="2" fill="none" stroke-dasharray="2 2"/><path d="M90 40l-9 -5" stroke="#1d2125" stroke-width="2.5" stroke-linecap="round"/><circle cx="38" cy="88" r="20" fill="url(#wb-bk{{m}})"/><circle cx="38" cy="88" r="15" fill="{{c.weiss}}"/>
-<path d="M28 94a12 12 0 0 1 20 0" stroke="#d6453b" stroke-width="2" fill="none" stroke-dasharray="2 2"/><path d="M38 88l10 -3" stroke="#1d2125" stroke-width="2.5" stroke-linecap="round"/><circle cx="90" cy="88" r="20" fill="url(#wb-bk{{m}})"/><circle cx="90" cy="88" r="15" fill="{{c.weiss}}"/>
-<path d="M80 94a12 12 0 0 1 20 0" stroke="#d6453b" stroke-width="2" fill="none" stroke-dasharray="2 2"/><path d="M90 88l2 -11" stroke="#1d2125" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="16" cy="22" r="2.5" fill="{{c.st1}}"/><circle cx="112" cy="22" r="2.5" fill="{{c.st1}}"/><circle cx="16" cy="104" r="2.5" fill="{{c.st1}}"/><circle cx="112" cy="104" r="2.5" fill="{{c.st1}}"/>
-<path d="M14 14.5h100" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

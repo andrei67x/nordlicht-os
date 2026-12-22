@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Nordlicht Widgets – frei platzierbare Karten auf dem Schreibtisch (Designsprache Leuchtsignal).
+"""Nordlicht Widgets – frei platzierbare Karten auf dem Schreibtisch (Designsprachen Kai und Seezeichen).
 
 Jedes Widget ist ein eigenes, rahmenloses Fenster unter allen anderen Fenstern. Es rastet in ein
 Raster ein, lässt sich mit der Maus verschieben und an der Ecke rechts unten größer und kleiner
@@ -137,20 +137,30 @@ class Look:
         self.laden()
 
     def laden(self):
-        lid = (CONF_DIR / "look").read_text().strip() if (CONF_DIR / "look").exists() else "hanse"
+        lid = (CONF_DIR / "look").read_text().strip() if (CONF_DIR / "look").exists() else "kai"
         modus = (CONF_DIR / "look-modus").read_text().strip() if (CONF_DIR / "look-modus").exists() else "dunkel"
-        datei = None
-        for d in LOOKS:
-            if (d / f"{lid}.look").exists():
-                datei = d / f"{lid}.look"
-                break
+        try:   # bei „automatisch“ merkt sich nordlicht-look die aktuelle Tageshälfte
+            phase = (Path.home() / ".cache/nordlicht/look-phase").read_text().strip().rsplit(":", 1)[-1]
+        except OSError:
+            phase = ""
+        nacht = modus == "dunkel" or (modus == "auto" and phase == "dunkel")
+
+        def datei_fuer(i):
+            for d in LOOKS:
+                if (d / f"{i}.look").exists():
+                    return d / f"{i}.look"
+            return None
+        datei = datei_fuer(lid) or datei_fuer("kai")
         lw = lies_kv(datei) if datei else {}
-        rollen = {}
+        if nacht and lw.get("DUNKEL_VARIANTE") and datei_fuer(lw["DUNKEL_VARIANTE"]):
+            lw = lies_kv(datei_fuer(lw["DUNKEL_VARIANTE"]))   # Widget-Farben der dunklen Variante
+        rollen, sprache = {}, {}
         try:
-            alle = json.loads(ROLLEN.read_text(encoding="utf-8"))["looks"]
-            rollen = alle.get(lid) or alle.get("hanse", {})
-            if modus == "dunkel" and lw.get("DUNKEL_VARIANTE") in alle:
-                rollen = alle[lw["DUNKEL_VARIANTE"]]
+            alle = json.loads(ROLLEN.read_text(encoding="utf-8"))
+            rollen = alle["looks"].get(lid) or alle["looks"].get("kai", {})
+            if nacht and f"{lid}-dunkel" in alle["looks"]:
+                rollen = alle["looks"][f"{lid}-dunkel"]
+            sprache = alle.get("sprachen", {}).get(rollen.get("sprache", "kai"), {})
         except (OSError, ValueError, KeyError):
             pass
         self.karte = hx(lw.get("WIDGET_KARTE"), rollen.get("karte", "#122b45"))
@@ -164,7 +174,8 @@ class Look:
         self.dunkel = sum(self.karte) / 3 < 0.5
         schrift = lw.get("WIDGET_SCHRIFT") or (lw.get("FONT") or "Inter 10").rsplit(" ", 1)[0]
         self.schrift = schrift or "Inter"
-        self.titel_schrift = "Space Grotesk"
+        self.titel_schrift = sprache.get("titel", "IBM Plex Sans")
+        self.kaikante = bool(sprache.get("kaikante", True))
         self.warn = hx("#ef4444")
 
 
@@ -722,22 +733,30 @@ INHALT = {"uhr": inhalt_uhr, "wetter": inhalt_wetter, "kalender": inhalt_kalende
 
 
 def karte_zeichnen(cr, look, opt, w, h, hover=False, bearbeiten=False):
-    """Karte im Leuchtsignal-Stil zeichnen. Gibt die Farben für den Inhalt zurück."""
+    """Karte in der Designsprache zeichnen (Kai: Kaikante, flach; Seezeichen: Glas, weicher Schatten).
+    Gibt die Farben für den Inhalt zurück."""
     stil = opt.get("stil", "glas")
     eigene = opt.get("farbe") or ""
     akzent = hx(eigene) if eigene else look.akzent
     karte = look.karte
     alpha = float(opt.get("deckkraft", look.deckkraft))
     text, leise = look.text, look.leise
-    r = float(opt.get("radius", 18))
+    r = float(opt.get("radius", look.radius))
     p = Pinsel(cr, look, {})
+    kai = look.kaikante and stil != "leuchtend"
     if stil == "leuchtend":
         tief = hx(eigene) if eigene else look.akzent2
         a = mische(akzent, (1, 1, 1), 0.05)
         b = mische(tief, (0, 0, 0), 0.28 if eigene else 0.12)
         text = (1, 1, 1)
         leise = mische((1, 1, 1), b, 0.3)
-    if stil != "klar":
+    if stil != "klar" and kai:
+        # Kaikante: dunklere Unterkante statt Schatten
+        p.rrect(0, 3, w, h, r)
+        k = mische(karte, (0, 0, 0), 0.35 if not look.dunkel else 0.55)
+        cr.set_source_rgba(*k, min(1.0, alpha + 0.05))
+        cr.fill()
+    if stil != "klar" and not kai:
         # weicher Schatten
         for i in range(5, 0, -1):
             p.rrect(-i * 0.8, -i * 0.3 + 3, w + i * 1.6, h + i * 1.2, r + i)
@@ -767,6 +786,11 @@ def karte_zeichnen(cr, look, opt, w, h, hover=False, bearbeiten=False):
                 p.rrect(0, 0, w, h, r)
                 cr.set_source(g)
                 cr.fill()
+    if stil != "klar" and kai:
+        p.rrect(0, 0, w, h, r)
+        cr.set_source_rgba(*karte, alpha if stil == "glas" else min(1.0, alpha + 0.15))
+        cr.fill()
+    if stil != "klar" and not kai:
         # Glanz oben
         g = cairo.LinearGradient(0, 0, 0, h * 0.45)
         g.add_color_stop_rgba(0, 1, 1, 1, 0.10 if look.dunkel or stil == "leuchtend" else 0.45)
@@ -790,7 +814,7 @@ def karte_zeichnen(cr, look, opt, w, h, hover=False, bearbeiten=False):
             cr.set_line_width(0.8)
             cr.stroke()
         # Leuchtlinie oben
-        if opt.get("linie", True) and stil != "leuchtend":
+        if opt.get("linie", bool(look.linie)) and stil != "leuchtend":
             linie = hx(look.linie) if look.linie and not eigene else akzent
             cr.save()
             p.rrect(0, 0, w, h, r)
