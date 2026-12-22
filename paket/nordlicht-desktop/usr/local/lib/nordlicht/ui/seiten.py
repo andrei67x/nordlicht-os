@@ -3,7 +3,8 @@
 Jede Seite liest und schreibt dieselben Einstellungen wie der Xfce-Dialog (xfconf bzw. dconf für das Dock),
 alles wirkt sofort. Unten auf jeder Seite führt „Alle Optionen …“ zum Xfce-Original.
 
-Seiten: tastatur, maus, energie, leiste, mitteilungen, fenster
+Seiten: tastatur, maus, energie, leiste, mitteilungen, fenster,
+        schreibtisch, apps, sitzung, barrierefreiheit, wechselmedien
 Aufbau einer Seite: Funktion (fenster) -> Gtk.Widget, eingetragen in SEITEN.
 """
 import glob
@@ -224,6 +225,13 @@ def liste_wahl(lb, titel, optionen, aktiv, wenn, text="", icon_name=None):
     cb.connect("changed", lambda c: c.get_active_id() is not None and wenn(werte[c.get_active_id()]))
     zeile(lb, titel, cb, text, icon_name)
     return cb
+
+
+def reihe(w):
+    """Die Karten-Zeile (ListBoxRow), in der ein Bedienelement steckt."""
+    while w is not None and not isinstance(w, Gtk.ListBoxRow):
+        w = w.get_parent()
+    return w
 
 
 def minuten(v):
@@ -663,6 +671,511 @@ def seite_fenster(_f):
     return s
 
 
+# =================================================================== Schreibtisch ===
+
+
+DESK = "xfce4-desktop"
+TAPETEN = "/usr/share/backgrounds/nordlicht"
+BILDER = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def monitore():
+    p = _lauf(["xrandr", "--listmonitors"])
+    namen = [z.split()[-1] for z in (p.stdout.splitlines()[1:] if p and p.returncode == 0 else []) if z.strip()]
+    return namen
+
+
+def hintergrund_jetzt():
+    for m in monitore():
+        w = xf_lies(DESK, f"/backdrop/screen0/monitor{m}/workspace0/last-image")
+        if w:
+            return w
+    p = _lauf(["xfconf-query", "-c", DESK, "-l"])
+    for prop in (p.stdout.split() if p and p.returncode == 0 else []):
+        if prop.endswith("/last-image"):
+            return xf_lies(DESK, prop)
+    return ""
+
+
+def hintergrund_setzen(pfad, stil=None):
+    """Bild (und Darstellung) auf allen Bildschirmen und Arbeitsflächen setzen."""
+    props = {f"/backdrop/screen0/monitor{m}/workspace{w}/last-image" for m in monitore() for w in range(4)}
+    p = _lauf(["xfconf-query", "-c", DESK, "-l"])
+    props |= {x for x in (p.stdout.split() if p and p.returncode == 0 else []) if x.endswith("/last-image")}
+    for prop in sorted(props):
+        if pfad:
+            xf_setze(DESK, prop, "string", pfad)
+        xf_setze(DESK, prop.rsplit("/", 1)[0] + "/image-style", "int", stil if stil is not None else 5)
+
+
+def tapeten_name(pfad):
+    return os.path.splitext(os.path.basename(pfad))[0].replace("-", " ").replace("_", " ").capitalize()
+
+
+def vorschau_bild(pfad, b=176, h=110):
+    from gi.repository import GdkPixbuf
+    try:
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(pfad, b * 2, -1, True)
+        f = max(b / pb.get_width(), h / pb.get_height())
+        pb = pb.scale_simple(max(b, int(pb.get_width() * f)), max(h, int(pb.get_height() * f)),
+                             GdkPixbuf.InterpType.BILINEAR)
+        pb = pb.new_subpixbuf((pb.get_width() - b) // 2, (pb.get_height() - h) // 2, b, h)
+        return Gtk.Image.new_from_pixbuf(pb)
+    except Exception:   # kaputtes oder fremdes Bildformat
+        return nlui.icon("image-x-generic", 64)
+
+
+def seite_schreibtisch(_f):
+    s = Seite("org.xfce.xfdesktop", "Schreibtisch", "Hintergrund und Symbole – ein Klick genügt.")
+    s.pack_start(nlui.abschnitt("Hintergrund"), False, False, 0)
+    jetzt = hintergrund_jetzt()
+    bilder = sorted(glob.glob(os.path.join(TAPETEN, "*")))
+    bilder = [b for b in bilder if b.lower().endswith(BILDER)]
+    if jetzt and jetzt not in bilder and os.path.isfile(jetzt):
+        bilder.append(jetzt)
+    fb = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, column_spacing=10, row_spacing=10,
+                     min_children_per_line=2, max_children_per_line=4, activate_on_single_click=True)
+    pfade = {}
+
+    def kachel(pfad):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=4)
+        box.pack_start(vorschau_bild(pfad), False, False, 0)
+        box.pack_start(nlui.label(tapeten_name(pfad), "nl-klein", umbruch=False), False, False, 0)
+        k = Gtk.FlowBoxChild()
+        k.add(box)
+        pfade[k] = pfad
+        fb.add(k)
+        return k
+    for b in bilder:
+        k = kachel(b)
+        if b == jetzt:
+            fb.select_child(k)
+    fb.connect("child-activated", lambda _fb, k: hintergrund_setzen(pfade[k], aktueller_stil()))
+    s.pack_start(fb, False, False, 0)
+
+    g = s.gruppe()
+    eigen = Gtk.FileChooserButton(title="Eigenes Bild wählen", action=Gtk.FileChooserAction.OPEN)
+    filt = Gtk.FileFilter()
+    filt.set_name("Bilder")
+    for e in BILDER:
+        filt.add_pattern("*" + e)
+        filt.add_pattern("*" + e.upper())
+    eigen.add_filter(filt)
+    bilder_ordner = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+    if bilder_ordner and os.path.isdir(bilder_ordner):
+        eigen.set_current_folder(bilder_ordner)
+
+    def eigenes(btn):
+        pfad = btn.get_filename()
+        if pfad:
+            hintergrund_setzen(pfad, aktueller_stil())
+            k = kachel(pfad)
+            k.show_all()
+            fb.select_child(k)
+    eigen.connect("file-set", eigenes)
+    zeile(g, "Eigenes Bild", eigen, icon_name="folder-pictures")
+    stile = [(5, "Füllen"), (4, "Einpassen"), (1, "Mitte"), (2, "Kacheln")]
+    m = (monitore() or ["0"])[0]
+    stil_jetzt = int(xf_zahl(DESK, f"/backdrop/screen0/monitor{m}/workspace0/image-style", 5))
+    stil_wahl = {"wert": stil_jetzt if stil_jetzt in (5, 4, 1, 2) else 5}
+
+    def aktueller_stil():
+        return stil_wahl["wert"]
+
+    def stil_setzen(v):
+        stil_wahl["wert"] = v
+        hintergrund_setzen(None, v)
+    wahl(g, "Darstellung", stile, stil_wahl["wert"], stil_setzen)
+    s.hinweis("Beim Wechsel des Looks kommt dessen passender Hintergrund zurück.")
+
+    g = s.gruppe("Symbole")
+    an = int(xf_zahl(DESK, "/desktop-icons/style", 2)) == 2
+    abhaengig = []
+
+    def symbole(v):
+        xf_setze(DESK, "/desktop-icons/style", "int", 2 if v else 0)
+        for w in abhaengig:
+            w.set_sensitive(v)
+    schalter(g, "Symbole auf dem Schreibtisch", an, symbole, icon_name="user-desktop")
+    groesse = regler(g, "Größe", 32, 96, 8, xf_zahl(DESK, "/desktop-icons/icon-size", 48),
+                     lambda v: xf_setze(DESK, "/desktop-icons/icon-size", "uint", int(v)),
+                     anzeige=lambda v: f"{int(v)} px", links="klein", rechts="groß")
+    abhaengig.append(reihe(groesse))
+    for prop, titel, icon_name, vorgabe in (
+            ("show-home", "Persönlicher Ordner", "user-home", True),
+            ("show-trash", "Papierkorb", "user-trash", True),
+            ("show-removable", "USB-Sticks & Laufwerke", "drive-removable-media", True),
+            ("show-filesystem", "Dateisystem", "drive-harddisk", False)):
+        sw = schalter(g, titel, xf_bool(DESK, f"/desktop-icons/file-icons/{prop}", vorgabe),
+                      lambda v, p=prop: xf_setze(DESK, f"/desktop-icons/file-icons/{p}", "bool", v), icon_name=icon_name)
+        abhaengig.append(reihe(sw))
+    sw = schalter(g, "Mit einem Klick öffnen", xf_bool(DESK, "/desktop-icons/single-click", False),
+                  lambda v: xf_setze(DESK, "/desktop-icons/single-click", "bool", v))
+    abhaengig.append(reihe(sw))
+    for w in abhaengig:
+        w.set_sensitive(an)
+    s.xfce("Alle Optionen …", "xfdesktop-settings")
+    return s
+
+# ================================================================== Standard-Apps ===
+
+
+ARTEN = [   # titel, icon, Dateitypen, Xfce-Helfer
+    ("Browser", "web-browser", ["x-scheme-handler/https", "x-scheme-handler/http", "text/html"], "WebBrowser"),
+    ("E-Mail", "internet-mail", ["x-scheme-handler/mailto"], "MailReader"),
+    ("Dateien", "system-file-manager", ["inode/directory"], "FileManager"),
+    ("Texte", "accessories-text-editor", ["text/plain"], None),
+    ("Bilder", "image-x-generic", ["image/jpeg", "image/png", "image/gif", "image/webp"], None),
+    ("PDF", "application-pdf", ["application/pdf"], None),
+    ("Musik", "audio-x-generic", ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav"], None),
+    ("Videos", "video-x-generic", ["video/mp4", "video/x-matroska", "video/webm"], None),
+]
+HELFER_RC = os.path.expanduser("~/.config/xfce4/helpers.rc")
+
+
+def helfer(kategorie):
+    """Xfce-Helfer einer Kategorie: [(id, name, programme)] – nur installierte."""
+    import shutil
+    raus = []
+    for d in ("/usr/share/xfce4/helpers", os.path.expanduser("~/.local/share/xfce4/helpers")):
+        for f in sorted(glob.glob(os.path.join(d, "*.desktop"))):
+            kf = GLib.KeyFile()
+            try:
+                kf.load_from_file(f, GLib.KeyFileFlags.NONE)
+                if kf.get_string("Desktop Entry", "X-XFCE-Category") != kategorie:
+                    continue
+                prog = [b for b in kf.get_string("Desktop Entry", "X-XFCE-Binaries").split(";") if b]
+                name = kf.get_locale_string("Desktop Entry", "Name", None)
+            except GLib.Error:
+                continue
+            if any(shutil.which(b) for b in prog):
+                raus.append((os.path.basename(f)[:-8], name, prog))
+    return raus
+
+
+def helfer_rc_setze(schluessel, wert):
+    zeilen = []
+    if os.path.isfile(HELFER_RC):
+        with open(HELFER_RC, encoding="utf-8", errors="replace") as d:
+            zeilen = [z.rstrip("\n") for z in d if not z.startswith(schluessel + "=")]
+    zeilen.append(f"{schluessel}={wert}")
+    os.makedirs(os.path.dirname(HELFER_RC), exist_ok=True)
+    with open(HELFER_RC, "w", encoding="utf-8") as d:
+        d.write("\n".join(z for z in zeilen if z) + "\n")
+
+
+def helfer_rc_lies(schluessel):
+    try:
+        with open(HELFER_RC, encoding="utf-8", errors="replace") as d:
+            for z in d:
+                if z.startswith(schluessel + "="):
+                    return z.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+def helfer_fuer_app(kategorie, info):
+    """Passenden Xfce-Helfer setzen, damit auch exo-open/xdg-open die neue App nimmt."""
+    exe = os.path.basename((info.get_executable() or "").split()[0] if info.get_executable() else "")
+    for hid, _n, prog in helfer(kategorie):
+        if exe and exe in prog:
+            helfer_rc_setze(kategorie, hid)
+            return
+    # kein fertiger Helfer: eigenen anlegen (so macht es auch Xfce)
+    cmd = info.get_commandline() or exe
+    cmd = re.sub(r"\s*%[fFuUdDnNickvm]", "", cmd).strip()
+    d = os.path.expanduser("~/.local/share/xfce4/helpers")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, f"custom-{kategorie}.desktop"), "w", encoding="utf-8") as f:
+        f.write(f"[Desktop Entry]\nNoDisplay=true\nVersion=1.0\nEncoding=UTF-8\nType=X-XFCE-Helper\n"
+                f"X-XFCE-Category={kategorie}\nX-XFCE-CommandsWithParameter={cmd} \"%s\"\nIcon={exe}\n"
+                f"Name={info.get_display_name()}\nX-XFCE-Commands={cmd}\n")
+    helfer_rc_setze(kategorie, f"custom-{kategorie}")
+
+
+def seite_apps(_f):
+    from gi.repository import Gio
+    s = Seite("org.xfce.settings.default-applications", "Standard-Apps", "Womit Links und Dateien sich öffnen.")
+    g = s.gruppe()
+    for titel, icon_name, typen, kat in ARTEN:
+        if not Gio.AppInfo.get_all_for_type(typen[0]):
+            continue
+        knopf = Gtk.AppChooserButton(content_type=typen[0])
+        knopf.set_show_dialog_item(False)
+        knopf.set_show_default_item(True)
+        knopf.set_valign(Gtk.Align.CENTER)
+
+        def gewaehlt(k, typen=typen, kat=kat):
+            info = k.get_app_info()
+            if info is None:
+                return
+            for t in typen:
+                try:
+                    info.set_as_default_for_type(t)
+                except GLib.Error:
+                    pass
+            if kat:
+                helfer_fuer_app(kat, info)
+        knopf.connect("changed", gewaehlt)
+        zeile(g, titel, knopf, icon_name=icon_name)
+    terminals = helfer("TerminalEmulator")
+    if terminals:
+        jetzt = helfer_rc_lies("TerminalEmulator")
+        ids = [t[0] for t in terminals]
+        liste_wahl(g, "Terminal", [(t[0], t[1]) for t in terminals], jetzt if jetzt in ids else ids[0],
+                   lambda v: helfer_rc_setze("TerminalEmulator", v), icon_name="utilities-terminal")
+    s.hinweis("Gilt für Doppelklick im Dateimanager und für Links aus anderen Apps.")
+    s.xfce("Alle Dateitypen …", "xfce4-mime-settings")
+    return s
+
+# ================================================================ Sitzung & Start ===
+
+
+SESSION = "xfce4-session"
+AUTOSTART_SYS = "/etc/xdg/autostart"
+AUTOSTART_DU = os.path.expanduser("~/.config/autostart")
+# Technik, die laufen muss (oder woanders geregelt wird) – hier nicht zum Abschalten anbieten
+TECHNIK = ("at-spi", "polkit", "xfsettingsd", "xfce4-notifyd", "xfce4-power-manager", "pulseaudio", "pipewire",
+           "wireplumber", "gnome-keyring", "xdg-user-dirs", "user-dirs", "spice-vdagent", "light-locker", "xscreensaver",
+           "org.gnome.", "geoclue", "im-launch", "xiccd", "nordlicht-erststart", "nordlicht-anzeige", "nordlicht-look-auto",
+           "xfce4-clipman", "print-applet", "snap-userd", "gsettings-data-convert", "vboxclient", "qemu-ga")
+ANZEIGE_NAMEN = {"plank.desktop": "Dock"}
+
+
+def autostart_eintraege():
+    """{datei: (name, icon, an, eigene)} – eigene = nur im Benutzerordner (selbst hinzugefügt)."""
+    raus = {}
+    for d in (AUTOSTART_SYS, AUTOSTART_DU):
+        for f in sorted(glob.glob(os.path.join(d, "*.desktop"))):
+            datei = os.path.basename(f)
+            kf = GLib.KeyFile()
+            try:
+                kf.load_from_file(f, GLib.KeyFileFlags.NONE)
+            except GLib.Error:
+                continue
+
+            def wert(k, vorgabe=""):
+                try:
+                    return kf.get_locale_string("Desktop Entry", k, None)
+                except GLib.Error:
+                    return vorgabe
+            nur = [x for x in wert("OnlyShowIn").split(";") if x]
+            nicht = [x for x in wert("NotShowIn").split(";") if x]
+            if (nur and "XFCE" not in nur) or "XFCE" in nicht:
+                raus.pop(datei, None)
+                continue
+            an = wert("Hidden").lower() != "true" and wert("X-GNOME-Autostart-enabled").lower() != "false"
+            alt = raus.get(datei)
+            raus[datei] = (ANZEIGE_NAMEN.get(datei) or wert("Name") or (alt[0] if alt else datei[:-8]),
+                           (wert("Icon") if not wert("Icon").startswith("/") else "") or (alt[1] if alt else "")
+                           or "application-x-executable", an,
+                           d == AUTOSTART_DU and alt is None)
+    return {k: v for k, v in raus.items() if not k.startswith(TECHNIK)}
+
+
+def autostart_setze(datei, an):
+    ziel = os.path.join(AUTOSTART_DU, datei)
+    quelle = ziel if os.path.isfile(ziel) else os.path.join(AUTOSTART_SYS, datei)
+    kf = GLib.KeyFile()
+    try:
+        kf.load_from_file(quelle, GLib.KeyFileFlags.KEEP_COMMENTS | GLib.KeyFileFlags.KEEP_TRANSLATIONS)
+    except GLib.Error:
+        return
+    kf.set_string("Desktop Entry", "Hidden", "false" if an else "true")
+    try:
+        kf.get_string("Desktop Entry", "X-GNOME-Autostart-enabled")
+        kf.set_string("Desktop Entry", "X-GNOME-Autostart-enabled", "true" if an else "false")
+    except GLib.Error:
+        pass
+    os.makedirs(AUTOSTART_DU, exist_ok=True)
+    kf.save_to_file(ziel)
+
+
+class AppWahl(Gtk.Dialog):
+    """Schlichte App-Auswahl mit Suche."""
+
+    def __init__(self, eltern):
+        from gi.repository import Gio
+        super().__init__(title="App beim Start öffnen", transient_for=eltern, modal=True)
+        self.set_default_size(420, 480)
+        self.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
+        self.gewaehlt = None
+        box = self.get_content_area()
+        box.set_spacing(8)
+        box.set_border_width(12)
+        such = Gtk.SearchEntry(placeholder_text="App suchen …")
+        box.pack_start(such, False, False, 0)
+        sw = Gtk.ScrolledWindow(vexpand=True)
+        lb = nlui.liste(Gtk.SelectionMode.NONE)
+        lb.set_activate_on_single_click(True)
+        apps = sorted((a for a in Gio.AppInfo.get_all() if a.should_show() and a.get_filename()),
+                      key=lambda a: a.get_display_name().lower())
+        for a in apps:
+            r = nlui.zeile(None, a.get_display_name(), "", None, groesse=24)
+            r.app = a
+            ic = a.get_icon()
+            if ic:
+                bild = Gtk.Image.new_from_gicon(ic, Gtk.IconSize.LARGE_TOOLBAR)
+                bild.set_pixel_size(24)
+                kind = r.get_child()
+                if isinstance(kind, Gtk.Box):
+                    kind.pack_start(bild, False, False, 0)
+                    kind.reorder_child(bild, 0)
+            lb.add(r)
+        lb.set_filter_func(lambda r: such.get_text().lower() in r.app.get_display_name().lower())
+        such.connect("search-changed", lambda *_: lb.invalidate_filter())
+        lb.connect("row-activated", self.waehle)
+        sw.add(lb)
+        box.pack_start(sw, True, True, 0)
+        self.show_all()
+
+    def waehle(self, _lb, r):
+        self.gewaehlt = r.app
+        self.response(Gtk.ResponseType.OK)
+
+
+def seite_sitzung(f):
+    import shutil
+    s = Seite("org.xfce.session", "Sitzung & Start", "Was beim Anmelden startet und wie du dich abmeldest.")
+    s.pack_start(nlui.abschnitt("Beim Start öffnen"), False, False, 0)
+    lb = nlui.liste(Gtk.SelectionMode.NONE)
+    s.pack_start(lb, False, False, 0)
+
+    def fuellen():
+        for k in lb.get_children():
+            lb.remove(k)
+        eintraege = autostart_eintraege()
+        for datei, (name, icon_name, an, _eigene) in sorted(eintraege.items(), key=lambda e: e[1][0].lower()):
+            schalter(lb, name, an, lambda v, d=datei: autostart_setze(d, v), icon_name=icon_name)
+        knopf = Gtk.Button(label="App hinzufügen …")
+        knopf.connect("clicked", hinzufuegen)
+        zeile(lb, "Weitere App beim Start öffnen", knopf, icon_name="list-add")
+        lb.show_all()
+
+    def hinzufuegen(*_):
+        d = AppWahl(f if isinstance(f, Gtk.Window) else s.get_toplevel())
+        if d.run() == Gtk.ResponseType.OK and d.gewaehlt:
+            quelle = d.gewaehlt.get_filename()
+            os.makedirs(AUTOSTART_DU, exist_ok=True)
+            ziel = os.path.join(AUTOSTART_DU, os.path.basename(quelle))
+            shutil.copyfile(quelle, ziel)
+            autostart_setze(os.path.basename(quelle), True)
+            fuellen()
+        d.destroy()
+    fuellen()
+
+    g = s.gruppe("Abmelden")
+    schalter(g, "Vorher nachfragen", xf_bool(SESSION, "/general/PromptOnLogout", True),
+             lambda v: xf_setze(SESSION, "/general/PromptOnLogout", "bool", v), icon_name="system-log-out")
+    schalter(g, "Offene Apps wiederherstellen", xf_bool(SESSION, "/general/SaveOnExit", True),
+             lambda v: xf_setze(SESSION, "/general/SaveOnExit", "bool", v),
+             text="Beim nächsten Anmelden geht es dort weiter, wo du warst", icon_name="document-revert")
+    if shutil.which("nordlicht-sicherheit"):
+        s.xfce("Bildschirmsperre & Passwort …", "nordlicht-sicherheit")
+    s.xfce("Alle Optionen …", "xfce4-session-settings")
+    return s
+
+# ============================================================== Barrierefreiheit ===
+
+
+A11Y = "accessibility"
+ANZEIGE_CONF = os.path.expanduser("~/.config/nordlicht/anzeige.conf")
+
+
+def anzeige_conf(schluessel, vorgabe):
+    try:
+        with open(ANZEIGE_CONF, encoding="utf-8") as d:
+            for z in d:
+                k, _, v = z.partition("=")
+                if k.strip() == schluessel:
+                    return int(v.strip().strip('"'))
+    except (OSError, ValueError):
+        pass
+    return vorgabe
+
+
+def seite_barrierefreiheit(_f):
+    import shutil
+    s = Seite("org.xfce.settings.accessibility", "Barrierefreiheit", "Besser sehen, leichter tippen.")
+    g = s.gruppe("Sehen")
+    anzeige = shutil.which("nordlicht-anzeige")
+    if anzeige:   # Text- und Zeigergröße rechnet nordlicht-anzeige mit der Bildschirmskalierung zusammen
+        regler(g, "Textgröße", 0, 0, 1, anzeige_conf("TEXT", 100),
+               lambda v: nlui.befehl("nordlicht-anzeige", "--text", str(int(v))),
+               anzeige=lambda v: f"{int(v)} %", links="klein", rechts="groß", stufen=[100, 115, 130, 150])
+        regler(g, "Mauszeiger", 0, 0, 1, anzeige_conf("ZEIGER", 100),
+               lambda v: nlui.befehl("nordlicht-anzeige", "--zeiger", str(int(v))),
+               anzeige=lambda v: {100: "normal", 150: "groß", 200: "größer", 300: "riesig"}[int(v)],
+               stufen=[100, 150, 200, 300])
+    schalter(g, "Bildschirmlupe", xf_bool(WM, "/general/zoom_desktop", True),
+             lambda v: xf_setze(WM, "/general/zoom_desktop", "bool", v),
+             text="Alt gedrückt halten und am Mausrad drehen", icon_name="zoom-in")
+    schalter(g, "Zeiger finden", xf_bool(A11Y, "/FindCursor", False),
+             lambda v: xf_setze(A11Y, "/FindCursor", "bool", v),
+             text="Strg kurz drücken – ein Kreis zeigt, wo er ist", icon_name="input-mouse")
+    schalter(g, "Weniger Bewegung", not xf_bool("xsettings", "/Gtk/EnableAnimations", True),
+             lambda v: xf_setze("xsettings", "/Gtk/EnableAnimations", "bool", not v),
+             text="Keine Animationen in Fenstern und Menüs", icon_name="media-playback-pause")
+
+    g = s.gruppe("Tastatur")
+    for prop, titel, text in (
+            ("/StickyKeys", "Einrasttasten", "⇧, Strg, Alt nacheinander drücken statt gleichzeitig"),
+            ("/SlowKeys", "Langsame Tasten", "Eine Taste zählt erst, wenn sie kurz gehalten wird"),
+            ("/BounceKeys", "Doppelte Anschläge ignorieren", "Für zitternde Finger"),
+            ("/MouseKeys", "Maus mit der Tastatur", "Zeiger mit dem Ziffernblock bewegen")):
+        schalter(g, titel, xf_bool(A11Y, prop, False), lambda v, p=prop: xf_setze(A11Y, p, "bool", v), text=text)
+
+    if shutil.which("orca"):
+        g = s.gruppe("Hören")
+        schalter(g, "Bildschirmleser (Orca)", xf_bool(SESSION, "/general/StartAssistiveTechnologies", False),
+                 lambda v: xf_setze(SESSION, "/general/StartAssistiveTechnologies", "bool", v),
+                 text="Liest vor, was auf dem Bildschirm passiert – ab der nächsten Anmeldung",
+                 icon_name="audio-speakers")
+    s.xfce("Alle Optionen …", "xfce4-accessibility-settings")
+    return s
+
+# ================================================================= Wechselmedien ===
+
+
+TVM = "thunar-volman"
+
+
+def seite_wechselmedien(_f):
+    s = Seite("org.xfce.volman", "Wechselmedien", "Was passiert, wenn du etwas einsteckst.")
+    g = s.gruppe()
+    rest = []
+
+    def verwalten(v):
+        xf_setze("thunar", "/misc-volume-management", "bool", v)
+        for w in rest:
+            w.set_sensitive(v)
+    an = xf_bool("thunar", "/misc-volume-management", True)
+    schalter(g, "Automatisch reagieren", an, verwalten, text="Aus: Laufwerke nur von Hand öffnen",
+             icon_name="drive-removable-media")
+
+    def gruppe(titel, eintraege):
+        lb = s.gruppe(titel)
+        rest.append(lb)
+        for prop, t, text, icon_name in eintraege:
+            schalter(lb, t, xf_bool(TVM, f"/{prop}/enabled", False),
+                     lambda v, p=prop: xf_setze(TVM, f"/{p}/enabled", "bool", v), text=text, icon_name=icon_name)
+    gruppe("USB-Sticks & Festplatten", [
+        ("automount-drives", "Sofort einbinden", "", "drive-removable-media-usb"),
+        ("autobrowse", "Im Dateimanager öffnen", "", "system-file-manager")])
+    gruppe("CDs & DVDs", [
+        ("automount-media", "Eingelegte Scheiben einbinden", "", "media-optical"),
+        ("autoplay-audio-cds", "Musik-CDs abspielen", "", "media-optical-audio"),
+        ("autoplay-video-cds", "Video-DVDs abspielen", "", "media-optical-video")])
+    gruppe("Geräte & Programme", [
+        ("autophoto", "Kamera: Fotos importieren", "", "camera-photo"),
+        ("autorun", "Programme auf Medien starten", "Nur bei Medien, denen du vertraust", "dialog-warning")])
+    for w in rest:
+        w.set_sensitive(an)
+    s.xfce("Alle Optionen …", "thunar-volman-settings")
+    return s
+
+
 SEITEN = {
     "tastatur": seite_tastatur,
     "maus": seite_maus,
@@ -670,6 +1183,11 @@ SEITEN = {
     "leiste": seite_leiste,
     "mitteilungen": seite_mitteilungen,
     "fenster": seite_fenster,
+    "schreibtisch": seite_schreibtisch,
+    "apps": seite_apps,
+    "sitzung": seite_sitzung,
+    "barrierefreiheit": seite_barrierefreiheit,
+    "wechselmedien": seite_wechselmedien,
 }
 
 CSS = b"""

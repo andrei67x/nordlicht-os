@@ -7,6 +7,8 @@
 #   nordlicht-anzeige --anpassen   einmal jetzt anpassen
 #   nordlicht-anzeige --skalierung auto|100|125|150|175|200
 #   nordlicht-anzeige --vm an|aus         in einer VM der Fenstergröße folgen
+#   nordlicht-anzeige --text 100|115|130|150     Textgröße (Barrierefreiheit)
+#   nordlicht-anzeige --zeiger 100|150|200|300   Mauszeigergröße (Barrierefreiheit)
 #   nordlicht-anzeige --status
 #
 # Angepasst werden: HiDPI-Faktor (Retina), Textgröße (Xft-DPI), Mauszeiger,
@@ -27,6 +29,8 @@ log() { [[ -n "${NL_ANZEIGE_LOG:-}" ]] && echo "anzeige: $*" >&2; return 0; }
 # --------------------------------------------------------- Einstellungen ---
 SKALIERUNG=auto
 VM_FENSTER=true
+TEXT=100
+ZEIGER=100
 conf_lesen() {
   local k v
   [[ -f "$CONF" ]] || return 0
@@ -35,13 +39,15 @@ conf_lesen() {
     case "$k" in
       SKALIERUNG) [[ "$v" =~ ^(auto|100|125|150|175|200)$ ]] && SKALIERUNG="$v" ;;
       VM_FENSTER) [[ "$v" == false ]] && VM_FENSTER=false || VM_FENSTER=true ;;
+      TEXT)       [[ "$v" =~ ^(100|115|130|150)$ ]] && TEXT="$v" ;;
+      ZEIGER)     [[ "$v" =~ ^(100|150|200|300)$ ]] && ZEIGER="$v" ;;
     esac
   done < "$CONF"
 }
 conf_schreiben() {
   mkdir -p "$(dirname "$CONF")"
-  printf '# Nordlicht Anzeige – wird von nordlicht-anzeige verwaltet\nSKALIERUNG="%s"\nVM_FENSTER="%s"\n' \
-    "$SKALIERUNG" "$VM_FENSTER" > "$CONF"
+  printf '# Nordlicht Anzeige – wird von nordlicht-anzeige verwaltet\nSKALIERUNG="%s"\nVM_FENSTER="%s"\nTEXT="%s"\nZEIGER="%s"\n' \
+    "$SKALIERUNG" "$VM_FENSTER" "$TEXT" "$ZEIGER" > "$CONF"
 }
 
 # ------------------------------------------------------------ Erkennung ---
@@ -160,6 +166,7 @@ anpassen() {   # anpassen [erzwingen]
   conf_lesen
   local hidpi xft grund bw bh mw mh name lh geaendert=0 plank_neu=0
   read -r hidpi xft grund <<<"$(berechnen)"
+  xft=$(( (xft * TEXT + 50) / 100 ))   # Textgröße aus der Barrierefreiheit
   read -r bw bh mw mh name <<<"$(bildschirm)"
   [[ "$bh" =~ ^[0-9]+$ ]] || { log "kein Bildschirm erkannt"; return 0; }
   lh=$(( bh / hidpi ))
@@ -170,7 +177,7 @@ anpassen() {   # anpassen [erzwingen]
   # Fensterleisten in passender Auflösung (Kai und Seezeichen liefern -xhdpi für Retina)
   command -v nordlicht-look >/dev/null && nordlicht-look --fensterleisten >/dev/null 2>&1
   setzen xsettings /Xft/DPI int "$xft" && geaendert=1
-  setzen xsettings /Gtk/CursorThemeSize int "$(( (24 * xft / 96 + 1) / 2 * 2 * hidpi ))" && geaendert=1
+  setzen xsettings /Gtk/CursorThemeSize int "$(( (24 * xft * ZEIGER / 9600 + 1) / 2 * 2 * hidpi ))" && geaendert=1
 
   # Menüleiste oben: wächst mit der Textgröße
   local panel icons
@@ -306,7 +313,11 @@ case "${1:-}" in
                  SKALIERUNG="$2"; conf_schreiben; anpassen erzwingen ;;
   --vm)          [[ "${2:-}" =~ ^(an|aus)$ ]] || { echo "Aufruf: --vm an|aus" >&2; exit 2; }
                  [[ "$2" == an ]] && VM_FENSTER=true || VM_FENSTER=false; conf_schreiben ;;
-  --status)      status_text; echo "SKALIERUNG=$SKALIERUNG VM_FENSTER=$VM_FENSTER" ;;
-  -h|--help)     sed -n '2,15p' "$0" ;;
+  --text)        [[ "${2:-}" =~ ^(100|115|130|150)$ ]] || { echo "Aufruf: --text 100|115|130|150" >&2; exit 2; }
+                 TEXT="$2"; conf_schreiben; anpassen erzwingen ;;
+  --zeiger)      [[ "${2:-}" =~ ^(100|150|200|300)$ ]] || { echo "Aufruf: --zeiger 100|150|200|300" >&2; exit 2; }
+                 ZEIGER="$2"; conf_schreiben; anpassen erzwingen ;;
+  --status)      status_text; echo "SKALIERUNG=$SKALIERUNG VM_FENSTER=$VM_FENSTER TEXT=$TEXT ZEIGER=$ZEIGER" ;;
+  -h|--help)     sed -n '2,17p' "$0" ;;
   *)             echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 2 ;;
 esac

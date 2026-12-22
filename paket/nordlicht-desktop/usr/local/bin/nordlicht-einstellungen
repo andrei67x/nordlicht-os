@@ -24,7 +24,7 @@ BEREICHE = [
     ("aussehen", "Aussehen", "nordlicht-looks", [
         ("Looks", "nordlicht-looks", ["nordlicht-look"], "kai seezeichen hell dunkel theme design farben schrift hintergrund"),
         ("Widgets", "nordlicht-widgets", ["nordlicht-widgets"], "uhr wetter kalender tide"),
-        ("Schreibtisch", "org.xfce.xfdesktop", ["xfdesktop-settings"], "hintergrund symbole desktop"),
+        ("Schreibtisch", "org.xfce.xfdesktop", ["xfdesktop-settings"], "hintergrund hintergrundbild tapete symbole desktop"),
         ("Leiste & Dock", "org.xfce.panel", ["xfce4-panel", "--preferences"], "menüleiste panel uhr dock plank lupe"),
         ("Fenster", "org.xfce.xfwm4", ["xfwm4-settings"], "fensterverwaltung titelleiste fokus arbeitsflächen hafen deck"),
     ]),
@@ -35,7 +35,7 @@ BEREICHE = [
         ("Maus & Trackpad", "org.xfce.settings.mouse", ["xfce4-mouse-settings"], "touchpad zeiger scrollen"),
         ("Bluetooth", "blueman", ["blueman-manager"], "kopfhörer koppeln"),
         ("Drucker", "printer", ["system-config-printer"], "drucken scanner"),
-        ("Wechselmedien", "org.xfce.volman", ["thunar-volman-settings"], "usb stick cd automatisch"),
+        ("Wechselmedien", "org.xfce.volman", ["thunar-volman-settings"], "usb stick cd dvd kamera automatisch einbinden"),
         ("Energie", "org.xfce.powermanager", ["xfce4-power-manager-settings"], "akku batterie ruhezustand"),
     ]),
     ("netz", "Netz & Sicherheit", "preferences-system-network", [
@@ -48,10 +48,10 @@ BEREICHE = [
     ("system", "System", "preferences-system", [
         ("Aktualisieren", "nordlicht-aktualisieren", ["nordlicht-aktualisieren"], "update upgrade"),
         ("Apps (Kontor)", "nordlicht-kontor", ["nordlicht-kontor"], "installieren programme claude"),
-        ("Standard-Apps", "org.xfce.settings.default-applications", ["xfce4-mime-settings"], "browser mail dateitypen"),
+        ("Standard-Apps", "org.xfce.settings.default-applications", ["xfce4-mime-settings"], "browser mail dateitypen pdf bilder musik videos terminal öffnen mit"),
         ("Mitteilungen", "org.xfce.notification", ["xfce4-notifyd-config"], "benachrichtigungen nicht stören"),
-        ("Sitzung & Start", "org.xfce.session", ["xfce4-session-settings"], "autostart abmelden"),
-        ("Barrierefreiheit", "org.xfce.settings.accessibility", ["xfce4-accessibility-settings"], "zoom sehen tastatur"),
+        ("Sitzung & Start", "org.xfce.session", ["xfce4-session-settings"], "autostart abmelden beim start apps wiederherstellen"),
+        ("Barrierefreiheit", "org.xfce.settings.accessibility", ["xfce4-accessibility-settings"], "zoom lupe textgröße mauszeiger einrasttasten sehen tastatur orca"),
         ("Auf SSD installieren", "nordlicht-installieren", ["nordlicht-installieren"], "mac festplatte", "live"),
     ]),
     ("hilfe", "Hilfe & Info", "help-browser", [
@@ -73,7 +73,9 @@ BEREICHE = [
 
 # Kacheln mit eigener Seite (statt Xfce-Dialog)
 SEITE = {"Tastatur": "tastatur", "Maus & Trackpad": "maus", "Energie": "energie", "Leiste & Dock": "leiste",
-         "Mitteilungen": "mitteilungen", "Fenster": "fenster"}
+         "Mitteilungen": "mitteilungen", "Fenster": "fenster", "Schreibtisch": "schreibtisch",
+         "Standard-Apps": "apps", "Sitzung & Start": "sitzung", "Barrierefreiheit": "barrierefreiheit",
+         "Wechselmedien": "wechselmedien"}
 
 CSS = b"""
 .nl-bereiche { background-color: transparent; }

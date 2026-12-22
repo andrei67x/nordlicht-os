@@ -142,7 +142,10 @@ Xfce-Originale (Erscheinungsbild, Anzeige, Fenster-Feinheiten, Einstellungs-Edit
 Maus & Trackpad (Tippen, Rechtsklick mit zwei Fingern, natürliches Scrollen, Tempo), Energie (Bildschirm aus,
 Ruhezustand, Zuklappen, Akku – getrennt für Netz und Akku), Leiste & Dock (Höhe, Uhr, Dock-Größe, Lupe,
 Ausblenden, Position), Mitteilungen (Nicht stören, Position per Klick auf einen Mini-Bildschirm, Dauer, Apps
-stummschalten) und Fenster & Arbeitsflächen. Alles wirkt sofort und schreibt dieselben Einstellungen wie Xfce;
+stummschalten), Fenster & Arbeitsflächen, Schreibtisch (Hintergrund per Vorschaubild, Symbole), Standard-Apps
+(Browser, Mail, Dateien, Texte, Bilder, PDF, Musik, Videos, Terminal), Sitzung & Start (Apps beim Anmelden per
+Schalter, Abmelden), Barrierefreiheit (Textgröße, Mauszeiger, Lupe, Zeiger finden, weniger Bewegung, Einrast- und
+langsame Tasten) und Wechselmedien (USB-Sticks, CDs/DVDs, Kamera). Alles wirkt sofort und schreibt dieselben Einstellungen wie Xfce;
 „Alle Optionen …“ unten auf jeder Seite öffnet das Original. Direkt öffnen: `nordlicht-einstellungen energie`.
 Öffnen: Zahnrad im Dock, Systemmenü oder `nordlicht-einstellungen [bereich]`.
 

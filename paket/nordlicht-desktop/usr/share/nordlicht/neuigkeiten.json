@@ -2,6 +2,39 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.3",
+   "datum": "Dezember 2026",
+   "titel": "Noch mehr Einstellungen ohne Textwüste",
+   "einleitung": "Fünf weitere Bereiche haben eigene, schlanke Seiten bekommen. Damit öffnet fast jede Kachel in den Einstellungen jetzt direkt eine Nordlicht-Seite.",
+   "punkte": [
+    {
+     "icon": "org.xfce.xfdesktop",
+     "titel": "Schreibtisch",
+     "text": "Hintergrund per Klick auf ein Vorschaubild oder ein eigenes Foto; Symbole an/aus, Größe, Papierkorb & Co."
+    },
+    {
+     "icon": "org.xfce.settings.default-applications",
+     "titel": "Standard-Apps",
+     "text": "Browser, Mail, Dateien, Texte, Bilder, PDF, Musik, Videos und Terminal – je eine Auswahl."
+    },
+    {
+     "icon": "org.xfce.session",
+     "titel": "Sitzung & Start",
+     "text": "Apps beim Anmelden per Schalter an- und abstellen oder neue hinzufügen; Abmelden ohne Nachfrage, offene Apps wiederherstellen."
+    },
+    {
+     "icon": "org.xfce.settings.accessibility",
+     "titel": "Barrierefreiheit",
+     "text": "Textgröße und Mauszeiger per Regler, Bildschirmlupe, Zeiger finden, weniger Bewegung, Einrast- und langsame Tasten."
+    },
+    {
+     "icon": "org.xfce.volman",
+     "titel": "Wechselmedien",
+     "text": "Was beim Einstecken passiert: USB-Sticks einbinden und öffnen, CDs/DVDs abspielen, Fotos von der Kamera holen."
+    }
+   ]
+  },
+  {
    "version": "0.9.2",
    "datum": "Dezember 2026",
    "titel": "Einstellungen ohne Textwüste",
