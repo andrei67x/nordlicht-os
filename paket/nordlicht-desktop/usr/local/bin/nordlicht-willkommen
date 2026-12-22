@@ -1,17 +1,38 @@
 #!/usr/bin/python3 -I
-# nordlicht-willkommen – Startcenter für die ersten Schritte (Designsprache des Looks, GTK 3).
-# Ein Klick öffnet die Aktion; das Fenster kommt danach nicht von selbst zurück
-# (wieder öffnen: N-Symbol im Dock oder Apps → Willkommen).
+# nordlicht-willkommen – geführter Einstieg in wenigen Schritten (Designsprache des Looks, GTK 3).
+#
+#   1. Speichern      (nur vom Stick: Persistenz einrichten oder auf die Mac-SSD installieren)
+#   2. Absichern      (Passwort & Bildschirmsperre)
+#   3. WLAN-Firmware  (nur auf Macs mit T2-Chip)
+#   4. Dein Look      (Kai oder Seezeichen, hell/dunkel/automatisch – wirkt sofort)
+#   5. Apps an Bord   (Kontor)
+#   6. Fertig         (alles Weitere steckt in den Einstellungen)
+#
+# Erledigte Schritte zeigen ein Häkchen; das Fenster bleibt offen, während eine Aktion läuft,
+# und frischt den Stand auf, sobald man zurückkommt. Wieder öffnen: N-Symbol im Dock.
+#
+#   nordlicht-willkommen [SCHRITT]      direkt bei einem Schritt anfangen, z.B. look oder apps
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
 import nlui  # noqa: E402
-from nlui import Gtk  # noqa: E402
+from nlui import Gdk, GLib, Gtk  # noqa: E402
 
 HOME = Path.home()
+STATE = HOME / ".config/nordlicht"
+LOOKS = Path("/usr/share/nordlicht/looks")
+
+CSS = b"""
+.nl-punkt { font-size: 9pt; opacity: 0.3; }
+.nl-punkt.an { opacity: 1; color: @theme_selected_bg_color; }
+.nl-schritt-icon { margin: 6px 0 2px 0; }
+.nl-gross { font-size: 12pt; }
+.nl-erledigt { font-weight: 700; color: #26a269; }
+"""
 
 
 def installiert():
@@ -25,10 +46,6 @@ def persistenz():
         return False
 
 
-def verschluesselt():
-    return "crypto_LUKS" in nlui.lies("lsblk", "-rno", "FSTYPE").split()
-
-
 def sicherheit():
     return nlui.lies("nordlicht-sicherheit", "--status")   # eingerichtet | offen | (sonst: ohne Persistenz)
 
@@ -37,100 +54,232 @@ def ist_t2():
     return bool(re.search(r"106b:180[12]", nlui.lies("lspci", "-n"), re.I))
 
 
-def look_name():
-    lid = (HOME / ".config/nordlicht/look").read_text().strip() if (HOME / ".config/nordlicht/look").exists() else "kai"
-    for d in (HOME / ".local/share/nordlicht/looks", Path("/usr/share/nordlicht/looks")):
-        f = d / f"{lid}.look"
-        if f.exists():
-            werte = dict(z.split("=", 1) for z in f.read_text(errors="replace").splitlines() if "=" in z and not z.startswith("#"))
-            name = werte.get("NAME", lid)
-            if "DUNKEL_VARIANTE" in werte:
-                m = (HOME / ".config/nordlicht/look-modus")
-                m = m.read_text().strip() if m.exists() else "dunkel"
-                name += {"dunkel": " · dunkel", "auto": " · automatisch"}.get(m, " · hell")
-            return name
-    return lid
+def lies_datei(p, vorgabe=""):
+    try:
+        return p.read_text().strip() or vorgabe
+    except OSError:
+        return vorgabe
 
 
-def letztes_update():
-    f = HOME / ".cache/nordlicht/letztes-update"
-    return ("zuletzt " + f.read_text().strip()[:16]) if f.exists() else ""
+def look_aktiv():
+    lid = lies_datei(STATE / "look", "kai")
+    return "seezeichen" if lid.startswith("seezeichen") else "kai"
+
+
+def modus_aktiv():
+    m = lies_datei(STATE / "look-modus", "dunkel")
+    return m if m in ("hell", "dunkel", "auto") else "dunkel"
 
 
 class Willkommen(nlui.Fenster):
-    def __init__(self):
-        super().__init__("Moin! Willkommen an Bord ⚓", "nordlicht",
-                         "Schön, dass du da bist. Was möchtest du einrichten?", breite=640,
-                         wmname="nordlicht-willkommen", fenstertitel="Willkommen bei Nordlicht OS")
-        live, pers, sich = not installiert(), persistenz(), sicherheit()
-        # Hinweise: Live ohne Speicher bzw. Stick noch offen (Passwort „live“, Admin ohne Rückfrage)
-        if live and not pers:
-            self.inhalt.pack_start(nlui.hinweis(
-                "Live-Modus – nichts wird gespeichert",
-                "Dateien, Einstellungen und Apps sind nach dem Neustart weg. Mit Persistenz bleibt alles auf dem Stick.",
-                "", self._kleiner_knopf("Persistenz einrichten", self.persistenz)), False, False, 4)
-        elif sich == "offen":
-            self.inhalt.pack_start(nlui.hinweis(
-                "Dein Stick ist noch offen",
-                "Ohne eigenes Passwort ist jeder am Rechner sofort Admin (Passwort „live“). Bitte jetzt absichern.",
-                "warn", self._kleiner_knopf("Jetzt absichern", lambda: self._weiter("nordlicht-sicherheit"))), False, False, 4)
+    def __init__(self, start=None):
+        super().__init__("Moin! Willkommen an Bord ⚓", "nordlicht", "", breite=620, hoehe=520,
+                         wmname="nordlicht-willkommen", fenstertitel="Willkommen bei Nordlicht OS", rollen=False)
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.live = not installiert()
+        self.t2 = ist_t2()
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT, transition_duration=220,
+                               vhomogeneous=False)
+        # feste Mindestbreite: sonst rechnet GTK die Höhe für ganz schmal umbrochene Texte (Fenster zu hoch)
+        self.stack.set_size_request(570, 380)   # alle Schritte gleich hoch – das Fenster springt nicht
+        self.inhalt.pack_start(self.stack, True, True, 0)
 
-        lb = nlui.liste()
-        lb.set_activate_on_single_click(True)
-        lb.connect("row-activated", lambda _l, r: r.aktion())
-        zeilen = [("nordlicht-kontor", "Kontor – Apps an Bord holen", "Open-Source-Apps und Claude auswählen und installieren",
-                   "", lambda: self._weiter("nordlicht-kontor"))]
-        if live:
-            zeilen.append(("nordlicht-persistenz", "Persistenz einrichten", "Daten, Einstellungen und Apps auf dem Stick behalten",
-                           ("aktiv, verschlüsselt", "ok") if pers and verschluesselt() else ("aktiv", "ok") if pers else ("aus", "warn"),
-                           self.persistenz))
-        zeilen.append(("system-lock-screen", "Passwort & Bildschirmsperre", "Anmeldung, Sperrbildschirm und Admin-Rechte schützen",
-                       ("eingerichtet", "ok") if sich == "eingerichtet" else ("offen", "warn") if sich == "offen" else ("braucht Persistenz", ""),
-                       lambda: self._weiter("nordlicht-sicherheit")))
-        if live:
-            zeilen.append(("nordlicht-installieren", "Auf die Mac-SSD installieren", "Nordlicht fest neben macOS – verschlüsselt",
-                           ("optional", ""), lambda: self._weiter("nordlicht-installieren")))
-            if os.path.exists("/dev/disk/by-label/nordlicht-root"):
-                zeilen.append(("nordlicht-fehler-melden", "SSD-Installation startet nicht?",
-                               "Startprotokolle der SSD lesen und als Fehlerbericht vorbereiten", "",
-                               lambda: self._weiter("nordlicht-ssd-protokoll")))
-        if ist_t2():
-            zeilen.append(("nordlicht-t2-firmware", "WLAN- & Bluetooth-Firmware holen", "Einmal nötig auf Macs mit T2-Chip",
-                           ("T2-Mac", "akzent"),
-                           lambda: (nlui.im_terminal("T2-Firmware", "sudo", "/usr/local/sbin/nordlicht-t2-firmware"), self.close())))
-        zeilen += [
-            ("nordlicht-looks", "Look wechseln", "Farben, Fenster, Hintergrund – hell, dunkel oder automatisch",
-             (look_name(), "akzent"), lambda: self._weiter("nordlicht-look")),
-            ("nordlicht-widgets", "Widgets", "Uhr, Wetter, Kalender und Tide auf dem Schreibtisch", "",
-             lambda: self._weiter("nordlicht-widgets")),
-            ("nordlicht-heimnetz", "Heimnetz", "LocalSend & Syncthing nur im eigenen Netz erreichbar", "",
-             lambda: self._weiter("nordlicht-heimnetz")),
-            ("nordlicht-aktualisieren", "Nordlicht aktualisieren", "Debian, Nordlicht und Apps auf den neuesten Stand",
-             (letztes_update(), "") if letztes_update() else "", lambda: self._weiter("nordlicht-aktualisieren")),
-            ("nordlicht-anzeige", "Bildschirm & Skalierung", "Retina, Textgröße, externe Bildschirme", "",
-             lambda: self._weiter("nordlicht-anzeige")),
-            ("nordlicht", "Über Nordlicht", "Version, Mac-Modell, Prozessor und Speicher", "",
-             lambda: self._weiter("nordlicht-neuigkeiten", "--ueber")),
-            ("nordlicht-fehler-melden", "Fehler melden", "Etwas klappt nicht? Bericht mit Systeminfos an GitHub schicken", "",
-             lambda: self._weiter("nordlicht-fehler-melden")),
-        ]
-        for ic, titel, text, status, aktion in zeilen:
-            rechts = nlui.pille(*status) if status else None
-            r = nlui.zeile(ic, titel, text, rechts)
-            r.aktion = aktion
-            lb.add(r)
-        self.inhalt.pack_start(lb, True, True, 0)
-        self.knopf("Schließen", self.close)
+        self.schritte = []   # (id, titel, untertitel, bauen)
+        if self.live:
+            self.schritte.append(("speichern", "Deine Daten behalten", "Schritt {n} von {g} · vom Stick", self.s_speichern))
+        self.schritte.append(("absichern", "Absichern", "Schritt {n} von {g} · Passwort & Sperre", self.s_absichern))
+        if self.t2:
+            self.schritte.append(("firmware", "WLAN & Bluetooth", "Schritt {n} von {g} · Mac mit T2-Chip", self.s_firmware))
+        self.schritte.append(("look", "Dein Look", "Schritt {n} von {g} · jederzeit änderbar", self.s_look))
+        self.schritte.append(("apps", "Apps an Bord", "Schritt {n} von {g} · Kontor", self.s_apps))
+        self.schritte.append(("fertig", "Klar zum Ablegen ⚓", "Das war's – schön, dass du da bist.", self.s_fertig))
+        self.seiten = {}
+        for sid, *_rest in self.schritte:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=8)
+            self.stack.add_named(box, sid)
+            self.seiten[sid] = box
 
-    def _kleiner_knopf(self, text, cb):
-        b = Gtk.Button(label=text)
-        nlui.klassen(b, "suggested-action")
-        b.connect("clicked", lambda *_: cb())
-        return b
+        # Fuß: Punkte links, Zurück / Weiter rechts
+        self.punkte = []
+        for _ in self.schritte[:-1]:   # ein Punkt je Schritt („Fertig“ ohne)
+            p = nlui.klassen(nlui.label("●", "nl-punkt", umbruch=False), "nl-punkt")
+            self.fuss_links.pack_start(p, False, False, 0)
+            self.punkte.append(p)
+        self.zurueck_knopf = self.knopf("Zurück", lambda: self.gehe(self.pos - 1))
+        self.zurueck_knopf.set_no_show_all(True)   # beim ersten Schritt unsichtbar, auch nach show_all()
+        self.weiter_knopf = self.knopf("Weiter", self.weiter, haupt=True)
+        self.pos = 0
+        self.connect("focus-in-event", lambda *_: self.auffrischen())
+        self.gehe(next((i for i, s in enumerate(self.schritte) if s[0] == start), 0))
 
-    def _weiter(self, *cmd):
+    # ------------------------------------------------------------ Ablauf
+    def gehe(self, pos):
+        self.pos = max(0, min(pos, len(self.schritte) - 1))
+        sid, titel, unter, bauen = self.schritte[self.pos]
+        g = len(self.schritte) - 1   # „Fertig“ zählt nicht als Schritt
+        self.titel_lab.set_text(titel if sid != "fertig" else titel)
+        self.untertitel(unter.format(n=self.pos + 1, g=g))
+        self.neu_bauen(sid, bauen)
+        self.stack.set_visible_child_name(sid)
+        for i, p in enumerate(self.punkte):
+            (p.get_style_context().add_class if i == self.pos else p.get_style_context().remove_class)("an")
+        self.zurueck_knopf.set_visible(self.pos > 0)
+        self.weiter_knopf.set_label("Fertig" if sid == "fertig" else "Weiter")
+
+    def weiter(self):
+        if self.schritte[self.pos][0] == "fertig":
+            self.close()
+        else:
+            self.gehe(self.pos + 1)
+
+    def neu_bauen(self, sid, bauen):
+        box = self.seiten[sid]
+        for k in box.get_children():
+            box.remove(k)
+        bauen(box)
+        box.show_all()
+
+    def auffrischen(self):
+        # nach einer Aktion (Persistenz, Passwort …) den Stand neu zeigen
+        sid, _t, _u, bauen = self.schritte[self.pos]
+        if sid in ("speichern", "absichern"):
+            self.neu_bauen(sid, bauen)
+        return False
+
+    def starte(self, *cmd):
         nlui.befehl(*cmd)
-        self.close()
+
+    # ------------------------------------------------------------ Bausteine
+    def einleitung(self, box, icon_name, text):
+        zeile = Gtk.Box(spacing=16)
+        b = nlui.icon(icon_name, 64)
+        b.set_valign(Gtk.Align.START)
+        zeile.pack_start(b, False, False, 0)
+        zeile.pack_start(nlui.label(text, "nl-gross", breite=48), True, True, 0)
+        box.pack_start(zeile, False, False, 0)
+
+    def aktion(self, box, titel, text, knopf_text, cb, erledigt=None, haupt=True, aus=False):
+        """Karte mit einer Aktion; erledigt = Text mit Häkchen statt Knopf."""
+        lb = nlui.liste(Gtk.SelectionMode.NONE)
+        if erledigt:
+            rechts = nlui.label("✓ " + erledigt, "nl-erledigt", umbruch=False)
+        else:
+            rechts = Gtk.Button(label=knopf_text)
+            if haupt:
+                nlui.klassen(rechts, "suggested-action")
+            rechts.set_sensitive(not aus)
+            rechts.connect("clicked", lambda *_: cb())
+        lb.add(nlui.zeile(None, titel, text, rechts))
+        box.pack_start(lb, False, False, 0)
+
+    # ------------------------------------------------------------ Schritte
+    def s_speichern(self, box):
+        pers = persistenz()
+        self.einleitung(box, "nordlicht-persistenz",
+                  "Du startest vom Stick. Ohne Speicher ist nach dem Neustart alles wieder weg – "
+                  "Dateien, Einstellungen und Apps.")
+        self.aktion(box, "Persistenz einrichten", "Speicher-Partition auf dem Stick, verschlüsselt mit deiner Passphrase",
+                    "Einrichten", self.persistenz, erledigt="läuft" if pers else None)
+        self.aktion(box, "Oder: fest auf die Mac-SSD", "Nordlicht neben macOS installieren – verschlüsselt, optional",
+                    "Installieren …", lambda: self.starte("nordlicht-installieren"), haupt=False)
+        if os.path.exists("/dev/disk/by-label/nordlicht-root"):
+            self.aktion(box, "SSD-Installation startet nicht?", "Startprotokolle lesen und als Fehlerbericht vorbereiten",
+                        "Protokolle …", lambda: self.starte("nordlicht-ssd-protokoll"), haupt=False)
+
+    def s_absichern(self, box):
+        st = sicherheit()
+        if st == "eingerichtet":
+            text = "Anmeldung, Sperrbildschirm und Admin-Rechte sind mit deinem Passwort geschützt. 👍"
+        elif self.live and not persistenz():
+            text = ("Ein eigenes Passwort braucht Persistenz – ohne Speicher wäre es nach dem Neustart wieder weg. "
+                    "Richte zuerst die Persistenz ein, dann geht es hier weiter.")
+        else:
+            text = ("Noch ist jeder am Rechner sofort Admin. Ein eigenes Passwort schützt Anmeldung, "
+                    "Sperrbildschirm und Admin-Rechte.")
+        self.einleitung(box, "system-lock-screen", text)
+        self.aktion(box, "Passwort & Bildschirmsperre", "Eigenes Passwort festlegen, Sperre nach Pause einschalten",
+                    "Absichern", lambda: self.starte("nordlicht-sicherheit"),
+                    erledigt="eingerichtet" if st == "eingerichtet" else None,
+                    aus=st not in ("eingerichtet", "offen") and self.live)
+
+    def s_firmware(self, box):
+        self.einleitung(box, "nordlicht-t2-firmware",
+                  "Dein Mac hat einen T2-Chip. WLAN und Bluetooth brauchen einmalig die Firmware von Apple – "
+                  "Nordlicht holt sie aus der macOS-Wiederherstellung.")
+        self.aktion(box, "Firmware holen", "Einmal nötig, danach funken WLAN und Bluetooth",
+                    "Holen", lambda: nlui.im_terminal("T2-Firmware", "sudo", "/usr/local/sbin/nordlicht-t2-firmware"))
+
+    def s_look(self, box):
+        self.einleitung(box, "nordlicht-looks", "Zwei Designsprachen – Fenster, Icons, Dock und Hintergrund passen zusammen.")
+        karten = Gtk.Box(spacing=12, homogeneous=True)
+        self.look_karten = {}
+        aktiv = look_aktiv()
+        for lid, name, text in (("kai", "⚓ Kai", "ruhig, nah an Debian"), ("seezeichen", "🚩 Seezeichen", "klar, nah an Ubuntu")):
+            karte = nlui.klassen(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6), "nl-karte")
+            pb = nlui.GdkPixbuf_laden(str(LOOKS / "vorschau" / f"{lid}.png"), 248, 140)
+            if pb is not None:
+                karte.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            karte.pack_start(nlui.label(name, "nl-zeile-titel", umbruch=False), False, False, 0)
+            karte.pack_start(nlui.label(text, "nl-zeile-text", umbruch=False), False, False, 0)
+            ev = Gtk.EventBox()
+            ev.add(karte)
+            ev.connect("button-press-event", lambda _w, _e, l=lid: self.look_waehlen(l))
+            karten.pack_start(ev, True, True, 0)
+            self.look_karten[lid] = karte
+            if lid == aktiv:
+                karte.get_style_context().add_class("gewaehlt")
+        box.pack_start(karten, False, False, 0)
+        modus = Gtk.Box(spacing=8)
+        modus.pack_start(nlui.label("Fenster:", "nl-zeile-titel", umbruch=False), False, False, 0)
+        erster = None
+        for m, t in (("hell", "☀️ Hell"), ("dunkel", "🌙 Dunkel"), ("auto", "🌗 Automatisch")):
+            b = Gtk.RadioButton.new_with_label_from_widget(erster, t)
+            b.set_mode(False)
+            erster = erster or b
+            if m == modus_aktiv():
+                b.set_active(True)
+            b.connect("toggled", lambda k, mm=m: k.get_active() and self.modus_waehlen(mm))
+            modus.pack_start(b, False, False, 0)
+        box.pack_start(modus, False, False, 0)
+        self.look_status = nlui.label("Automatisch: abends dunkel, morgens hell.", "nl-klein")
+        box.pack_start(self.look_status, False, False, 0)
+
+    def look_waehlen(self, lid):
+        for l, k in self.look_karten.items():
+            (k.get_style_context().add_class if l == lid else k.get_style_context().remove_class)("gewaehlt")
+        self._look_befehl(["nordlicht-look", "--anwenden", lid], "Look wird angewendet …")
+
+    def modus_waehlen(self, m):
+        self._look_befehl(["nordlicht-look", "--modus", m], "Fenster-Modus wird umgestellt …")
+
+    def _look_befehl(self, cmd, text):
+        self.look_status.set_text(text)
+
+        def fertig(erg):
+            ok = not isinstance(erg, Exception) and erg.returncode == 0
+            self.look_status.set_text("Fertig – gefällt's? Sonst einfach umschalten." if ok
+                                      else "Das hat nicht geklappt – unter Einstellungen → Looks geht es auch.")
+            return False
+        nlui.hintergrund(lambda: subprocess.run(cmd, capture_output=True, text=True, timeout=120), fertig)
+
+    def s_apps(self, box):
+        self.einleitung(box, "nordlicht-kontor",
+                  "Im Kontor holst du dir Apps an Bord: über 50 geprüfte Open-Source-Apps – Browser, Office, "
+                  "Bildbearbeitung, Entwicklung – und auf Wunsch Claude.")
+        self.aktion(box, "Kontor öffnen", "Apps auswählen und mit einem Klick installieren", "Öffnen",
+                    lambda: self.starte("nordlicht-kontor"))
+
+    def s_fertig(self, box):
+        self.einleitung(box, "nordlicht",
+                  "Alles Weitere – Widgets, Heimnetz, Bildschirm, Updates und mehr – findest du in den "
+                  "Einstellungen. Dieses Fenster öffnet das N-Symbol im Dock jederzeit wieder.")
+        self.aktion(box, "Einstellungen", "Alles an einem Ort, nach Bereichen sortiert", "Öffnen",
+                    lambda: (self.starte("nordlicht-einstellungen"), self.close()), haupt=False)
+        self.aktion(box, "Was ist neu", "Die letzten Neuerungen in Nordlicht", "Ansehen",
+                    lambda: self.starte("nordlicht-neuigkeiten"), haupt=False)
 
     def persistenz(self):
         if persistenz():
@@ -142,8 +291,7 @@ class Willkommen(nlui.Fenster):
                       "eine Passphrase fest, nach der Nordlicht beim Start fragt.\n\nDas Live-System selbst bleibt unverändert.",
                       ja="Einrichten", icon_name="nordlicht-persistenz"):
             nlui.im_terminal("Persistenz einrichten", "sudo", "/usr/local/sbin/nordlicht-persistenz")
-            self.close()
 
 
 if __name__ == "__main__":
-    nlui.starten(Willkommen())
+    nlui.starten(Willkommen(sys.argv[1] if len(sys.argv) > 1 else None))

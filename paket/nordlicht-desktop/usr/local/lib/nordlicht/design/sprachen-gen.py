@@ -564,8 +564,8 @@ def plank(ziel, name, r, sp):
     rr, gg, bb = hx(r["karte"] if not dunkel else r["flaeche"])
     if kai:
         kr, kg, kb = hx(r.get("kante") or "#c0bfbc")
-        fuell = f"""TopRoundness=4
-BottomRoundness=4
+        fuell = f"""TopRoundness=14
+BottomRoundness=14
 LineWidth=2
 OuterStrokeColor={kr};;{kg};;{kb};;255
 FillStartColor={rr};;{gg};;{bb};;250
@@ -573,8 +573,8 @@ FillEndColor={rr};;{gg};;{bb};;250
 InnerStrokeColor={rr};;{gg};;{bb};;255"""
     else:
         lr, lg, lb = (255, 255, 255)
-        fuell = f"""TopRoundness=8
-BottomRoundness=8
+        fuell = f"""TopRoundness=22
+BottomRoundness=22
 LineWidth=1
 OuterStrokeColor=0;;0;;0;;{30 if not dunkel else 80}
 FillStartColor={rr};;{gg};;{bb};;{170 if not dunkel else 185}
@@ -587,11 +587,12 @@ InnerStrokeColor={lr};;{lg};;{lb};;{110 if not dunkel else 35}"""
 {fuell}
 
 [PlankDockTheme]
-HorizPadding={6 if kai else 8}
-TopPadding={5 if kai else 6}
-BottomPadding={4 if kai else 6}
-ItemPadding=8
-IndicatorSize=5
+# Abstände in Zehnteln der Icon-Größe (2.5 = ein Viertel Icon) – kompakt wie am Mac
+HorizPadding={2.5 if kai else 3}
+TopPadding={1.5 if kai else 2}
+BottomPadding={1.5 if kai else 2}
+ItemPadding=2.5
+IndicatorSize=4
 IconShadowSize={0 if kai else 2}
 UrgentBounceHeight=1.66666666666667
 LaunchBounceHeight=0.625

@@ -33,6 +33,8 @@ STILE = {
 
 # Motiv -> (Kontext, Icon-Namen). Nur Nordlicht-Werkzeuge und allgemeine Aufgaben – Marken-Apps bleiben Original.
 NAMEN = {
+    "logo": ("apps", ["nordlicht", "nordlicht-willkommen", "nordlicht-logo", "distributor-logo", "start-here", "debian-logo",
+                      "xfce4-whiskermenu", "org.xfce.panel.whiskermenu", "org.xfce.panel.applicationsmenu"]),
     "dateien": ("apps", ["org.xfce.filemanager", "org.xfce.thunar", "thunar", "system-file-manager", "file-manager", "Thunar",
                          "org.gnome.Nautilus", "nemo"]),
     "ordner": ("places", ["folder", "inode-directory", "folder-open", "folder-new", "folder-saved-search", "folder-drag-accept",
@@ -48,7 +50,7 @@ NAMEN = {
                           "terminal", "xfce4-terminal", "org.gnome.Terminal", "xterm"]),
     "editor": ("apps", ["org.xfce.mousepad", "mousepad", "accessories-text-editor", "text-editor", "org.gnome.TextEditor",
                         "gedit", "org.gnome.gedit"]),
-    "einstellungen": ("apps", ["org.xfce.settings.manager", "preferences-system", "preferences-desktop", "xfce4-settings-manager",
+    "einstellungen": ("apps", ["nordlicht-einstellungen", "org.xfce.settings.manager", "preferences-system", "preferences-desktop", "xfce4-settings-manager",
                                "systemsettings", "org.gnome.Settings", "gnome-control-center", "nordlicht-einrichtung"]),
     "systemmonitor": ("apps", ["org.xfce.taskmanager", "utilities-system-monitor", "xfce4-taskmanager", "gnome-system-monitor",
                                "org.gnome.SystemMonitor"]),
@@ -79,9 +81,7 @@ NAMEN = {
 VORLAGE = {"laufwerk_app": "laufwerk", "usb_app": "usb"}
 KONTEXTE = {"apps": "Applications", "places": "Places", "devices": "Devices"}
 ORIGINALE = "Nordlicht-Originale"   # apps-Ordner von hicolor, damit Original-Icons vor Papirus kommen
-# Das Nordlicht-Zeichen (hicolor/scalable/apps/nordlicht.svg) gilt in beiden Sprachen auch für diese Namen
-LOGO_NAMEN = ["nordlicht-willkommen", "nordlicht-logo", "distributor-logo", "start-here", "debian-logo", "xfce4-whiskermenu",
-              "org.xfce.panel.whiskermenu", "org.xfce.panel.applicationsmenu"]
+
 
 
 def lade(stil):
@@ -180,6 +180,7 @@ def originale_bauen(ziel_root):
 
 
 def bauen(ziel_root, rollen, logo=None):
+    """logo: Pfad, an den das Nordlicht-Zeichen (Kai, Tag) als allgemeines hicolor-Icon geschrieben wird."""
     ziel_root = Path(ziel_root)
     # GTK sucht „hicolor“ immer zuletzt, egal wo es in Inherits steht – dann gewönne Papirus gegen die
     # Original-Icons der Apps. „Nordlicht-Originale“ zeigt nur auf die apps-Ordner von hicolor und lässt
@@ -209,22 +210,13 @@ def bauen(ziel_root, rollen, logo=None):
                     p.unlink()
                 p.symlink_to(f"{namen[0]}.svg")
             n += len(namen)
-        if logo and Path(logo).exists():
-            d = ziel / "scalable" / "apps"
-            d.mkdir(parents=True, exist_ok=True)
-            kontexte.add("apps")
-            (d / "nordlicht.svg").write_bytes(Path(logo).read_bytes())
-            for weitere in LOGO_NAMEN:
-                p = d / f"{weitere}.svg"
-                if p.exists() or p.is_symlink():
-                    p.unlink()
-                p.symlink_to("nordlicht.svg")
-            n += len(LOGO_NAMEN) + 1
         erbt = f"{ORIGINALE},{r['papirus']},Adwaita,hicolor"
         (ziel / "index.theme").write_text(index_theme(
             name, f"Nordlicht Icons {titel} ({'Nacht' if modus == 'nacht' else 'Tag'}) – {text}", erbt,
             sorted(kontexte)), encoding="utf-8")
         print(f"  {name}: {n} Icon-Namen ({titel}, {modus})")
+    if logo:   # hicolor/nordlicht.svg: Anmeldebild, Rückfall für fremde Icon-Themes
+        Path(logo).write_text(icon("kai", "tag", "logo", daten["kai"]), encoding="utf-8")
 
 
 def vorschau(ziel_svg, groesse=96):
@@ -263,7 +255,7 @@ def main():
     ap.add_argument("ziel", nargs="?")
     ap.add_argument("--rollen", default="/usr/share/nordlicht/designsprache/rollen.json")
     ap.add_argument("--vorschau")
-    ap.add_argument("--logo", default=str(Path(__file__).resolve().parents[4] / "share/icons/hicolor/scalable/apps/nordlicht.svg"))
+    ap.add_argument("--logo", help="zusätzlich das Logo (Kai) hierhin schreiben, z.B. …/hicolor/scalable/apps/nordlicht.svg")
     a = ap.parse_args()
     if a.vorschau:
         vorschau(a.vorschau)

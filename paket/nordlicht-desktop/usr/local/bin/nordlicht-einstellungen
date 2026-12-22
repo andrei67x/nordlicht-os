@@ -1,0 +1,181 @@
+#!/usr/bin/python3 -I
+# nordlicht-einstellungen – aufgeräumte Übersicht aller Einstellungen (Designsprache des Looks, GTK 3).
+#
+# Ersetzt als Einstieg die Xfce-Übersicht: Bereiche links, große Kacheln mit kurzen Namen rechts,
+# Suche über alles. Doppelte Einträge sind zusammengefasst (Looks statt Erscheinungsbild,
+# Bildschirm statt Anzeige …); die Xfce-Originale bleiben unter „Erweitert“ erreichbar.
+# Es zeigt nur, was installiert ist.
+#
+#   nordlicht-einstellungen [BEREICH]     z.B. aussehen, geraete, netz, system, hilfe, erweitert
+import os
+import shutil
+import sys
+
+sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+import nlui  # noqa: E402
+from nlui import Gdk, Gtk, Pango  # noqa: E402
+
+LIVE = os.path.isdir("/run/live/medium")
+
+# Bereich -> (Titel, Icon, [(Name, Icon, Befehl, Stichworte)])
+BEREICHE = [
+    ("aussehen", "Aussehen", "nordlicht-looks", [
+        ("Looks", "nordlicht-looks", ["nordlicht-look"], "kai seezeichen hell dunkel theme design farben schrift hintergrund"),
+        ("Widgets", "nordlicht-widgets", ["nordlicht-widgets"], "uhr wetter kalender tide"),
+        ("Schreibtisch", "org.xfce.xfdesktop", ["xfdesktop-settings"], "hintergrund symbole desktop"),
+        ("Leiste", "org.xfce.panel", ["xfce4-panel", "--preferences"], "menüleiste panel uhr"),
+        ("Fenster", "org.xfce.xfwm4", ["xfwm4-settings"], "fensterverwaltung titelleiste knöpfe tastenkürzel"),
+        ("Arbeitsflächen", "org.xfce.workspaces", ["xfwm4-workspace-settings"], "hafen deck desktops"),
+    ]),
+    ("geraete", "Bildschirm & Geräte", "preferences-desktop-display", [
+        ("Bildschirm", "nordlicht-anzeige", ["nordlicht-anzeige"], "anzeige retina skalierung auflösung textgröße monitor"),
+        ("Ton", "multimedia-volume-control", ["pavucontrol"], "lautstärke lautsprecher mikrofon audio"),
+        ("Tastatur", "org.xfce.settings.keyboard", ["xfce4-keyboard-settings"], "tastenkürzel layout belegung"),
+        ("Maus & Trackpad", "org.xfce.settings.mouse", ["xfce4-mouse-settings"], "touchpad zeiger scrollen"),
+        ("Bluetooth", "blueman", ["blueman-manager"], "kopfhörer koppeln"),
+        ("Drucker", "printer", ["system-config-printer"], "drucken scanner"),
+        ("Wechselmedien", "org.xfce.volman", ["thunar-volman-settings"], "usb stick cd automatisch"),
+        ("Energie", "org.xfce.powermanager", ["xfce4-power-manager-settings"], "akku batterie ruhezustand"),
+    ]),
+    ("netz", "Netz & Sicherheit", "preferences-system-network", [
+        ("WLAN & Netz", "preferences-system-network", ["nm-connection-editor"], "wifi verbindung vpn ethernet"),
+        ("Heimnetz", "nordlicht-heimnetz", ["nordlicht-heimnetz"], "localsend syncthing firewall"),
+        ("Passwort & Sperre", "system-lock-screen", ["nordlicht-sicherheit"], "sperrbildschirm admin sicherheit"),
+        ("Persistenz", "nordlicht-persistenz", ["xfce4-terminal", "--title=Persistenz einrichten", "--hold", "-x", "sudo",
+                                                    "/usr/local/sbin/nordlicht-persistenz"], "stick speichern live", "live"),
+    ]),
+    ("system", "System", "preferences-system", [
+        ("Aktualisieren", "nordlicht-aktualisieren", ["nordlicht-aktualisieren"], "update upgrade"),
+        ("Apps (Kontor)", "nordlicht-kontor", ["nordlicht-kontor"], "installieren programme claude"),
+        ("Standard-Apps", "org.xfce.settings.default-applications", ["xfce4-mime-settings"], "browser mail dateitypen"),
+        ("Mitteilungen", "org.xfce.notification", ["xfce4-notifyd-config"], "benachrichtigungen nicht stören"),
+        ("Sitzung & Start", "org.xfce.session", ["xfce4-session-settings"], "autostart abmelden"),
+        ("Barrierefreiheit", "org.xfce.settings.accessibility", ["xfce4-accessibility-settings"], "zoom sehen tastatur"),
+        ("Auf SSD installieren", "nordlicht-installieren", ["nordlicht-installieren"], "mac festplatte", "live"),
+    ]),
+    ("hilfe", "Hilfe & Info", "help-browser", [
+        ("Willkommen", "nordlicht-willkommen", ["nordlicht-willkommen"], "erste schritte einstieg"),
+        ("Lotse", "nordlicht-lotse", ["nordlicht-lotse"], "prüfen test fehler suchen"),
+        ("Fehler melden", "nordlicht-fehler-melden", ["nordlicht-fehler-melden"], "bug github bericht"),
+        ("Was ist neu", "nordlicht-neuigkeiten", ["nordlicht-neuigkeiten"], "version neuigkeiten"),
+        ("Über Nordlicht", "nordlicht", ["nordlicht-neuigkeiten", "--ueber"], "version mac modell prozessor speicher"),
+    ]),
+    ("erweitert", "Erweitert", "preferences-other", [
+        ("Schriften & Feinheiten", "org.xfce.settings.appearance", ["xfce4-appearance-settings"], "erscheinungsbild schrift kantenglättung"),
+        ("Bildschirme (Xfce)", "org.xfce.settings.display", ["xfce4-display-settings"], "anzeige anordnung"),
+        ("Fenster-Feinheiten", "org.xfce.xfwm4-tweaks", ["xfwm4-tweaks-settings"], "compositor schatten fokus"),
+        ("Farbprofile", "org.xfce.settings.color", ["xfce4-color-settings"], "icc kalibrierung"),
+        ("Einstellungs-Editor", "org.xfce.settings.editor", ["xfce4-settings-editor"], "xfconf experten"),
+        ("Alle Xfce-Einstellungen", "org.xfce.settings.manager", ["xfce4-settings-manager"], "klassisch übersicht"),
+    ]),
+]
+
+CSS = b"""
+.nl-bereiche { background-color: transparent; }
+.nl-bereiche row { padding: 9px 12px; border-radius: 10px; margin: 1px 0; }
+.nl-bereich-titel { font-weight: 600; }
+.nl-kachel { padding: 14px 6px 10px 6px; }
+.nl-kachel-name { font-size: 10pt; }
+.nl-leer { opacity: 0.6; }
+"""
+
+
+def da(befehl):
+    return shutil.which(befehl[0]) is not None
+
+
+class Einstellungen(nlui.Fenster):
+    def __init__(self, start=None):
+        super().__init__("Einstellungen", "preferences-system", "Alles an einem Ort – nach Bereichen sortiert.",
+                         breite=860, hoehe=600, wmname="nordlicht-einstellungen", fenstertitel="Einstellungen", rollen=False)
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        # Suche im Kopf
+        self.suche = Gtk.SearchEntry(placeholder_text="Suchen …", width_chars=22, valign=Gtk.Align.CENTER)
+        self.suche.connect("search-changed", lambda *_: self.zeigen())
+        self.kopf.pack_end(self.suche, False, False, 0)
+        self.connect("key-press-event", self._taste)
+
+        self.bereiche = [(bid, titel, ic, [e for e in eintraege if da(e[2]) and (len(e) < 5 or LIVE)])
+                         for bid, titel, ic, eintraege in BEREICHE]
+        self.bereiche = [b for b in self.bereiche if b[3]]
+
+        haupt = Gtk.Box(spacing=18)
+        self.inhalt.pack_start(haupt, True, True, 0)
+        self.liste = nlui.klassen(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), "nl-bereiche")
+        self.liste.set_size_request(220, -1)
+        for bid, titel, ic, eintraege in self.bereiche:
+            row = Gtk.ListBoxRow()
+            row.bid = bid
+            box = Gtk.Box(spacing=10)
+            box.pack_start(nlui.icon(ic, 24), False, False, 0)
+            box.pack_start(nlui.label(titel, "nl-bereich-titel", umbruch=False), False, False, 0)
+            box.pack_end(nlui.label(str(len(eintraege)), "nl-klein", umbruch=False), False, False, 0)
+            row.add(box)
+            self.liste.add(row)
+        self.liste.connect("row-selected", lambda _l, r: r is not None and self.zeigen(r.bid))
+        haupt.pack_start(self.liste, False, False, 0)
+
+        rechts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.bereich_titel = nlui.label("", "nl-abschnitt", umbruch=False)
+        rechts.pack_start(self.bereich_titel, False, False, 0)
+        self.raster = nlui.klassen(Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+                                               min_children_per_line=3, max_children_per_line=4,
+                                               column_spacing=10, row_spacing=10, valign=Gtk.Align.START), "nl-raster")
+        sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        sw.add(self.raster)
+        rechts.pack_start(sw, True, True, 0)
+        haupt.pack_start(rechts, True, True, 0)
+
+        self.knopf("Schließen", self.close)
+        ziel = next((i for i, b in enumerate(self.bereiche) if b[0] == start), 0)
+        self.liste.select_row(self.liste.get_row_at_index(ziel))
+
+    def _taste(self, _w, ev):
+        # Tippen startet die Suche (wie in GNOME)
+        if ev.string and ev.string.isprintable() and not self.suche.has_focus():
+            self.suche.grab_focus_without_selecting()
+            self.suche.set_text(self.suche.get_text() + ev.string)
+            self.suche.set_position(-1)
+            return True
+        return False
+
+    def zeigen(self, bid=None):
+        for k in self.raster.get_children():
+            self.raster.remove(k)
+        q = self.suche.get_text().strip().lower()
+        if q:
+            treffer = [e for _b, _t, _i, ee in self.bereiche for e in ee
+                       if q in e[0].lower() or q in e[3]]
+            self.bereich_titel.set_text(f"SUCHE: {len(treffer)} TREFFER")
+            self.liste.unselect_all()
+        else:
+            row = self.liste.get_selected_row()
+            bid = bid or (row.bid if row else self.bereiche[0][0])
+            b = next(b for b in self.bereiche if b[0] == bid)
+            treffer = b[3]
+            self.bereich_titel.set_text(b[1].upper())
+        for name, ic, befehl, *_rest in treffer:
+            self.raster.add(self.kachel(name, ic, befehl))
+        if not treffer:
+            self.raster.add(nlui.label("Nichts gefunden – anders suchen?", "nl-leer", xalign=0.5))
+        self.raster.show_all()
+
+    def kachel(self, name, ic, befehl):
+        box = nlui.klassen(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8), "nl-karte", "nl-kachel")
+        box.pack_start(nlui.icon(ic, 48), False, False, 0)
+        lab = nlui.label(name, "nl-kachel-name", xalign=0.5, breite=14)
+        lab.set_justify(Gtk.Justification.CENTER)
+        lab.set_lines(2)
+        lab.set_ellipsize(Pango.EllipsizeMode.NONE)
+        box.pack_start(lab, False, False, 0)
+        ev = Gtk.EventBox()
+        ev.add(box)
+        ev.connect("button-release-event", lambda *_: nlui.befehl(*befehl))
+        return ev
+
+
+if __name__ == "__main__":
+    nlui.starten(Einstellungen(sys.argv[1] if len(sys.argv) > 1 else None))

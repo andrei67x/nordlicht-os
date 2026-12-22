@@ -210,6 +210,25 @@ if [[ ! -f "$STATE/design-090" ]]; then
   (sleep 4; NL_OHNE_HINTERGRUND="$ohne" nordlicht-look --anwenden "$(cat "$STATE/look" 2>/dev/null)" >/dev/null 2>&1) &
 fi
 
+# --- Einmalig (0.9.1): Dock kompakter – Icons 40 statt 44 px, Lupe 130 % (nur wenn noch die alte Vorgabe gilt) ---
+if [[ ! -f "$STATE/dock-091" ]]; then
+  touch "$STATE/dock-091"
+  d=/net/launchpad/plank/docks/dock1
+  g="$(dconf read "$d/icon-size" 2>/dev/null)"
+  [[ -z "$g" || "$g" == 44 ]] && dconf write "$d/icon-size" 40 2>/dev/null
+  z="$(dconf read "$d/zoom-percent" 2>/dev/null)"
+  [[ -z "$z" || "$z" == 140 ]] && dconf write "$d/zoom-percent" 130 2>/dev/null
+fi
+
+# --- Einmalig (0.9.1): „Einstellungen“ im Dock öffnet die neue Nordlicht-Übersicht ---
+if [[ ! -f "$STATE/einstellungen-091" ]]; then
+  touch "$STATE/einstellungen-091"
+  for f in "$HOME"/.config/plank/dock1/launchers/*.dockitem; do
+    [[ -f "$f" ]] && grep -q 'applications/xfce-settings-manager.desktop' "$f" && \
+      sed -i 's|applications/xfce-settings-manager.desktop|applications/nordlicht-einstellungen.desktop|' "$f"
+  done
+fi
+
 # Apps-Kachel im Dock und „Programme“ in Thunar: prüft sitzung-pruefen (bis es einmal geklappt hat)
 # Fenstermanager höchstens einmal neu starten – und danach nachsehen, dass er läuft
 if (( wm_neu )); then (/usr/local/lib/nordlicht/sitzung-pruefen --wm-neustart >/dev/null 2>&1 &)

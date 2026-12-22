@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Einstellungen
+GenericName=Systemeinstellungen
+Comment=Alle Einstellungen an einem Ort – Aussehen, Geräte, Netz, System
+Exec=nordlicht-einstellungen
+Icon=nordlicht-einstellungen
+Terminal=false
+Categories=Settings;System;
+Keywords=Einstellungen;Settings;Systemeinstellungen;Preferences;Konfiguration;
+StartupNotify=true

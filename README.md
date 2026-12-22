@@ -123,7 +123,24 @@ shasum -a 256 -c nordlicht-os-0.8.6-amd64.iso.sha256
 
 ## 5. Erster Start
 
-Das **Willkommen-Fenster** begrüßt dich mit einem „Moin!“. Später erreichst du es über das ℹ️-Symbol im Dock.
+Das **Willkommen-Fenster** führt dich in wenigen Schritten durch den Einstieg – mit *Weiter* und *Zurück*,
+erledigte Schritte bekommen ein Häkchen. Später öffnet es das N-Symbol im Dock wieder.
+
+| Schritt | Was passiert |
+|---|---|
+| 💾 **Deine Daten behalten** *(nur vom Stick)* | Persistenz einrichten – oder Nordlicht fest auf die Mac-SSD installieren |
+| 🔒 **Absichern** | Eigenes Passwort für Anmeldung, Sperrbildschirm und Admin-Rechte |
+| 📶 **WLAN & Bluetooth** *(nur T2-Macs)* | Firmware einmalig aus macOS holen |
+| 🎨 **Dein Look** | Kai oder Seezeichen, hell/dunkel/automatisch – wirkt sofort |
+| ⚓ **Apps an Bord** | Das Kontor öffnen |
+
+Alles Weitere (Widgets, Heimnetz, Bildschirm, Updates, *Fehler melden* …) steckt in den **Einstellungen**:
+eine aufgeräumte Übersicht nach Bereichen (Aussehen, Bildschirm & Geräte, Netz & Sicherheit, System, Hilfe & Info)
+mit großen Kacheln, kurzen Namen und Suche – einfach lostippen. Doppeltes ist zusammengefasst; die
+Xfce-Originale (Erscheinungsbild, Anzeige, Fenster-Feinheiten, Einstellungs-Editor …) liegen unter *Erweitert*.
+Öffnen: Zahnrad im Dock, Systemmenü oder `nordlicht-einstellungen [bereich]`.
+
+Im Detail:
 
 1. **💾 Persistenz einrichten:** Legt auf dem freien Platz des Sticks eine (verschlüsselte) Partition an, dazu eine
    kleine Boot-Partition für Kernel-Updates. Ab dem nächsten Start bleiben Dateien, Einstellungen und

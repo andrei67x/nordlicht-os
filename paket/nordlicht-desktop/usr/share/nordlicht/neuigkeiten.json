@@ -2,6 +2,34 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.1",
+   "datum": "Dezember 2026",
+   "titel": "Aufgeräumt: Willkommen, Einstellungen, Dock",
+   "einleitung": "Weniger Liste, mehr Führung: Der Einstieg geht jetzt Schritt für Schritt, die Einstellungen sind nach Bereichen sortiert und das Dock ist kompakter.",
+   "punkte": [
+    {
+     "icon": "nordlicht-willkommen",
+     "titel": "Willkommen Schritt für Schritt",
+     "text": "Daten behalten, Absichern, Look und Apps – mit Weiter und Zurück. Erledigtes bekommt ein Häkchen, alles andere steckt in den Einstellungen."
+    },
+    {
+     "icon": "nordlicht-einstellungen",
+     "titel": "Neue Einstellungen",
+     "text": "Bereiche links, große Kacheln mit kurzen Namen rechts, Suche über alles. Doppeltes ist zusammengefasst, die Xfce-Originale liegen unter „Erweitert“."
+    },
+    {
+     "icon": "nordlicht",
+     "titel": "Neues Logo",
+     "text": "Das N passt jetzt zur Designsprache: flach auf der Kaikante bei Kai, als rundes Zeichen bei Seezeichen."
+    },
+    {
+     "icon": "plank",
+     "titel": "Kompakteres Dock",
+     "text": "Weniger Rand, engere Abstände, deutlich runde Ecken und etwas kleinere Icons."
+    }
+   ]
+  },
+  {
    "version": "0.9.0",
    "datum": "Dezember 2026",
    "titel": "Zwei Designsprachen: Kai & Seezeichen",

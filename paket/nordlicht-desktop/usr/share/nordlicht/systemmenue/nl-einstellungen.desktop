@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Systemeinstellungen …
-Icon=org.xfce.settings.manager
-Exec=xfce4-settings-manager
+Icon=nordlicht-einstellungen
+Exec=nordlicht-einstellungen
 Terminal=false
 Categories=X-Nordlicht-System;
 StartupNotify=false

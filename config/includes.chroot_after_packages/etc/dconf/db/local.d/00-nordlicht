@@ -3,9 +3,9 @@
 position='bottom'
 alignment='center'
 theme='Nordlicht-Kai-Dunkel'
-icon-size=44
+icon-size=40
 zoom-enabled=true
-zoom-percent=140
+zoom-percent=130
 hide-mode='window-dodge'
 show-dock-item=false
 lock-items=false

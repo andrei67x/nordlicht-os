@@ -125,7 +125,7 @@ def beenden(proz):
 APPS = [
     ("Dateien", ["thunar", "{home}"], "Kontor & Apps", True),
     ("Texteditor", ["mousepad"], "Kontor & Apps", True),
-    ("Einstellungen", ["xfce4-settings-manager"], "Desktop & Looks", True),
+    ("Einstellungen", ["nordlicht-einstellungen"], "Desktop & Looks", True),
     ("Willkommen", ["nordlicht-willkommen"], "Anderes", True),
     ("Nordlicht Looks", ["nordlicht-look"], "Desktop & Looks", True),
     ("Terminal", ["xfce4-terminal", "--disable-server"], "Kontor & Apps", False),
