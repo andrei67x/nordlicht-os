@@ -2,6 +2,44 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.2",
+   "datum": "Dezember 2026",
+   "titel": "Einstellungen ohne Textwüste",
+   "einleitung": "Sechs Bereiche haben jetzt eigene, schlanke Seiten direkt in den Einstellungen – Schalter, Regler und Vorschauen statt langer Xfce-Dialoge. Alles wirkt sofort.",
+   "punkte": [
+    {
+     "icon": "org.xfce.settings.keyboard",
+     "titel": "Tastatur",
+     "text": "Belegung wählen, Tastenwiederholung per Regler – mit Testfeld zum Ausprobieren."
+    },
+    {
+     "icon": "org.xfce.settings.mouse",
+     "titel": "Maus & Trackpad",
+     "text": "Tippen zum Klicken, Rechtsklick mit zwei Fingern, natürliches Scrollen und Tempo – wie am Mac."
+    },
+    {
+     "icon": "org.xfce.powermanager",
+     "titel": "Energie",
+     "text": "Bildschirm aus, Ruhezustand, Zuklappen und Akku – getrennt für Netz und Akku."
+    },
+    {
+     "icon": "org.xfce.panel",
+     "titel": "Leiste & Dock",
+     "text": "Höhe der Menüleiste, Uhr, Dock-Größe, Lupe, Ausblenden und Position."
+    },
+    {
+     "icon": "org.xfce.notification",
+     "titel": "Mitteilungen",
+     "text": "Nicht stören, Position per Klick auf einen Mini-Bildschirm, Anzeigedauer und Apps stummschalten."
+    },
+    {
+     "icon": "org.xfce.xfwm4",
+     "titel": "Fenster & Arbeitsflächen",
+     "text": "Fokus, Doppelklick, Andocken am Rand, magnetische Ränder sowie Anzahl und Namen der Arbeitsflächen."
+    }
+   ]
+  },
+  {
    "version": "0.9.1",
    "datum": "Dezember 2026",
    "titel": "Aufgeräumt: Willkommen, Einstellungen, Dock",

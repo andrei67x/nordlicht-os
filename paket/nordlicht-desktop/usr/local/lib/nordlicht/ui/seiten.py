@@ -1,0 +1,678 @@
+"""Einstellungs-Seiten von Nordlicht – ersetzen die textlastigen Xfce-Dialoge durch wenige, klare Bedienelemente.
+
+Jede Seite liest und schreibt dieselben Einstellungen wie der Xfce-Dialog (xfconf bzw. dconf für das Dock),
+alles wirkt sofort. Unten auf jeder Seite führt „Alle Optionen …“ zum Xfce-Original.
+
+Seiten: tastatur, maus, energie, leiste, mitteilungen, fenster
+Aufbau einer Seite: Funktion (fenster) -> Gtk.Widget, eingetragen in SEITEN.
+"""
+import glob
+import os
+import re
+import subprocess
+
+import nlui
+from nlui import GLib, Gtk
+
+# ================================================================ xfconf / dconf ===
+
+
+_ENV = dict(os.environ, LC_ALL="C")   # feste englische Ausgabe von xfconf-query/xinput zum Auslesen
+
+
+def _lauf(args, timeout=5):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=_ENV)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def xf_lies(kanal, prop, vorgabe=None):
+    p = _lauf(["xfconf-query", "-c", kanal, "-p", prop])
+    if p is None or p.returncode != 0:
+        return vorgabe
+    t = p.stdout.strip()
+    if t.startswith("Value is an array"):
+        return [z for z in t.split("\n\n", 1)[-1].splitlines() if z.strip()]
+    return t
+
+
+def xf_bool(kanal, prop, vorgabe=False):
+    w = xf_lies(kanal, prop)
+    return vorgabe if w is None else str(w).lower() == "true"
+
+
+def xf_zahl(kanal, prop, vorgabe=0):
+    try:
+        return float(xf_lies(kanal, prop))
+    except (TypeError, ValueError):
+        return vorgabe
+
+
+def xf_liste(kanal, prop):
+    w = xf_lies(kanal, prop, [])
+    return w if isinstance(w, list) else ([w] if w else [])
+
+
+def xf_setze(kanal, prop, typ, wert):
+    """Wert setzen (legt die Eigenschaft an). Passt der gespeicherte Typ nicht, wird sie neu angelegt."""
+    if isinstance(wert, (list, tuple)):
+        args = ["xfconf-query", "-c", kanal, "-p", prop, "-n", "-a", "--force-array"]
+        for w in wert:
+            args += ["-t", typ, "-s", str(w)]
+        if not wert:
+            _lauf(["xfconf-query", "-c", kanal, "-p", prop, "-r"])
+            return True
+    else:
+        if typ == "bool":
+            wert = "true" if wert else "false"
+        args = ["xfconf-query", "-c", kanal, "-p", prop, "-n", "-t", typ, "-s", str(wert)]
+    p = _lauf(args)
+    if p is not None and p.returncode == 0:
+        return True
+    _lauf(["xfconf-query", "-c", kanal, "-p", prop, "-r"])
+    p = _lauf(args)
+    return p is not None and p.returncode == 0
+
+
+DOCK = "/net/launchpad/plank/docks/dock1/"
+
+
+def dconf_lies(schluessel, vorgabe=None):
+    p = _lauf(["dconf", "read", DOCK + schluessel])
+    w = p.stdout.strip() if p and p.returncode == 0 else ""
+    return w.strip("'") if w else vorgabe
+
+
+def dconf_setze(schluessel, wert):
+    if isinstance(wert, bool):
+        wert = "true" if wert else "false"
+    elif isinstance(wert, str):
+        wert = "'" + wert.replace("'", "") + "'"
+    _lauf(["dconf", "write", DOCK + schluessel, str(wert)])
+
+
+def spaeter(schluessel, ms, fn):
+    """Entprellen: fn erst ausführen, wenn der Regler kurz still steht."""
+    alt = _timer.pop(schluessel, None)
+    if alt:
+        GLib.source_remove(alt)
+
+    def los():
+        _timer.pop(schluessel, None)
+        fn()
+        return False
+    _timer[schluessel] = GLib.timeout_add(ms, los)
+
+
+_timer = {}
+
+# ===================================================================== Bausteine ===
+
+
+class Seite(Gtk.Box):
+    """Kopf (Icon, Titel, ein Satz) und darunter Gruppen aus Karten."""
+
+    def __init__(self, icon_name, titel, satz=""):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_bottom=8)
+        kopf = Gtk.Box(spacing=14)
+        kopf.pack_start(nlui.icon(icon_name, 48), False, False, 0)
+        texte = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        texte.pack_start(nlui.label(titel, "nl-seite-titel", umbruch=False), False, False, 0)
+        if satz:
+            texte.pack_start(nlui.label(satz, "nl-zeile-text"), False, False, 0)
+        kopf.pack_start(texte, True, True, 0)
+        self.pack_start(kopf, False, False, 4)
+
+    def gruppe(self, titel=""):
+        if titel:
+            self.pack_start(nlui.abschnitt(titel), False, False, 0)
+        lb = nlui.liste(Gtk.SelectionMode.NONE)
+        self.pack_start(lb, False, False, 0)
+        return lb
+
+    def xfce(self, text, *befehl):
+        """Link zum Xfce-Original – für alles, was hier bewusst fehlt."""
+        b = Gtk.Button(label=text)
+        b.set_relief(Gtk.ReliefStyle.NONE)
+        b.set_halign(Gtk.Align.START)
+        b.connect("clicked", lambda *_: nlui.befehl(*befehl))
+        self.pack_start(b, False, False, 0)
+        return b
+
+    def hinweis(self, text):
+        self.pack_start(nlui.label(text, "nl-klein"), False, False, 0)
+
+
+def zeile(lb, titel, rechts=None, text="", icon_name=None):
+    r = nlui.zeile(icon_name, titel, text, rechts, groesse=28)
+    lb.add(r)
+    return r
+
+
+def schalter(lb, titel, an, wenn, text="", icon_name=None):
+    sw = Gtk.Switch(active=bool(an), valign=Gtk.Align.CENTER)
+    sw.connect("notify::active", lambda s, _p: wenn(s.get_active()))
+    zeile(lb, titel, sw, text, icon_name)
+    return sw
+
+
+def regler(lb, titel, mini, maxi, schritt, wert, wenn, anzeige=None, links="", rechts="", stufen=None):
+    """Schieberegler unter dem Titel; anzeige(wert) -> Text rechts. stufen = feste Werte (Index-Regler)."""
+    row = Gtk.ListBoxRow()
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    oben = Gtk.Box(spacing=8)
+    oben.pack_start(nlui.label(titel, "nl-zeile-titel", umbruch=False), False, False, 0)
+    wert_lab = nlui.label("", "nl-pille", umbruch=False)
+    oben.pack_end(wert_lab, False, False, 0)
+    box.pack_start(oben, False, False, 0)
+    if stufen:
+        idx = min(range(len(stufen)), key=lambda i: abs(stufen[i] - wert))
+        sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, len(stufen) - 1, 1)
+        sc.set_value(idx)
+        sc.set_round_digits(0)
+    else:
+        sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, mini, maxi, schritt)
+        sc.set_value(wert)
+    sc.set_draw_value(False)
+    unten = Gtk.Box(spacing=8)
+    if links:
+        unten.pack_start(nlui.label(links, "nl-klein", umbruch=False), False, False, 0)
+    unten.pack_start(sc, True, True, 0)
+    if rechts:
+        unten.pack_start(nlui.label(rechts, "nl-klein", umbruch=False), False, False, 0)
+    box.pack_start(unten, False, False, 0)
+    row.add(box)
+    lb.add(row)
+
+    def wert_von():
+        v = sc.get_value()
+        return stufen[int(round(v))] if stufen else v
+
+    def neu(*_):
+        v = wert_von()
+        wert_lab.set_text(anzeige(v) if anzeige else str(round(v)))
+        spaeter(id(sc), 300, lambda: wenn(v))
+    wert_lab.set_text(anzeige(wert_von()) if anzeige else str(round(wert_von())))
+    sc.connect("value-changed", neu)
+    return sc
+
+
+def wahl(lb, titel, optionen, aktiv, wenn, text="", icon_name=None):
+    """Segment-Knöpfe (wenige Optionen): optionen = [(wert, beschriftung)]."""
+    box = nlui.klassen(Gtk.Box(), "linked")
+    erster = None
+    for w, t in optionen:
+        b = Gtk.RadioButton.new_with_label_from_widget(erster, t)
+        b.set_mode(False)
+        erster = erster or b
+        if w == aktiv:
+            b.set_active(True)
+        b.connect("toggled", lambda k, ww=w: k.get_active() and wenn(ww))
+        box.pack_start(b, False, False, 0)
+    zeile(lb, titel, box, text, icon_name)
+    return box
+
+
+def liste_wahl(lb, titel, optionen, aktiv, wenn, text="", icon_name=None):
+    """Auswahlliste (viele Optionen): optionen = [(wert, beschriftung)]."""
+    cb = Gtk.ComboBoxText()
+    for w, t in optionen:
+        cb.append(str(w), t)
+    cb.set_active_id(str(aktiv))
+    werte = {str(w): w for w, _t in optionen}
+    cb.connect("changed", lambda c: c.get_active_id() is not None and wenn(werte[c.get_active_id()]))
+    zeile(lb, titel, cb, text, icon_name)
+    return cb
+
+
+def minuten(v):
+    v = int(v)
+    if v <= 0:
+        return "nie"
+    if v < 60:
+        return f"{v} Min."
+    return f"{v // 60} Std." if v % 60 == 0 else f"{v // 60} Std. {v % 60} Min."
+
+# ===================================================================== Tastatur ===
+
+
+LAYOUTS = [("de", "mac", "Deutsch (Mac)"), ("de", "", "Deutsch (PC)"), ("ch", "de_mac", "Schweiz (Mac)"),
+           ("at", "mac", "Österreich (Mac)"), ("us", "mac", "Englisch US (Mac)"), ("us", "", "Englisch US"),
+           ("gb", "mac", "Englisch UK (Mac)"), ("fr", "mac", "Französisch (Mac)"), ("es", "mac", "Spanisch (Mac)"),
+           ("it", "mac", "Italienisch (Mac)"), ("nl", "mac", "Niederländisch (Mac)"), ("pl", "", "Polnisch"),
+           ("ro", "", "Rumänisch")]
+
+
+def aktuelles_layout():
+    lay = (xf_lies("keyboard-layout", "/Default/XkbLayout") or "").split(",")[0]
+    var = (xf_lies("keyboard-layout", "/Default/XkbVariant") or "").split(",")[0]
+    if not lay or xf_bool("keyboard-layout", "/Default/XkbDisable", True):
+        q = _lauf(["setxkbmap", "-query"])
+        werte = dict(re.findall(r"^(\w+):\s+(\S+)", q.stdout, re.M)) if q else {}
+        lay = werte.get("layout", "de").split(",")[0]
+        var = werte.get("variant", "").split(",")[0]
+    return f"{lay}:{var}"
+
+
+def layout_setzen(schluessel):
+    lay, var = schluessel.split(":")
+    xf_setze("keyboard-layout", "/Default/XkbDisable", "bool", False)
+    xf_setze("keyboard-layout", "/Default/XkbLayout", "string", lay)
+    xf_setze("keyboard-layout", "/Default/XkbVariant", "string", var)
+    _lauf(["setxkbmap", "-layout", lay] + (["-variant", var] if var else []))
+
+
+def seite_tastatur(_f):
+    s = Seite("org.xfce.settings.keyboard", "Tastatur", "Belegung und Tastenwiederholung – wirkt sofort.")
+    g = s.gruppe()
+    liste_wahl(g, "Belegung", [(f"{l}:{v}", t) for l, v, t in LAYOUTS], aktuelles_layout(), layout_setzen,
+               icon_name="input-keyboard")
+    g = s.gruppe("Gedrückt halten")
+    an = xf_bool("keyboards", "/Default/KeyRepeat", True)
+    schalter(g, "Taste wiederholen", an, lambda v: xf_setze("keyboards", "/Default/KeyRepeat", "bool", v))
+    regler(g, "Bis zur Wiederholung", 150, 1000, 50, xf_zahl("keyboards", "/Default/KeyRepeat/Delay", 500),
+           lambda v: xf_setze("keyboards", "/Default/KeyRepeat/Delay", "int", int(v)),
+           anzeige=lambda v: f"{int(v)} ms", links="kurz", rechts="lang")
+    regler(g, "Tempo", 5, 60, 1, xf_zahl("keyboards", "/Default/KeyRepeat/Rate", 20),
+           lambda v: xf_setze("keyboards", "/Default/KeyRepeat/Rate", "int", int(v)),
+           anzeige=lambda v: f"{int(v)}/s", links="langsam", rechts="schnell")
+    probe = Gtk.Entry(placeholder_text="Hier ausprobieren …")
+    row = Gtk.ListBoxRow()
+    row.add(probe)
+    g.add(row)
+    s.xfce("Tastenkürzel …", "xfce4-keyboard-settings")
+    return s
+
+# =============================================================== Maus & Trackpad ===
+
+
+def zeiger_geraete():
+    """(trackpads, maeuse) – Namen der Zeigegeräte aus xinput."""
+    p = _lauf(["xinput", "list", "--name-only"])
+    namen = [n.strip() for n in (p.stdout.splitlines() if p else []) if n.strip()]
+    tp = [n for n in namen if re.search(r"touchpad|trackpad|bcm5974|magic trackpad", n, re.I)]
+    weg = re.compile(r"virtual|xtest|keyboard|power button|sleep button|video bus|lid switch|webcam|camera|"
+                     r"facetime|consumer|system control|hid events|apple internal keyboard", re.I)
+    maeuse = [n for n in namen if n not in tp and not weg.search(n) and re.search(r"mouse|maus|pointer|mx|logitech", n, re.I)]
+    return tp, maeuse
+
+
+def xi_wert(geraet, eigenschaft):
+    p = _lauf(["xinput", "list-props", geraet])
+    if not p:
+        return None
+    m = re.search(r"^\s*" + re.escape(eigenschaft) + r" \(\d+\):\s*(.+)$", p.stdout, re.M)
+    return [w.strip() for w in m.group(1).split(",")] if m else None
+
+
+def xi_setze(geraete, eigenschaft, werte):
+    """Sofort per xinput und dauerhaft in xfconf (pointers-Kanal wie xfsettingsd)."""
+    for g in geraete:
+        _lauf(["xinput", "set-prop", g, eigenschaft] + [str(w) for w in werte])
+        name = "".join("_" if c == " " else c for c in g if c.isalnum() or c in "_- ")
+        prop = f"/{name}/Properties/{eigenschaft.replace(' ', '_')}"
+        typ = "double" if "Speed" in eigenschaft else "int"
+        xf_setze("pointers", prop, typ, werte if len(werte) > 1 else werte[0])
+
+
+def seite_maus(_f):
+    s = Seite("org.xfce.settings.mouse", "Maus & Trackpad", "Gesten und Tempo wie am Mac – wirkt sofort.")
+    tp, maeuse = zeiger_geraete()
+    if tp:
+        g = s.gruppe("Trackpad")
+        erst = tp[0]
+
+        def an(eig):
+            w = xi_wert(erst, eig)
+            return bool(w) and w[0] == "1"
+        schalter(g, "Tippen zum Klicken", an("libinput Tapping Enabled"),
+                 lambda v: xi_setze(tp, "libinput Tapping Enabled", [int(v)]), icon_name="input-touchpad")
+        klick = xi_wert(erst, "libinput Click Method Enabled")
+        if klick and len(klick) == 2:
+            schalter(g, "Rechtsklick mit zwei Fingern", klick[1] == "1",
+                     lambda v: xi_setze(tp, "libinput Click Method Enabled", [0, 1] if v else [1, 0]))
+        schalter(g, "Natürliches Scrollen", an("libinput Natural Scrolling Enabled"),
+                 lambda v: xi_setze(tp, "libinput Natural Scrolling Enabled", [int(v)]),
+                 text="Inhalt folgt den Fingern")
+        if xi_wert(erst, "libinput Disable While Typing Enabled"):
+            schalter(g, "Beim Tippen sperren", an("libinput Disable While Typing Enabled"),
+                     lambda v: xi_setze(tp, "libinput Disable While Typing Enabled", [int(v)]))
+        tempo = xi_wert(erst, "libinput Accel Speed")
+        regler(g, "Zeiger-Tempo", -1, 1, 0.05, float(tempo[0]) if tempo else 0,
+               lambda v: xi_setze(tp, "libinput Accel Speed", [round(v, 2)]),
+               anzeige=lambda v: f"{int(round((v + 1) * 50))} %", links="langsam", rechts="schnell")
+    erst = maeuse[0] if maeuse else None
+    nat = xi_wert(erst, "libinput Natural Scrolling Enabled") if erst else None
+    tempo_m = xi_wert(erst, "libinput Accel Speed") if erst else None
+    if nat or tempo_m:   # nur Mäuse, die libinput steuert
+        g = s.gruppe("Maus")
+        if nat:
+            schalter(g, "Natürliches Scrollen", nat[0] == "1",
+                     lambda v: xi_setze(maeuse, "libinput Natural Scrolling Enabled", [int(v)]), icon_name="input-mouse")
+        if tempo_m:
+            regler(g, "Zeiger-Tempo", -1, 1, 0.05, float(tempo_m[0]),
+                   lambda v: xi_setze(maeuse, "libinput Accel Speed", [round(v, 2)]),
+                   anzeige=lambda v: f"{int(round((v + 1) * 50))} %", links="langsam", rechts="schnell")
+    if not tp and not (nat or tempo_m):
+        s.hinweis("Kein Trackpad und keine Maus gefunden, die sich hier einstellen lassen.")
+    s.xfce("Alle Optionen …", "xfce4-mouse-settings")
+    return s
+
+# ======================================================================== Energie ===
+
+
+PM = "xfce4-power-manager"
+P = "/xfce4-power-manager/"
+
+
+def hat_akku():
+    for d in glob.glob("/sys/class/power_supply/*/type"):
+        try:
+            if open(d).read().strip() == "Battery":
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def seite_energie(f):
+    s = Seite("org.xfce.powermanager", "Energie", "Bildschirm, Ruhezustand und Akku.")
+    akku = hat_akku()
+    zustand = {"art": "ac"}
+    inhalt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+
+    def bauen():
+        for k in inhalt.get_children():
+            inhalt.remove(k)
+        a = zustand["art"]
+        name = "ac" if a == "ac" else "battery"
+        g = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        lb = nlui.liste(Gtk.SelectionMode.NONE)
+        g.pack_start(lb, False, False, 0)
+        aus = int(xf_zahl(PM, f"{P}dpms-on-{name}-off", 15 if a == "ac" else 10))
+
+        def bildschirm(v):
+            v = int(v)
+            xf_setze(PM, f"{P}dpms-enabled", "bool", True)
+            xf_setze(PM, f"{P}dpms-on-{name}-sleep", "uint", v)
+            xf_setze(PM, f"{P}dpms-on-{name}-off", "uint", v)
+        regler(lb, "Bildschirm aus nach", 0, 0, 1, aus, bildschirm, anzeige=minuten,
+               stufen=[1, 2, 5, 10, 15, 30, 60, 0])
+        ruhe = int(xf_zahl(PM, f"{P}inactivity-on-{name}", 0))
+
+        def schlafen(v):
+            xf_setze(PM, f"{P}inactivity-sleep-mode-on-{name}", "uint", 1)
+            xf_setze(PM, f"{P}inactivity-on-{name}", "uint", int(v))
+        regler(lb, "Ruhezustand nach", 0, 0, 1, ruhe, schlafen, anzeige=minuten,
+               stufen=[5, 10, 15, 30, 60, 120, 0])
+        if akku:
+            deckel = int(xf_zahl(PM, f"{P}lid-action-on-{name}", 3))
+            liste_wahl(lb, "Beim Zuklappen", [(1, "Ruhezustand"), (3, "Sperren"), (0, "Nur Bildschirm aus"), (4, "Nichts")],
+                       deckel, lambda v: xf_setze(PM, f"{P}lid-action-on-{name}", "uint", v))
+        inhalt.pack_start(g, False, False, 0)
+        inhalt.show_all()
+
+    if akku:
+        g = s.gruppe()
+        wahl(g, "Einstellungen für", [("ac", "🔌 Am Netz"), ("battery", "🔋 Mit Akku")], "ac",
+             lambda v: (zustand.update(art=v), bauen()))
+    s.pack_start(inhalt, False, False, 0)
+    bauen()
+    if akku:
+        g = s.gruppe("Akku")
+        schalter(g, "Prozent in der Menüleiste", int(xf_zahl(PM, f"{P}show-panel-label", 1)) in (1, 3),
+                 lambda v: xf_setze(PM, f"{P}show-panel-label", "int", 1 if v else 0))
+        regler(g, "Akku knapp bei", 5, 30, 1, xf_zahl(PM, f"{P}critical-power-level", 10),
+               lambda v: xf_setze(PM, f"{P}critical-power-level", "uint", int(v)), anzeige=lambda v: f"{int(v)} %")
+        liste_wahl(g, "Dann", [(0, "Nur warnen"), (1, "Ruhezustand"), (4, "Ausschalten")],
+                   int(xf_zahl(PM, f"{P}critical-power-action", 0)),
+                   lambda v: xf_setze(PM, f"{P}critical-power-action", "uint", v))
+    g = s.gruppe("Sicherheit")
+    schalter(g, "Beim Aufwachen sperren", xf_bool(PM, f"{P}lock-screen-suspend-hibernate", True),
+             lambda v: xf_setze(PM, f"{P}lock-screen-suspend-hibernate", "bool", v))
+    s.xfce("Alle Optionen …", "xfce4-power-manager-settings")
+    return s
+
+# ================================================================= Leiste & Dock ===
+
+
+def clock_plugin():
+    p = _lauf(["xfconf-query", "-c", "xfce4-panel", "-p", "/plugins", "-lv"])
+    if p:
+        for z in p.stdout.splitlines():
+            m = re.match(r"^(/plugins/plugin-\d+)\s+clock\s*$", z.strip())
+            if m:
+                return m.group(1)
+    return None
+
+
+UHR = [("%H:%M", "14:05"), ("%a %H:%M", "Di 14:05"), ("%a %-d. %b  %H:%M", "Di 22. Dez  14:05")]
+
+
+def seite_leiste(_f):
+    s = Seite("org.xfce.panel", "Leiste & Dock", "Menüleiste oben, Dock unten – wirkt sofort.")
+    g = s.gruppe("Menüleiste")
+    regler(g, "Höhe", 22, 40, 1, xf_zahl("xfce4-panel", "/panels/panel-1/size", 28),
+           lambda v: xf_setze("xfce4-panel", "/panels/panel-1/size", "uint", int(v)), anzeige=lambda v: f"{int(v)} px")
+    uhr = clock_plugin()
+    if uhr:
+        fmt = xf_lies("xfce4-panel", f"{uhr}/digital-time-format", "%a %-d. %b  %H:%M") or ""
+        sek = ":%S" in fmt
+        basis = fmt.replace(":%S", "")
+        zustand = {"basis": basis if basis in [u for u, _ in UHR] else UHR[2][0], "sek": sek}
+
+        def uhr_setzen():
+            f = zustand["basis"] + (":%S" if zustand["sek"] else "")
+            xf_setze("xfce4-panel", f"{uhr}/digital-layout", "uint", 3)
+            xf_setze("xfce4-panel", f"{uhr}/digital-time-format", "string", f)
+        liste_wahl(g, "Uhr", UHR, zustand["basis"], lambda v: (zustand.update(basis=v), uhr_setzen()))
+        schalter(g, "Sekunden zeigen", sek, lambda v: (zustand.update(sek=v), uhr_setzen()))
+    g = s.gruppe("Dock")
+    try:
+        groesse = int(dconf_lies("icon-size", "40"))
+    except ValueError:
+        groesse = 40
+    regler(g, "Größe", 28, 64, 2, groesse, lambda v: dconf_setze("icon-size", int(v)), anzeige=lambda v: f"{int(v)} px",
+           links="klein", rechts="groß")
+    zoom = dconf_lies("zoom-enabled", "true") == "true"
+    schalter(g, "Lupe beim Darüberfahren", zoom, lambda v: dconf_setze("zoom-enabled", v))
+    try:
+        stark = int(dconf_lies("zoom-percent", "130"))
+    except ValueError:
+        stark = 130
+    regler(g, "Lupe", 110, 200, 5, stark, lambda v: dconf_setze("zoom-percent", int(v)), anzeige=lambda v: f"{int(v)} %")
+    wahl(g, "Ausblenden", [("none", "Nie"), ("window-dodge", "Bei Fenstern"), ("auto-hide", "Immer")],
+         dconf_lies("hide-mode", "window-dodge") if dconf_lies("hide-mode") in ("none", "window-dodge", "auto-hide") else "window-dodge",
+         lambda v: dconf_setze("hide-mode", v))
+    wahl(g, "Position", [("bottom", "Unten"), ("left", "Links"), ("right", "Rechts")], dconf_lies("position", "bottom"),
+         lambda v: dconf_setze("position", v))
+    s.xfce("Alle Optionen der Leiste …", "xfce4-panel", "--preferences")
+    return s
+
+# =================================================================== Mitteilungen ===
+
+
+NOTIFY = "xfce4-notifyd"
+ECKEN = ["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"]
+
+
+class EckenWahl(Gtk.DrawingArea):
+    """Kleiner Bildschirm mit sechs Stellen – Klick setzt die Position der Mitteilungen."""
+
+    def __init__(self, aktiv, wenn):
+        super().__init__()
+        self.aktiv, self.wenn = aktiv, wenn
+        self.set_size_request(220, 136)
+        self.add_events(nlui.Gdk.EventMask.BUTTON_PRESS_MASK)
+        self.connect("draw", self.malen)
+        self.connect("button-press-event", self.klick)
+
+    def stellen(self, w, h):
+        bw, bh = 46, 16
+        xs = [12, (w - bw) / 2, w - bw - 12]
+        return {e: (xs[i % 3], 14 if i < 3 else h - bh - 14, bw, bh) for i, e in enumerate(ECKEN)}
+
+    def malen(self, _w, cr):
+        w, h = self.get_allocated_width(), self.get_allocated_height()
+        ctx = self.get_style_context()
+        fg = ctx.get_color(Gtk.StateFlags.NORMAL)
+        ok, akz = ctx.lookup_color("theme_selected_bg_color")
+
+        def rr(x, y, bw, bh, r):
+            cr.new_sub_path()
+            cr.arc(x + bw - r, y + r, r, -1.5708, 0)
+            cr.arc(x + bw - r, y + bh - r, r, 0, 1.5708)
+            cr.arc(x + r, y + bh - r, r, 1.5708, 3.1416)
+            cr.arc(x + r, y + r, r, 3.1416, 4.7124)
+            cr.close_path()
+        rr(2, 2, w - 4, h - 4, 10)
+        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.07)
+        cr.fill_preserve()
+        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.25)
+        cr.set_line_width(1.5)
+        cr.stroke()
+        for e, (x, y, bw, bh) in self.stellen(w, h).items():
+            rr(x, y, bw, bh, 5)
+            if e == self.aktiv and ok:
+                cr.set_source_rgba(akz.red, akz.green, akz.blue, 1)
+            else:
+                cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.18)
+            cr.fill()
+
+    def klick(self, _w, ev):
+        w, h = self.get_allocated_width(), self.get_allocated_height()
+        for e, (x, y, bw, bh) in self.stellen(w, h).items():
+            if x - 6 <= ev.x <= x + bw + 6 and y - 6 <= ev.y <= y + bh + 6:
+                self.aktiv = e
+                self.queue_draw()
+                self.wenn(e)
+                return True
+        return False
+
+
+def seite_mitteilungen(_f):
+    s = Seite("org.xfce.notification", "Mitteilungen", "Wo und wie lange sie erscheinen.")
+    g = s.gruppe()
+    schalter(g, "Nicht stören", xf_bool(NOTIFY, "/do-not-disturb"), lambda v: xf_setze(NOTIFY, "/do-not-disturb", "bool", v),
+             text="Mitteilungen landen still im Verlauf", icon_name="notification-disabled-symbolic")
+    ort = xf_lies(NOTIFY, "/notify-location", "top-right")
+    if ort not in ECKEN:   # ältere Fassung speicherte eine Zahl
+        ort = {"0": "top-left", "1": "bottom-left", "2": "top-right", "3": "bottom-right",
+               "4": "top-center", "5": "bottom-center"}.get(str(ort), "top-right")
+    row = Gtk.ListBoxRow()
+    box = Gtk.Box(spacing=18)
+    texte = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+    texte.pack_start(nlui.label("Position", "nl-zeile-titel", umbruch=False), False, False, 0)
+    texte.pack_start(nlui.label("Auf eine Stelle klicken", "nl-zeile-text", umbruch=False), False, False, 0)
+    box.pack_start(texte, True, True, 0)
+    box.pack_end(EckenWahl(ort, lambda e: xf_setze(NOTIFY, "/notify-location", "string", e)), False, False, 0)
+    row.add(box)
+    g.add(row)
+    zeit = xf_zahl(NOTIFY, "/expire-timeout", 10)
+
+    def dauer(v):
+        xf_setze(NOTIFY, "/expire-timeout-enabled", "bool", True)
+        xf_setze(NOTIFY, "/expire-timeout", "int", int(v))
+    regler(g, "Anzeigen für", 3, 20, 1, zeit, dauer, anzeige=lambda v: f"{int(v)} s")
+    schalter(g, "Töne stumm", xf_bool(NOTIFY, "/mute-sounds"), lambda v: xf_setze(NOTIFY, "/mute-sounds", "bool", v))
+    schalter(g, "Verlauf speichern", xf_bool(NOTIFY, "/notification-log"),
+             lambda v: xf_setze(NOTIFY, "/notification-log", "bool", v))
+    probe = Gtk.Button(label="Probe-Mitteilung")
+    probe.connect("clicked", lambda *_: nlui.befehl("notify-send", "-i", "nordlicht", "Moin! 👋",
+                                                    "So sehen Mitteilungen jetzt aus."))
+    zeile(g, "Ausprobieren", probe)
+
+    bekannt = xf_liste(NOTIFY, "/applications/known_applications")
+    if bekannt:
+        stumm = set(xf_liste(NOTIFY, "/applications/muted_applications"))
+        g = s.gruppe("Apps")
+
+        def umschalten(app, an):
+            m = set(xf_liste(NOTIFY, "/applications/muted_applications"))
+            (m.discard if an else m.add)(app)
+            xf_setze(NOTIFY, "/applications/muted_applications", "string", sorted(m))
+        for app in sorted(bekannt, key=str.lower)[:30]:
+            schalter(g, app, app not in stumm, lambda v, a=app: umschalten(a, v))
+    s.xfce("Alle Optionen …", "xfce4-notifyd-config")
+    return s
+
+# ======================================================================== Fenster ===
+
+
+WM = "xfwm4"
+
+
+def seite_fenster(_f):
+    s = Seite("org.xfce.xfwm4", "Fenster & Arbeitsflächen", "Verhalten der Fenster – wirkt sofort.")
+    g = s.gruppe()
+    wahl(g, "Aktiv wird ein Fenster", [(True, "per Klick"), (False, "unter der Maus")],
+         xf_bool(WM, "/general/click_to_focus", True), lambda v: xf_setze(WM, "/general/click_to_focus", "bool", v))
+    dk = xf_lies(WM, "/general/double_click_action", "maximize")
+    liste_wahl(g, "Doppelklick auf die Titelleiste",
+               [("maximize", "Maximieren"), ("hide", "Minimieren"), ("shade", "Einrollen"), ("none", "Nichts")],
+               dk if dk in ("maximize", "hide", "shade", "none") else "maximize",
+               lambda v: xf_setze(WM, "/general/double_click_action", "string", v))
+    schalter(g, "An den Rand ziehen = halber Bildschirm", xf_bool(WM, "/general/tile_on_move", True),
+             lambda v: xf_setze(WM, "/general/tile_on_move", "bool", v))
+
+    def magnet(v):
+        xf_setze(WM, "/general/snap_to_border", "bool", v)
+        xf_setze(WM, "/general/snap_to_windows", "bool", v)
+    schalter(g, "Magnetische Ränder", xf_bool(WM, "/general/snap_to_border", True), magnet,
+             text="Fenster rasten an Rändern und Nachbarn ein")
+    schalter(g, "Schatten unter Fenstern", xf_bool(WM, "/general/show_frame_shadow", True),
+             lambda v: xf_setze(WM, "/general/show_frame_shadow", "bool", v))
+
+    g = s.gruppe("Arbeitsflächen")
+    anzahl = int(xf_zahl(WM, "/general/workspace_count", 2)) or 2
+    namen = xf_liste(WM, "/general/workspace_names") or ["Hafen", "Deck"]
+    vorgaben = ["Hafen", "Deck", "Brücke", "Kombüse"]
+    felder = []
+    feld_box = Gtk.Box(spacing=8)
+
+    def namen_speichern(*_):
+        n = [e.get_text().strip() or vorgaben[i] for i, e in enumerate(felder)]
+        xf_setze(WM, "/general/workspace_names", "string", n)
+
+    def felder_bauen(n):
+        for k in feld_box.get_children():
+            feld_box.remove(k)
+        felder.clear()
+        for i in range(n):
+            e = Gtk.Entry(text=namen[i] if i < len(namen) else vorgaben[i], width_chars=9)
+            e.connect("changed", lambda *_: spaeter("ws-namen", 600, namen_speichern))
+            feld_box.pack_start(e, False, False, 0)
+            felder.append(e)
+        feld_box.show_all()
+
+    def anzahl_setzen(n):
+        xf_setze(WM, "/general/workspace_count", "int", n)
+        felder_bauen(n)
+        namen_speichern()
+    wahl(g, "Anzahl", [(1, "1"), (2, "2"), (3, "3"), (4, "4")], min(max(anzahl, 1), 4), anzahl_setzen)
+    row = Gtk.ListBoxRow()
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    box.pack_start(nlui.label("Namen", "nl-zeile-titel", umbruch=False), False, False, 0)
+    box.pack_start(feld_box, False, False, 0)
+    row.add(box)
+    g.add(row)
+    felder_bauen(min(max(anzahl, 1), 4))
+    s.xfce("Alle Optionen …", "xfwm4-settings")
+    s.xfce("Fenster-Feinheiten …", "xfwm4-tweaks-settings")
+    return s
+
+
+SEITEN = {
+    "tastatur": seite_tastatur,
+    "maus": seite_maus,
+    "energie": seite_energie,
+    "leiste": seite_leiste,
+    "mitteilungen": seite_mitteilungen,
+    "fenster": seite_fenster,
+}
+
+CSS = b"""
+.nl-seite-titel { font-size: 16pt; font-weight: 600; }
+"""
+

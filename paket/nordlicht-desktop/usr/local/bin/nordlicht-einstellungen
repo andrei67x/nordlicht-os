@@ -4,15 +4,17 @@
 # Ersetzt als Einstieg die Xfce-Übersicht: Bereiche links, große Kacheln mit kurzen Namen rechts,
 # Suche über alles. Doppelte Einträge sind zusammengefasst (Looks statt Erscheinungsbild,
 # Bildschirm statt Anzeige …); die Xfce-Originale bleiben unter „Erweitert“ erreichbar.
-# Es zeigt nur, was installiert ist.
+# Tastatur, Maus & Trackpad, Energie, Leiste & Dock, Mitteilungen und Fenster öffnen eigene Seiten
+# im selben Fenster (ui/seiten.py) statt der Xfce-Dialoge. Es zeigt nur, was installiert ist.
 #
-#   nordlicht-einstellungen [BEREICH]     z.B. aussehen, geraete, netz, system, hilfe, erweitert
+#   nordlicht-einstellungen [BEREICH|SEITE]   z.B. aussehen, geraete … oder tastatur, energie, leiste …
 import os
 import shutil
 import sys
 
 sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
 import nlui  # noqa: E402
+import seiten  # noqa: E402
 from nlui import Gdk, Gtk, Pango  # noqa: E402
 
 LIVE = os.path.isdir("/run/live/medium")
@@ -23,9 +25,8 @@ BEREICHE = [
         ("Looks", "nordlicht-looks", ["nordlicht-look"], "kai seezeichen hell dunkel theme design farben schrift hintergrund"),
         ("Widgets", "nordlicht-widgets", ["nordlicht-widgets"], "uhr wetter kalender tide"),
         ("Schreibtisch", "org.xfce.xfdesktop", ["xfdesktop-settings"], "hintergrund symbole desktop"),
-        ("Leiste", "org.xfce.panel", ["xfce4-panel", "--preferences"], "menüleiste panel uhr"),
-        ("Fenster", "org.xfce.xfwm4", ["xfwm4-settings"], "fensterverwaltung titelleiste knöpfe tastenkürzel"),
-        ("Arbeitsflächen", "org.xfce.workspaces", ["xfwm4-workspace-settings"], "hafen deck desktops"),
+        ("Leiste & Dock", "org.xfce.panel", ["xfce4-panel", "--preferences"], "menüleiste panel uhr dock plank lupe"),
+        ("Fenster", "org.xfce.xfwm4", ["xfwm4-settings"], "fensterverwaltung titelleiste fokus arbeitsflächen hafen deck"),
     ]),
     ("geraete", "Bildschirm & Geräte", "preferences-desktop-display", [
         ("Bildschirm", "nordlicht-anzeige", ["nordlicht-anzeige"], "anzeige retina skalierung auflösung textgröße monitor"),
@@ -70,6 +71,10 @@ BEREICHE = [
     ]),
 ]
 
+# Kacheln mit eigener Seite (statt Xfce-Dialog)
+SEITE = {"Tastatur": "tastatur", "Maus & Trackpad": "maus", "Energie": "energie", "Leiste & Dock": "leiste",
+         "Mitteilungen": "mitteilungen", "Fenster": "fenster"}
+
 CSS = b"""
 .nl-bereiche { background-color: transparent; }
 .nl-bereiche row { padding: 9px 12px; border-radius: 10px; margin: 1px 0; }
@@ -77,6 +82,7 @@ CSS = b"""
 .nl-kachel { padding: 14px 6px 10px 6px; }
 .nl-kachel-name { font-size: 10pt; }
 .nl-leer { opacity: 0.6; }
+.nl-seite-titel { font-size: 16pt; font-weight: 600; }
 """
 
 
@@ -118,6 +124,7 @@ class Einstellungen(nlui.Fenster):
         self.liste.connect("row-selected", lambda _l, r: r is not None and self.zeigen(r.bid))
         haupt.pack_start(self.liste, False, False, 0)
 
+        self.rechts = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT, transition_duration=180)
         rechts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.bereich_titel = nlui.label("", "nl-abschnitt", umbruch=False)
         rechts.pack_start(self.bereich_titel, False, False, 0)
@@ -127,11 +134,44 @@ class Einstellungen(nlui.Fenster):
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         sw.add(self.raster)
         rechts.pack_start(sw, True, True, 0)
-        haupt.pack_start(rechts, True, True, 0)
+        self.rechts.add_named(rechts, "raster")
+        # Detailseite: Zurück-Pfeil oben, Inhalt rollbar
+        detail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        zurueck = Gtk.Button(label="‹  Zurück")
+        zurueck.set_relief(Gtk.ReliefStyle.NONE)
+        zurueck.set_halign(Gtk.Align.START)
+        zurueck.connect("clicked", lambda *_: self.rechts.set_visible_child_name("raster"))
+        detail.pack_start(zurueck, False, False, 0)
+        self.seite_sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        detail.pack_start(self.seite_sw, True, True, 0)
+        self.rechts.add_named(detail, "seite")
+        self.detail = detail
+        haupt.pack_start(self.rechts, True, True, 0)
 
         self.knopf("Schließen", self.close)
+        seite = start if start in seiten.SEITEN else None
+        if seite:
+            start = next((b for b, _t, _i, ee in self.bereiche if any(SEITE.get(e[0]) == seite for e in ee)), None)
         ziel = next((i for i, b in enumerate(self.bereiche) if b[0] == start), 0)
         self.liste.select_row(self.liste.get_row_at_index(ziel))
+        if seite:
+            from nlui import GLib
+            GLib.idle_add(lambda: self.seite_zeigen(seite) and False)
+
+    def seite_zeigen(self, sid):
+        kind = self.seite_sw.get_child()
+        if kind is not None:
+            self.seite_sw.remove(kind)
+        try:
+            inhalt = seiten.SEITEN[sid](self)
+        except Exception as e:  # noqa: BLE001 – lieber Hinweis als leeres Fenster
+            inhalt = nlui.label(f"Diese Seite ließ sich nicht öffnen ({type(e).__name__}: {e}).", "nl-leer")
+        rand = Gtk.Box(margin_end=12)
+        rand.pack_start(inhalt, True, True, 0)
+        self.seite_sw.add(rand)
+        self.detail.show_all()   # GtkStack wechselt nur zu sichtbaren Kindern
+        self.seite_sw.get_vadjustment().set_value(0)
+        self.rechts.set_visible_child_name("seite")
 
     def _taste(self, _w, ev):
         # Tippen startet die Suche (wie in GNOME)
@@ -143,6 +183,7 @@ class Einstellungen(nlui.Fenster):
         return False
 
     def zeigen(self, bid=None):
+        self.rechts.set_visible_child_name("raster")
         for k in self.raster.get_children():
             self.raster.remove(k)
         q = self.suche.get_text().strip().lower()
@@ -158,12 +199,12 @@ class Einstellungen(nlui.Fenster):
             treffer = b[3]
             self.bereich_titel.set_text(b[1].upper())
         for name, ic, befehl, *_rest in treffer:
-            self.raster.add(self.kachel(name, ic, befehl))
+            self.raster.add(self.kachel(name, ic, befehl, SEITE.get(name)))
         if not treffer:
             self.raster.add(nlui.label("Nichts gefunden – anders suchen?", "nl-leer", xalign=0.5))
         self.raster.show_all()
 
-    def kachel(self, name, ic, befehl):
+    def kachel(self, name, ic, befehl, seite=None):
         box = nlui.klassen(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8), "nl-karte", "nl-kachel")
         box.pack_start(nlui.icon(ic, 48), False, False, 0)
         lab = nlui.label(name, "nl-kachel-name", xalign=0.5, breite=14)
@@ -173,7 +214,10 @@ class Einstellungen(nlui.Fenster):
         box.pack_start(lab, False, False, 0)
         ev = Gtk.EventBox()
         ev.add(box)
-        ev.connect("button-release-event", lambda *_: nlui.befehl(*befehl))
+        if seite:
+            ev.connect("button-release-event", lambda *_: self.seite_zeigen(seite))
+        else:
+            ev.connect("button-release-event", lambda *_: nlui.befehl(*befehl))
         return ev
 
 

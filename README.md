@@ -138,6 +138,12 @@ Alles Weitere (Widgets, Heimnetz, Bildschirm, Updates, *Fehler melden* …) stec
 eine aufgeräumte Übersicht nach Bereichen (Aussehen, Bildschirm & Geräte, Netz & Sicherheit, System, Hilfe & Info)
 mit großen Kacheln, kurzen Namen und Suche – einfach lostippen. Doppeltes ist zusammengefasst; die
 Xfce-Originale (Erscheinungsbild, Anzeige, Fenster-Feinheiten, Einstellungs-Editor …) liegen unter *Erweitert*.
+**Eigene Seiten statt Xfce-Dialoge** gibt es für Tastatur (Belegung, Tastenwiederholung mit Testfeld),
+Maus & Trackpad (Tippen, Rechtsklick mit zwei Fingern, natürliches Scrollen, Tempo), Energie (Bildschirm aus,
+Ruhezustand, Zuklappen, Akku – getrennt für Netz und Akku), Leiste & Dock (Höhe, Uhr, Dock-Größe, Lupe,
+Ausblenden, Position), Mitteilungen (Nicht stören, Position per Klick auf einen Mini-Bildschirm, Dauer, Apps
+stummschalten) und Fenster & Arbeitsflächen. Alles wirkt sofort und schreibt dieselben Einstellungen wie Xfce;
+„Alle Optionen …“ unten auf jeder Seite öffnet das Original. Direkt öffnen: `nordlicht-einstellungen energie`.
 Öffnen: Zahnrad im Dock, Systemmenü oder `nordlicht-einstellungen [bereich]`.
 
 Im Detail:
