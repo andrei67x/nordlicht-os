@@ -161,8 +161,11 @@ def kai(nacht):
                     rechteck(ctx, x + rnd.randint(2, w - 4), horizont - rnd.randint(4, h - 2), 2.2, 2.2,
                              (rnd.choice(["#f6d32d", "#ffd27a", "#cfe3ff"]), rnd.uniform(0.5, 0.95)))
         x += w + rnd.randint(0, 6)
-    # Kirchturm & Fernsehturm als feine Spitzen
-    poly(ctx, [(1180, horizont - 60), (1186, horizont - 128), (1192, horizont - 60)], stadt)
+    # Kirche (Schiff, Turmschaft, Spitze) & Fernsehturm – beide stehen auf dem Horizont
+    rechteck(ctx, 1166, horizont - 30, 38, 30, stadt)                       # Kirchenschiff
+    poly(ctx, [(1164, horizont - 30), (1185, horizont - 42), (1206, horizont - 30)], stadt)   # Dach
+    rechteck(ctx, 1181, horizont - 66, 10, 66, stadt)                       # Turmschaft
+    poly(ctx, [(1180, horizont - 65), (1186, horizont - 128), (1192, horizont - 65)], stadt)  # Spitze
     rechteck(ctx, 1320, horizont - 150, 5, 150, stadt)
     rechteck(ctx, 1312, horizont - 120, 21, 10, stadt)
     if nacht:
