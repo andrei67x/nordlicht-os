@@ -66,6 +66,38 @@ def modus():
         return "dunkel"
 
 
+# Icon-Stile: (id, Name, Icon-Theme mit den Motiven). Tag/Nacht folgt dem Look, nordlicht-look --icons wählt.
+ICON_STILE = [("leuchtsignal", "Leuchtsignal", "Nordlicht"), ("glanz", "Glanz", "Nordlicht-Glanz"),
+              ("werkbank", "Werkbank", "Nordlicht-Werkbank"), ("speicherstadt", "Speicherstadt", "Nordlicht-Speicherstadt")]
+ICON_PROBEN = ["org.xfce.filemanager", "org.xfce.terminal", "nordlicht-kontor"]
+
+
+def icon_stil():
+    try:
+        s = (STATE / "icon-stil").read_text().strip()
+    except OSError:
+        s = ""
+    return s if s in {i for i, _n, _t in ICON_STILE} else "leuchtsignal"
+
+
+def ist_dunkel():
+    """Aktuelle Phase des Looks (nordlicht-look merkt sie sich), sonst der gewählte Modus."""
+    try:
+        return (Path.home() / ".cache/nordlicht/look-phase").read_text().strip().endswith(":dunkel")
+    except OSError:
+        return modus() == "dunkel"
+
+
+def icon_probe(theme, name, nacht, groesse=26):
+    if nacht and theme != "Nordlicht":
+        theme += "-Nacht"
+    pfad = Path("/usr/share/icons") / theme / "scalable/apps" / f"{name}.svg"
+    try:
+        return nlui.GdkPixbuf.Pixbuf.new_from_file_at_size(str(pfad), groesse, groesse) if pfad.exists() else None
+    except GLib.Error:
+        return None
+
+
 class Looks(nlui.Fenster):
     def __init__(self):
         super().__init__("Welcher Look darf's sein?", "nordlicht-looks",
@@ -92,6 +124,35 @@ class Looks(nlui.Fenster):
                                     False, False, 6)
         self.modus_zeile.set_no_show_all(True)
         self.inhalt.pack_start(self.modus_zeile, False, False, 0)
+
+        # Icon-Stil – unabhängig vom Look, wird sofort angewendet
+        self.icon_zeile = Gtk.Box(spacing=8, margin_top=4)
+        self.icon_zeile.pack_start(nlui.label("Icons:", "nl-zeile-titel", umbruch=False), False, False, 0)
+        self.icon_knoepfe = {}
+        erster = None
+        nacht = ist_dunkel()
+        for sid, name, theme in ICON_STILE:
+            if not (Path("/usr/share/icons") / theme).is_dir():
+                continue
+            b = Gtk.RadioButton.new_from_widget(erster)
+            b.set_mode(False)
+            b.set_tooltip_text(f"Icon-Stil {name}")
+            erster = erster or b
+            inhalt = Gtk.Box(spacing=3)
+            for probe in ICON_PROBEN:
+                pb = icon_probe(theme, probe, nacht)
+                if pb is not None:
+                    inhalt.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            inhalt.pack_start(nlui.label(name, umbruch=False), False, False, 4)
+            b.add(inhalt)
+            self.icon_zeile.pack_start(b, False, False, 0)
+            self.icon_knoepfe[sid] = b
+        if icon_stil() in self.icon_knoepfe:
+            self.icon_knoepfe[icon_stil()].set_active(True)
+        for sid, b in self.icon_knoepfe.items():
+            b.connect("toggled", self._icon_stil, sid)
+        if len(self.icon_knoepfe) > 1:
+            self.inhalt.pack_start(self.icon_zeile, False, False, 0)
 
         self.knopf("Importieren …", self.importieren, links=True)
         self.knopf("Aktuellen speichern …", self.speichern, links=True)
@@ -134,6 +195,23 @@ class Looks(nlui.Fenster):
             self.gewaehlt = next(iter(self.karten))
         self.raster.show_all()
         self.markieren()
+
+    def _icon_stil(self, knopf, sid):
+        if not knopf.get_active():
+            return
+        name = next(n for i, n, _t in ICON_STILE if i == sid)
+        self.untertitel(f"Icons „{name}“ werden angewendet …")
+        nlui.hintergrund(lambda: subprocess.run(["nordlicht-look", "--icons", sid], capture_output=True, text=True,
+                                                timeout=60), self._icons_fertig)
+
+    def _icons_fertig(self, erg):
+        if isinstance(erg, Exception) or erg.returncode != 0:
+            fehler = str(erg) if isinstance(erg, Exception) else (erg.stderr or erg.stdout).strip()[-300:]
+            self.melden("Das hat nicht geklappt", GLib.markup_escape_text(fehler), "dialog-error")
+            self.untertitel("Farben, Fenster, Dock und Hintergrund – mit einem Klick.")
+        else:
+            self.untertitel(erg.stdout.strip().splitlines()[-1] if erg.stdout.strip() else "Icons umgestellt.")
+        return False
 
     def _klick(self, _w, ev, lid):
         self.gewaehlt = lid

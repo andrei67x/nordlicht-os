@@ -1,0 +1,12 @@
+<ellipse cx="64" cy="117" rx="44" ry="6" fill="url(#ga-bs{{m}})"/>
+<circle cx="64" cy="62" r="52" fill="url(#ga-alu{{m}})"/>
+<path d="M64 62V14A48 48 0 0 1 105.6 38z" fill="#e2483d"/>
+<path d="M64 62l41.6-24a48 48 0 0 1 0 48z" fill="#f29b30"/>
+<path d="M64 62l41.6 24A48 48 0 0 1 64 110z" fill="#f2cf3a"/>
+<path d="M64 62v48a48 48 0 0 1-41.6-24z" fill="#3dbb5b"/>
+<path d="M64 62L22.4 86a48 48 0 0 1 0-48z" fill="#2f86e0"/>
+<path d="M64 62L22.4 38A48 48 0 0 1 64 14z" fill="#8a55d8"/>
+<circle cx="64" cy="62" r="48" fill="url(#ga-lin{{m}})" opacity=".55"/>
+<circle cx="64" cy="62" r="10" fill="url(#ga-alu{{m}})"/>
+<ellipse cx="60" cy="36" rx="32" ry="16" fill="url(#ga-gl{{m}})"/>
+<path d="M26 34a52 52 0 0 1 76 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

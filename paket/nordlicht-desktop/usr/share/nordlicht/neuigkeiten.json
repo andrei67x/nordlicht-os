@@ -2,6 +2,39 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.8.8",
+   "datum": "Dezember 2026",
+   "titel": "Drei neue Icon-Stile",
+   "einleitung": "Icons wechseln wie Looks: Glanz, Werkbank oder Speicherstadt – oder weiter Leuchtsignal. Unter Looks → Icons.",
+   "punkte": [
+    {
+     "icon": "nordlicht-looks",
+     "titel": "Glanz",
+     "text": "Aluminium, Glas und Aqua-Gel – Alltagsobjekte wie aus der klassischen Mac-Zeit."
+    },
+    {
+     "icon": "utilities-system-monitor",
+     "titel": "Werkbank",
+     "text": "Stahlblech, Platinen, Bakelit und Phosphor – der Lotse wird zum Multimeter, das Heimnetz zur Router-Platine."
+    },
+    {
+     "icon": "user-home",
+     "titel": "Speicherstadt",
+     "text": "Hamburg zum Anklicken: Speicher, Container, Fernsehturm, Riesenrad, Litfaßsäule und Flaschenpost."
+    },
+    {
+     "icon": "preferences-desktop-theme",
+     "titel": "Tag und Nacht",
+     "text": "Jeder Stil hat eine Nachtfassung mit Lichtkante und leuchtenden Lampen – sie folgt dem Hell/Dunkel-Modus des Looks von selbst."
+    },
+    {
+     "icon": "folder",
+     "titel": "Original bleibt original",
+     "text": "Apps mit eigener Marke (Browser, Office, Claude …) behalten ihr echtes Icon – nichts wird übermalt oder in Kacheln gesperrt."
+    }
+   ]
+  },
+  {
    "version": "0.8.7",
    "datum": "Dezember 2026",
    "titel": "Der Lotse wird erwachsen",

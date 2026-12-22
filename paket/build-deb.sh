@@ -43,6 +43,10 @@ echo "==> Icon-Pack Leuchtsignal (eigene Motive)"
 python3 -I "$STAGE/usr/local/lib/nordlicht/design/icons-gen.py" "$STAGE/usr/share/icons" \
   --rollen "$STAGE/usr/share/nordlicht/designsprache/rollen.json"
 
+echo "==> Icon-Stile Glanz, Werkbank, Speicherstadt (Tag & Nacht, je Look)"
+python3 -I "$STAGE/usr/local/lib/nordlicht/design/icon-pakete.py" "$STAGE/usr/share/icons" \
+  --rollen "$STAGE/usr/share/nordlicht/designsprache/rollen.json"
+
 echo "==> Paketquelle"
 if [[ -f "$HIER/paketquelle.conf" && -f "$HIER/nordlicht-archive-keyring.asc" ]]; then
   # shellcheck disable=SC1091
@@ -176,7 +180,7 @@ find "$STAGE" -type f -exec chmod 0644 {} +
 chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* "$STAGE"/etc/kernel/*/zz-nordlicht-boot "$STAGE"/etc/initramfs/post-update.d/zz-nordlicht-boot \
   "$STAGE"/usr/local/lib/nordlicht/*.py "$STAGE"/usr/local/lib/nordlicht/gsk-renderer \
   "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py \
-  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart "$STAGE"/usr/local/lib/nordlicht/sitzung-pruefen "$STAGE"/usr/local/lib/nordlicht/claude-starter \
+  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart "$STAGE"/usr/local/lib/nordlicht/sitzung-pruefen "$STAGE"/usr/local/lib/nordlicht/claude-starter "$STAGE"/usr/local/lib/nordlicht/originale-verknuepfen \
   "$STAGE"/usr/share/initramfs-tools/hooks/* "$STAGE"/usr/share/initramfs-tools/scripts/init-premount/*
 
 # Lizenzhinweise
@@ -216,8 +220,11 @@ cat > "$STAGE/DEBIAN/postinst" <<'EOF'
 set -e
 if [ "$1" = configure ]; then
   for t in /usr/share/icons/hicolor /usr/share/icons/Nordlicht /usr/share/icons/Nordlicht-*; do
+    case "$t" in */Nordlicht-Originale) continue ;; esac   # zeigt live auf hicolor – kein Cache
     [ -d "$t" ] && gtk-update-icon-cache -f -q "$t" 2>/dev/null || true
   done
+  # Icon-Stile: Original-Icons von Flatpak-Apps vor Papirus (siehe icon-pakete.py)
+  /usr/local/lib/nordlicht/originale-verknuepfen /var/lib/flatpak/exports/share/icons || true
   update-desktop-database -q /usr/share/applications 2>/dev/null || true
   fc-cache -s >/dev/null 2>&1 || true
   # /etc/nordlicht-release: VERSION folgt dem installierten Paket, der ISO-Stand bleibt als ISO_VERSION

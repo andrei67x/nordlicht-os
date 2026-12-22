@@ -1,0 +1,13 @@
+<ellipse cx="64" cy="117" rx="52" ry="6" fill="url(#wb-bs{{m}})"/>
+<rect x="8" y="18" width="112" height="92" rx="8" fill="url(#wb-st{{m}})"/>
+<rect x="16" y="26" width="72" height="62" rx="12" fill="#0a120d"/>
+<rect x="16" y="26" width="72" height="62" rx="12" fill="url(#wb-ph{{m}})"/>
+<path d="M28 26v62M40 26v62M52 26v62M64 26v62M76 26v62M16 38h72M16 50h72M16 62h72M16 74h72" stroke="{{c.phos}}" stroke-opacity=".12" stroke-width="1"/>
+<path d="M28 46l10 8-10 8" stroke="{{c.phos}}" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M44 66h18" stroke="{{c.phos}}" stroke-width="4.5" stroke-linecap="round"/>
+<circle cx="104" cy="40" r="8" fill="url(#wb-bk{{m}})"/><path d="M104 34v5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+<circle cx="104" cy="64" r="8" fill="url(#wb-bk{{m}})"/><path d="M109 61l-4 3" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+<circle cx="104" cy="86" r="3.5" fill="{{c.led}}"/>
+<circle cx="104" cy="86" r="8" fill="{{c.led}}" opacity="{{c.glow}}"/>
+<rect x="16" y="96" width="72" height="6" rx="2" fill="#000" opacity=".15"/>
+<path d="M14 18.5h100" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" stroke-linecap="round"/>

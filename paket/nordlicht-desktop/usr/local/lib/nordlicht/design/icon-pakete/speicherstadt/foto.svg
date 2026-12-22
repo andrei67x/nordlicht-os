@@ -1,0 +1,13 @@
+<ellipse cx="64" cy="116" rx="54" ry="6" fill="url(#hb-bs{{m}})"/>
+<g transform="rotate(-6 64 64)">
+<rect x="8" y="22" width="112" height="82" rx="4" fill="url(#hb-pap{{m}})"/>
+<rect x="14" y="28" width="62" height="70" rx="2" fill="url(#hb-hi{{m}})"/>
+<path d="M14 80h10V66h6v14h8V58l4-6 4 6v22h6V70h10v10h14v18H14z" fill="{{c.silh}}"/>
+<path d="M58 80V44h3v36M48 44h22" stroke="{{c.silh}}" stroke-width="2.5" fill="none"/>
+<rect x="14" y="86" width="62" height="12" fill="url(#hb-wa{{m}})"/>
+<text x="20" y="42" font-family="'Segoe Script', 'Brush Script MT', cursive" font-size="13" fill="{{c.we}}">Moin!</text>
+<rect x="90" y="30" width="22" height="26" rx="1.5" fill="{{c.we}}" stroke="#c9453a" stroke-width="1.5" stroke-dasharray="2 2"/>
+<rect x="94" y="34" width="14" height="18" fill="#c9453a" opacity=".8"/>
+<path d="M84 68h28M84 78h28M84 88h22" stroke="#8b97a5" stroke-width="2" stroke-linecap="round"/>
+<path d="M14 22.5h100" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" stroke-linecap="round"/>
+</g>

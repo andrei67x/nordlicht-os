@@ -1,0 +1,8 @@
+<ellipse cx="64" cy="118" rx="42" ry="6" fill="url(#hb-bs{{m}})"/>
+<path d="M30 16q34-8 68 0 8 48 0 96-34 8-68 0-8-48 0-96z" fill="url(#hb-ho{{m}})"/>
+<path d="M36 16q2 48 0 96M50 14v100M64 13v102M78 14v100M92 16q-2 48 0 96" stroke="#000" stroke-opacity=".18" stroke-width="2"/>
+<path d="M26 34q38-8 76 0M24 64q40-6 80 0M26 94q38-8 76 0" stroke="url(#hb-be{{m}})" stroke-width="6" fill="none"/>
+<ellipse cx="64" cy="16" rx="34" ry="6" fill="url(#hb-ho{{m}})"/>
+<ellipse cx="64" cy="16" rx="28" ry="4" fill="#000" opacity=".2"/>
+<circle cx="64" cy="52" r="5" fill="{{c.led}}" opacity="{{c.glow}}"/>
+<path d="M32 13q32-6 64 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

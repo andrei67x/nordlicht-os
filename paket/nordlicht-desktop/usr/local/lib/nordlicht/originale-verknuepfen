@@ -1,0 +1,15 @@
+#!/bin/sh
+# Für die Icon-Stile (Glanz, Werkbank, Speicherstadt): legt in jedem angegebenen Icon-Ordner, der ein
+# hicolor enthält, Nordlicht-Originale/<größe>/apps -> ../../hicolor/<größe>/apps an. So kommen auch die
+# Original-Icons von Flatpak-Apps und selbst installierten Apps vor Papirus (GTK sucht hicolor sonst zuletzt).
+# Aufruf: originale-verknuepfen ORDNER...   (z.B. /var/lib/flatpak/exports/share/icons ~/.local/share/icons)
+GROESSEN="16x16 16x16@2x 22x22 22x22@2x 24x24 24x24@2x 32x32 32x32@2x 36x36 48x48 48x48@2x 64x64 64x64@2x 72x72 96x96 128x128 128x128@2x 192x192 256x256 256x256@2x 512x512 scalable"
+for d in "$@"; do
+  [ -d "$d/hicolor" ] || continue
+  [ -L "$d/Nordlicht-Originale" ] && rm -f "$d/Nordlicht-Originale"
+  for g in $GROESSEN; do
+    mkdir -p "$d/Nordlicht-Originale/$g" 2>/dev/null || continue
+    [ -e "$d/Nordlicht-Originale/$g/apps" ] || ln -sfn "../../hicolor/$g/apps" "$d/Nordlicht-Originale/$g/apps" 2>/dev/null
+  done
+done
+exit 0

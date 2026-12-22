@@ -1,0 +1,13 @@
+<linearGradient id="hb-zi{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.zi0}}"/><stop offset="1" stop-color="{{c.zi1}}"/></linearGradient>
+<linearGradient id="hb-ku{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.ku0}}"/><stop offset="1" stop-color="{{c.ku1}}"/></linearGradient>
+<linearGradient id="hb-gl{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.gl0}}"/><stop offset="1" stop-color="{{c.gl1}}"/></linearGradient>
+<linearGradient id="hb-be{{m}}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{{c.be0}}"/><stop offset="1" stop-color="{{c.be1}}"/></linearGradient>
+<linearGradient id="hb-wa{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.wa0}}"/><stop offset="1" stop-color="{{c.wa1}}"/></linearGradient>
+<linearGradient id="hb-tu{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.tu0}}"/><stop offset="1" stop-color="{{c.tu1}}"/></linearGradient>
+<linearGradient id="hb-pap{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.pap0}}"/><stop offset="1" stop-color="{{c.pap1}}"/></linearGradient>
+<linearGradient id="hb-hi{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.hi0}}"/><stop offset="1" stop-color="{{c.hi1}}"/></linearGradient>
+<radialGradient id="hb-bs{{m}}"><stop offset="0" stop-color="#000" stop-opacity="{{c.bsO}}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<radialGradient id="hb-lg{{m}}"><stop offset="0" stop-color="{{c.lampe}}" stop-opacity="{{c.glow}}"/><stop offset="1" stop-color="{{c.lampe}}" stop-opacity="0"/></radialGradient>
+<pattern id="hb-dot{{m}}" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0H3V3H0z" fill="none" stroke="#000" stroke-width=".9" stroke-opacity=".7"/></pattern>
+<linearGradient id="hb-ho{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.ho0}}"/><stop offset="1" stop-color="{{c.ho1}}"/></linearGradient>
+<linearGradient id="hb-kr{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.kraft0}}"/><stop offset="1" stop-color="{{c.kraft1}}"/></linearGradient>

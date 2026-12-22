@@ -1,0 +1,10 @@
+<linearGradient id="wb-st{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.st0}}"/><stop offset="1" stop-color="{{c.st1}}"/></linearGradient>
+<linearGradient id="wb-stH{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.stH0}}"/><stop offset="1" stop-color="{{c.stH1}}"/></linearGradient>
+<linearGradient id="wb-pcb{{m}}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{{c.pcb0}}"/><stop offset="1" stop-color="{{c.pcb1}}"/></linearGradient>
+<linearGradient id="wb-ge{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.ge0}}"/><stop offset="1" stop-color="{{c.ge1}}"/></linearGradient>
+<linearGradient id="wb-bk{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.bk0}}"/><stop offset="1" stop-color="{{c.bk1}}"/></linearGradient>
+<linearGradient id="wb-tan{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.tan0}}"/><stop offset="1" stop-color="{{c.tan1}}"/></linearGradient>
+<linearGradient id="wb-kl{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="{{c.kl}}" stop-opacity=".35"/></linearGradient>
+<radialGradient id="wb-bs{{m}}"><stop offset="0" stop-color="#000" stop-opacity="{{c.bsO}}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<radialGradient id="wb-ph{{m}}"><stop offset="0" stop-color="{{c.phos}}" stop-opacity="{{c.glow}}"/><stop offset="1" stop-color="{{c.phos}}" stop-opacity="0"/></radialGradient>
+<linearGradient id="wb-kr{{m}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.kraft0}}"/><stop offset="1" stop-color="{{c.kraft1}}"/></linearGradient>

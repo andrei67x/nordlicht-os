@@ -1,0 +1,10 @@
+<ellipse cx="64" cy="117" rx="40" ry="6" fill="url(#wb-bs{{m}})"/>
+<rect x="26" y="92" width="76" height="22" rx="4" fill="url(#wb-st{{m}})"/>
+<circle cx="36" cy="103" r="3" fill="{{c.st1}}"/><circle cx="92" cy="103" r="3" fill="{{c.st1}}"/>
+<rect x="38" y="84" width="52" height="12" rx="3" fill="url(#wb-bk{{m}})"/>
+<path d="M40 84V50a24 24 0 0 1 48 0v34z" fill="{{c.signal}}"/>
+<path d="M40 84V50a24 24 0 0 1 48 0v34z" fill="url(#wb-kl{{m}})"/>
+<circle cx="64" cy="54" r="30" fill="{{c.signal}}" opacity="{{c.glow}}"/>
+<rect x="60" y="40" width="8" height="24" rx="4" fill="#fff"/><circle cx="64" cy="73" r="4.5" fill="#fff"/>
+<path d="M46 48a18 18 0 0 1 12-16" stroke="#fff" stroke-opacity=".7" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M46 34a24 24 0 0 1 36 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

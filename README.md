@@ -344,7 +344,7 @@ DOCK_THEME=Nordlicht-Ostsee
 DUNKEL=true
 ```
 
-Im Terminal: `nordlicht-look --liste`, `--anwenden ostsee`, `--modus hell|dunkel|auto`, `--speichern "Mein Look"`, `--importieren datei.look`, `--exportieren ostsee ~/ostsee.look`.
+Im Terminal: `nordlicht-look --liste`, `--anwenden ostsee`, `--modus hell|dunkel|auto`, `--icons werkbank`, `--speichern "Mein Look"`, `--importieren datei.look`, `--exportieren ostsee ~/ostsee.look`.
 Die Befehle aus dem Paket „Nordlicht-Themes“ gehen weiterhin: `nordlicht-theme list`, `nordlicht-theme set hafen`, `nordlicht-theme set standard`.
 
 **Eigenes Theme aus Arc erzeugen** (so sind Hafen, Sorbet und Polarnacht gebaut): Einen Ordner mit `preset.json` unter `paket/nordlicht-desktop/usr/share/nordlicht/themes/<id>/` anlegen, mit Akzentfarbe, Grautönen, Extra-CSS, Terminalpalette und Dock. Dazu eine `.look`-Datei, die auf das Theme zeigt. Der Generator `theme-gen.py` erzeugt beim Paketbau GTK 2/3/4 und xfwm4. Auf einem laufenden System geht das mit `sudo /usr/local/lib/nordlicht/themes/install-themes.sh`.
@@ -372,6 +372,27 @@ Erzeugt wird alles beim Paketbau: `design/leuchtsignal-gen.py` (GTK 3/4, xfwm4, 
 gezeichnet – keine fremden Vorlagen oder Logos. Ein neues App-Icon ist eine Zeichenfunktion `m_…` plus
 eine Zeile in `APPS`; `icons-gen.py --vorschau bild.svg` zeigt alle Motive auf einen Blick.
 Schrift: Space Grotesk (SIL OFL 1.1).
+
+### 🧭 Icon-Stile: Glanz, Werkbank, Speicherstadt
+
+Neben „Leuchtsignal“ gibt es drei gegenständliche Icon-Stile ohne Kachel – wählbar unter **Looks → Icons**
+oder mit `nordlicht-look --icons glanz|werkbank|speicherstadt|leuchtsignal`. Der Stil gilt unabhängig vom Look.
+
+| Stil | Werkstoffe | Beispiele |
+|---|---|---|
+| **Glanz** | Aluminium, Glas, Aqua-Gel | Glasordner, Alu-Monitor, Gel-Kugel, Lupe als Lotse |
+| **Werkbank** | Stahlblech, Platine, Bakelit, Phosphor | Karteischrank, Oszilloskop, Multimeter, Router-Platine |
+| **Speicherstadt** | Backstein, Grünspan, Elbwasser | Speicher, Container, Fernsehturm, Riesenrad, Litfaßsäule |
+
+- **Tag und Nacht:** Jeder Stil gibt es als Tag- und Nachtfassung (Lichtkante, Lampen und Bildschirme an).
+  Welche gilt, folgt dem Look bzw. dem Hell/Dunkel-Modus – auch bei „Automatisch“.
+- **Original bleibt original:** Nordlicht-Apps und allgemeine Aufgaben (Ordner, Terminal, Editor, Einstellungen,
+  Laufwerke …) bekommen ein Objekt des Stils; Apps mit eigener Marke behalten ihr echtes Icon. Dafür reiht
+  `Nordlicht-Originale` (die apps-Ordner von hicolor) die Original-Icons vor Papirus ein – GTK würde hicolor
+  sonst zuletzt fragen. Status-Symbole der Menüleiste kommen weiter von Papirus.
+- Gebaut von `design/icon-pakete.py`: je Stil `Nordlicht-<Stil>` und `Nordlicht-<Stil>-Nacht` sowie je Look ein
+  schlankes `Nordlicht-<Look>-<Stil>`. Motive liegen als SVG-Vorlagen in `design/icon-pakete/<stil>/` – ein neues
+  Motiv ist eine Datei plus eine Zeile in `NAMEN`. `icon-pakete.py --vorschau bild.svg` zeigt alle auf einen Blick.
 
 ### 🆕 Updates mit Übersicht
 

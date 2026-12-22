@@ -13,6 +13,25 @@ def theme_da(name, unterordner=""):
     return any((d / name / unterordner).is_dir() for d in THEMES) if name else False
 
 
+STILE = {"glanz": "Glanz", "werkbank": "Werkbank", "speicherstadt": "Speicherstadt"}
+
+
+def erwartetes_icon_theme(ktx, basis):
+    """Wie nordlicht-look: ICON_THEME des Looks im gewählten Icon-Stil (Nordlicht-<Look>-<Stil>), falls vorhanden."""
+    if not basis:
+        return basis
+    for t in STILE.values():
+        basis = basis.removesuffix(f"-{t}")
+    try:
+        stil = (ktx.home / ".config/nordlicht/icon-stil").read_text().strip()
+    except OSError:
+        stil = ""
+    titel = STILE.get(stil)
+    if titel and basis.startswith("Nordlicht-") and any((d / f"{basis}-{titel}").is_dir() for d in ICONS):
+        return f"{basis}-{titel}"
+    return basis
+
+
 @pruefung("Look: Fenster, Leiste, Mitteilungen im selben Modus", "konsistenz")
 def look(ktx):
     L = ktx.L
@@ -26,7 +45,7 @@ def look(ktx):
     ist = {
         "GTK-Theme (Fenster)": (ktx.xfconf("xsettings", "/Net/ThemeName"), L.get("GTK_THEME")),
         "Fensterrahmen (xfwm4)": (ktx.xfconf("xfwm4", "/general/theme"), L.get("WM_THEME")),
-        "Symbole": (ktx.xfconf("xsettings", "/Net/IconThemeName"), L.get("ICON_THEME")),
+        "Symbole": (ktx.xfconf("xsettings", "/Net/IconThemeName"), erwartetes_icon_theme(ktx, L.get("ICON_THEME"))),
         "Mitteilungen": (ktx.xfconf("xfce4-notifyd", "/theme"),
                          "Nordlicht-Dunkel" if soll_dunkel else "Nordlicht-Hell"),
         "Menüleiste/Popups (dark-mode)": (ktx.xfconf("xfce4-panel", "/panels/dark-mode"),

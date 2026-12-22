@@ -1,0 +1,7 @@
+<ellipse cx="66" cy="118" rx="46" ry="6" fill="url(#ga-bs{{m}})"/>
+<path d="M78 78l32 32" stroke="{{c.griff}}" stroke-width="16" stroke-linecap="round"/>
+<path d="M80 80l28 28" stroke="#fff" stroke-opacity=".25" stroke-width="4" stroke-linecap="round"/>
+<circle cx="52" cy="52" r="34" fill="url(#ga-lin{{m}})"/>
+<circle cx="52" cy="52" r="34" fill="none" stroke="url(#ga-alu{{m}})" stroke-width="8"/>
+<path d="M32 40a24 24 0 0 1 22-14" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/>
+<path d="M26 34a34 34 0 0 1 52 0" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" fill="none" stroke-linecap="round"/>

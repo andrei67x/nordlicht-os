@@ -6,6 +6,8 @@
 #   nordlicht-look --anwenden ID         hanse, speicherstadt, ostsee, hafen, sorbet, polarnacht, klassik
 #   nordlicht-look --modus hell|dunkel|auto   Fenster-Modus für Looks mit dunkler Variante (Hanse);
 #                                        auto: abends dunkel, morgens hell (Sonnenzeiten)
+#   nordlicht-look --icons [STIL]        Icon-Stil: leuchtsignal, glanz, werkbank, speicherstadt
+#                                        (ohne STIL: Liste; Tag/Nacht folgt dem Look von selbst)
 #   nordlicht-look --speichern "Name"    aktuellen Look als eigenes Preset sichern
 #   nordlicht-look --fensterleisten      Fensterleisten passend zur Skalierung (HiDPI) wählen
 #   nordlicht-look --stil                Lesbarkeit (Menüleiste, Kästchen, Desktop-Schrift) auffrischen
@@ -26,6 +28,8 @@ SCHLUESSEL="NAME BESCHREIBUNG REIHENFOLGE GTK_THEME WM_THEME ICON_THEME CURSOR_T
 TERM_MARKE="$HOME/.config/nordlicht/look-terminal"
 MODUS_DATEI="$HOME/.config/nordlicht/look-modus"
 PHASE_DATEI="${XDG_CACHE_HOME:-$HOME/.cache}/nordlicht/look-phase"
+ICON_STIL_DATEI="$HOME/.config/nordlicht/icon-stil"
+ICON_STILE="leuchtsignal glanz werkbank speicherstadt"
 
 declare -A L
 
@@ -101,6 +105,53 @@ verfuegbare_ids() {
 }
 
 aktiv() { cat "$STATE" 2>/dev/null; }
+
+# ------------------------------------------------------------- Icon-Stil ---
+# Leuchtsignal = die Icon-Themes der Looks (Nordlicht-<Look>). Die anderen Stile gibt es je Look als
+# Nordlicht-<Look>-<Stil> (Tag- oder Nachtfassung passend zum Look, fremde Apps behalten ihr Original-Icon).
+icon_stil() { local s; s="$(cat "$ICON_STIL_DATEI" 2>/dev/null)"; [[ " $ICON_STILE " == *" $s "* ]] && echo "$s" || echo leuchtsignal; }
+icon_stil_titel() { case "$1" in glanz) echo Glanz ;; werkbank) echo Werkbank ;; speicherstadt) echo Speicherstadt ;; *) echo "" ;; esac; }
+icons_da() { [[ -d "/usr/share/icons/$1" || -d "$HOME/.icons/$1" || -d "$HOME/.local/share/icons/$1" ]]; }
+
+icon_theme_fuer() {   # ICON_THEME des Looks -> Theme im gewählten Icon-Stil (falls vorhanden)
+  local basis="$1" t
+  for t in Glanz Werkbank Speicherstadt; do basis="${basis%-$t}"; done   # gespeicherte Looks: Stil-Endung weg
+  t="$(icon_stil_titel "$(icon_stil)")"
+  if [[ -n "$t" && "$basis" == Nordlicht-* ]] && icons_da "$basis-$t"; then echo "$basis-$t"; else echo "$basis"; fi
+}
+
+originale_verknuepfen() {   # Original-Icons aus Flatpak- und eigenen hicolor-Ordnern ebenfalls vor Papirus
+  /usr/local/lib/nordlicht/originale-verknuepfen "$HOME/.local/share/icons" "$HOME/.local/share/flatpak/exports/share/icons"
+  return 0
+}
+
+icons_setzen() {   # nur das Icon-Theme umstellen (schnell, ohne den ganzen Look neu anzuwenden)
+  local theme; theme="$(icon_theme_fuer "$1")"
+  [[ "$theme" == *-Glanz || "$theme" == *-Werkbank || "$theme" == *-Speicherstadt ]] && originale_verknuepfen
+  [[ -n "$theme" ]] || return 0
+  xq -c xsettings -p /Net/IconThemeName -n -t string -s "$theme"
+  gsettings list-schemas 2>/dev/null | grep -qx org.gnome.desktop.interface && \
+    gsettings set org.gnome.desktop.interface icon-theme "$theme"
+  echo "$theme"
+}
+
+icons_waehlen() {
+  local stil="${1,,}" a f
+  [[ " $ICON_STILE " == *" $stil "* ]] || fail "Icon-Stil '$1' gibt es nicht (leuchtsignal, glanz, werkbank, speicherstadt)"
+  mkdir -p "$(dirname "$ICON_STIL_DATEI")"; echo "$stil" > "$ICON_STIL_DATEI"
+  a="$(aktiv)"; f="$(datei_fuer "${a:-hanse}")"
+  [[ -n "$f" ]] || { echo "Icon-Stil: $stil (wirkt beim nächsten Look)"; return 0; }
+  lies_look "$f"
+  if [[ -n "${L[DUNKEL_VARIANTE]}" && "$(phase)" == dunkel && -n "$(datei_fuer "${L[DUNKEL_VARIANTE]}")" ]]; then
+    lies_look "$(datei_fuer "${L[DUNKEL_VARIANTE]}")"
+  fi
+  local theme; theme="$(icons_setzen "${L[ICON_THEME]}")"
+  if [[ "$stil" != leuchtsignal && "$theme" != *-"$(icon_stil_titel "$stil")" ]]; then
+    echo "Icon-Stil: $stil – der Look „${L[NAME]}“ nutzt eigene Icons ($theme), daher bleibt es dabei."
+  else
+    echo "Icon-Stil: $stil ($theme)"
+  fi
+}
 
 xq() { xfconf-query "$@" 2>/dev/null; }
 
@@ -207,7 +258,8 @@ anwenden() {
 
   xq -c xsettings -p /Net/ThemeName -n -t string -s "${L[GTK_THEME]}"
   fensterleisten "${L[WM_THEME]:-${L[GTK_THEME]}}"
-  [[ -n "${L[ICON_THEME]}" ]]   && xq -c xsettings -p /Net/IconThemeName  -n -t string -s "${L[ICON_THEME]}"
+  [[ "$(icon_stil)" != leuchtsignal ]] && originale_verknuepfen
+  [[ -n "${L[ICON_THEME]}" ]]   && xq -c xsettings -p /Net/IconThemeName  -n -t string -s "$(icon_theme_fuer "${L[ICON_THEME]}")"
   [[ -n "${L[CURSOR_THEME]}" ]] && xq -c xsettings -p /Gtk/CursorThemeName -n -t string -s "${L[CURSOR_THEME]}"
   local schrift=""
   if [[ -n "${L[FONT]}" ]] && schrift_da "${L[FONT]}"; then schrift="${L[FONT]}"
@@ -260,7 +312,7 @@ anwenden() {
   # GTK4-/libadwaita-Apps (z.B. App-Store) hell oder dunkel
   if gsettings list-schemas 2>/dev/null | grep -qx org.gnome.desktop.interface; then
     gsettings set org.gnome.desktop.interface gtk-theme "${L[GTK_THEME]}"
-    gsettings set org.gnome.desktop.interface icon-theme "${L[ICON_THEME]:-Papirus}"
+    gsettings set org.gnome.desktop.interface icon-theme "$(icon_theme_fuer "${L[ICON_THEME]:-Papirus}")"
     if [[ "${L[DUNKEL]}" == true ]]; then
       gsettings set org.gnome.desktop.interface color-scheme prefer-dark
     else
@@ -398,6 +450,14 @@ case "${1:-}" in
                      s="ok"; theme_da "${L[GTK_THEME]}" || s="Theme fehlt"; [[ "$id" == "$(aktiv)" ]] && s="aktiv"
                      printf '%-16s %-26s %s\n' "$id" "${L[NAME]}" "$s"; done ;;
   --anwenden)      anwenden "${2:-}" ;;
+  --icons)         if [[ -z "${2:-}" ]]; then
+                     for st in $ICON_STILE; do
+                       t="$(icon_stil_titel "$st")"; z=""
+                       [[ "$st" == "$(icon_stil)" ]] && z="aktiv"
+                       [[ -n "$t" ]] && ! icons_da "Nordlicht-$t" && z="${z:+$z, }nicht installiert"
+                       printf '%-14s %s\n' "$st" "$z"
+                     done
+                   else icons_waehlen "$2"; fi ;;
   --modus)         case "${2:-}" in hell|dunkel|auto) ;; automatisch) set -- "$1" auto ;; *) fail "Aufruf: --modus hell|dunkel|auto" ;; esac
                    mkdir -p "$(dirname "$MODUS_DATEI")"; echo "$2" > "$MODUS_DATEI"
                    a="$(aktiv)"; f="$(datei_fuer "${a:-hanse}")"

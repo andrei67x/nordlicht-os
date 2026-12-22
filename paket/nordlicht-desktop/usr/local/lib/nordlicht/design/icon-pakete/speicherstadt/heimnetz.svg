@@ -1,0 +1,11 @@
+<ellipse cx="64" cy="118" rx="34" ry="6" fill="url(#hb-bs{{m}})"/>
+<path d="M40 22q-8 10 0 20M32 16q-14 16 0 32M88 22q8 10 0 20M96 16q14 16 0 32" stroke="{{c.wa0}}" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".8"/>
+<rect x="62" y="8" width="4" height="8" fill="{{c.rot}}"/><rect x="62" y="16" width="4" height="8" fill="{{c.we}}"/><rect x="62" y="24" width="4" height="8" fill="{{c.rot}}"/>
+<circle cx="64" cy="7" r="2.5" fill="{{c.rot}}"/>
+<circle cx="64" cy="7" r="9" fill="url(#hb-lg{{m}})"/>
+<path d="M58 114l2-82h8l2 82z" fill="url(#hb-be{{m}})"/>
+<path d="M48 114q10-8 10-28h12q0 20 10 28z" fill="url(#hb-be{{m}})"/>
+<rect x="44" y="36" width="40" height="16" rx="8" fill="url(#hb-be{{m}})"/>
+<rect x="47" y="41" width="34" height="5" rx="2.5" fill="{{c.fenster}}"/>
+<rect x="50" y="56" width="28" height="7" rx="3.5" fill="url(#hb-be{{m}})"/>
+<path d="M50 36.5h28" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" stroke-linecap="round"/>

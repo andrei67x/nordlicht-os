@@ -1,0 +1,11 @@
+<ellipse cx="64" cy="118" rx="54" ry="6" fill="url(#hb-bs{{m}})"/>
+<path d="M20 112V34h12V24h12V14h40v10h12v10h12v78z" fill="url(#hb-zi{{m}})"/>
+<rect x="52" y="5" width="24" height="10" rx="2" fill="url(#hb-ku{{m}})"/>
+<rect x="20" y="64" width="88" height="3" fill="{{c.sand}}"/><rect x="20" y="86" width="88" height="3" fill="{{c.sand}}"/>
+<rect x="28" y="46" width="12" height="14" rx="5" fill="{{c.fenster}}"/><rect x="88" y="46" width="12" height="14" rx="5" fill="{{c.fenster}}"/>
+<rect x="28" y="70" width="12" height="13" rx="5" fill="{{c.fenster}}"/><rect x="88" y="70" width="12" height="13" rx="5" fill="{{c.fenster}}"/>
+<rect x="28" y="92" width="12" height="13" rx="5" fill="{{c.fenster}}"/><rect x="88" y="92" width="12" height="13" rx="5" fill="{{c.fenster}}"/>
+<rect x="58" y="22" width="12" height="12" rx="5" fill="{{c.fenster}}"/>
+<rect x="55" y="44" width="18" height="17" rx="1.5" fill="url(#hb-ku{{m}})"/><rect x="55" y="69" width="18" height="15" rx="1.5" fill="url(#hb-ku{{m}})"/><rect x="55" y="91" width="18" height="15" rx="1.5" fill="url(#hb-ku{{m}})"/>
+<rect x="10" y="108" width="108" height="9" rx="4.5" fill="url(#hb-wa{{m}})"/>
+<path d="M44 14.5h40" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2.5" stroke-linecap="round"/>
