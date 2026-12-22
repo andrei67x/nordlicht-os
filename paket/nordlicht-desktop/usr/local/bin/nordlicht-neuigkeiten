@@ -5,6 +5,9 @@
 #   nordlicht-neuigkeiten --update LOG PID   Splash mit Fortschritt, solange das Update (PID) läuft;
 #                                            danach Ergebnis und „Was ist neu“. Exit 0 = Ende gesehen,
 #                                            1 = vorher geschlossen (Update läuft im Hintergrund weiter)
+#   nordlicht-neuigkeiten --vorbereiten LOG PID   Update-Modus: Fortschritt beim Herunterladen, danach
+#                                            „Updates sind bereit“ (Neustart jetzt / beim nächsten Start)
+#   nordlicht-neuigkeiten --bereit           „Updates sind bereit“ direkt
 #   nordlicht-neuigkeiten --ueber            Über Nordlicht (Version, Mac, Prozessor, Speicher)
 #   nordlicht-neuigkeiten --nach-update      beim Anmelden: nur zeigen, wenn es Ungesehenes gibt
 #   nordlicht-neuigkeiten --test-update [--fehler]   Splash mit erfundenem Ablauf ansehen
@@ -39,6 +42,15 @@ SCHRITTE = [
     ("Pakete aktualisieren", "Updates laden und installieren"),
     ("Flatpak", "Flatpak-Apps aktualisieren"),
 ]
+SCHRITTE_VORBEREITEN = [
+    ("Kernel", "Kernel prüfen"),
+    ("Freien Platz prüfen", "Speicherplatz prüfen"),
+    ("Uhrzeit prüfen", "Uhrzeit prüfen"),
+    ("Paketlisten laden", "Nach Updates suchen"),
+    ("Updates herunterladen", "Updates herunterladen"),
+    ("Flatpak", "Flatpak-Apps herunterladen"),
+]
+BEREIT = Path("/var/lib/nordlicht/update/bereit")
 # Anteil am Balken: bis „Pakete aktualisieren“ 0–12 %, Pakete 12–92 %, Rest bis 100 %
 VOR_PAKETEN = {"Kernel": .02, "Freien Platz prüfen": .04, "Uhrzeit prüfen": .06, "Paketlisten laden": .08}
 
@@ -188,8 +200,11 @@ def systeminfo(was):
 
 # ----------------------------------------------------------------- Fenster ---
 class Fenster(Gtk.Window):
-    def __init__(self, modus, log=None, pid=None, test_fehler=False):
-        super().__init__(title={"update": "Nordlicht aktualisieren", "ueber": "Über Nordlicht"}.get(modus, "Was ist neu"))
+    def __init__(self, modus, log=None, pid=None, test_fehler=False, vorbereiten=False):
+        super().__init__(title={"update": "Nordlicht aktualisieren", "ueber": "Über Nordlicht",
+                                "bereit": "Updates sind bereit"}.get(modus, "Was ist neu"))
+        self.vorbereiten = vorbereiten
+        self.schritte = SCHRITTE_VORBEREITEN if vorbereiten else SCHRITTE
         self.set_icon_name("nordlicht" if modus == "ueber" else "nordlicht-aktualisieren")
         self.modus, self.log, self.pid = modus, log, pid
         self.test_fehler = test_fehler
@@ -248,6 +263,8 @@ class Fenster(Gtk.Window):
                 self._test_ablauf()
         elif modus == "ueber":
             self.stapel.add_named(self._seite_ueber(), "ueber")
+        elif modus == "bereit":
+            self.stapel.add_named(self._seite_bereit(), "bereit")
         else:
             self.stapel.add_named(self._seite_ergebnis(rc=None), "ergebnis")
             als_gesehen_merken()
@@ -292,7 +309,8 @@ class Fenster(Gtk.Window):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_start=40, margin_end=40,
                       margin_bottom=26)
         box.pack_start(self._logo(84), False, False, 0)
-        box.pack_start(self._label("Nordlicht wird aktualisiert", "nl-titel", 0.5), False, False, 6)
+        box.pack_start(self._label("Updates werden vorbereitet" if self.vorbereiten else "Nordlicht wird aktualisiert",
+                                   "nl-titel", 0.5), False, False, 6)
         self.unter = self._label("Einen Moment …", "nl-untertitel", 0.5)
         self.unter.set_ellipsize(Pango.EllipsizeMode.END)
         self.unter.set_line_wrap(False)
@@ -309,7 +327,7 @@ class Fenster(Gtk.Window):
 
         self.liste = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, margin_top=12)
         self.schritt_zeilen = {}
-        for schluessel, anzeige in SCHRITTE:
+        for schluessel, anzeige in self.schritte:
             z = Gtk.Box(spacing=10)
             marke = self._label("○", "nl-marke offen", 0.5, wrap=False)
             text = self._label(anzeige, "nl-schritt", wrap=False)
@@ -329,12 +347,13 @@ class Fenster(Gtk.Window):
         self.details.connect("notify::expanded", lambda *_: self.resize(1, 1))
         box.pack_start(self.details, False, False, 0)
 
-        box.pack_end(self._label("Du kannst das Fenster schließen – das Update läuft im Hintergrund weiter.",
+        box.pack_end(self._label("Nur Herunterladen – du kannst normal weiterarbeiten." if self.vorbereiten else
+                                 "Du kannst das Fenster schließen – das Update läuft im Hintergrund weiter.",
                                  "nl-klein", 0.5), False, False, 0)
         return box
 
     def _schritt_setzen(self, schluessel):
-        for s, _ in SCHRITTE:
+        for s, _ in self.schritte:
             if schluessel.startswith(s):
                 schluessel = s
                 break
@@ -361,7 +380,7 @@ class Fenster(Gtk.Window):
         elif schluessel and schluessel.startswith("Flatpak"):
             self._balken(max(self.prozent, .93))
         if schluessel:
-            self.unter.set_text(dict(SCHRITTE)[schluessel] + " …")
+            self.unter.set_text(dict(self.schritte)[schluessel] + " …")
 
     def _balken(self, wert):
         wert = max(self.prozent, min(1.0, wert))   # nie rückwärts
@@ -388,7 +407,9 @@ class Fenster(Gtk.Window):
                 self.anzahl = int(z.split()[-1])
             except ValueError:
                 pass
-            self.unter.set_text("Keine neuen Pakete" if self.anzahl == 0 else f"{self.anzahl} Pakete werden aktualisiert …")
+            self.unter.set_text("Keine neuen Pakete" if self.anzahl == 0 else
+                                f"{self.anzahl} Pakete werden geladen …" if self.vorbereiten else
+                                f"{self.anzahl} Pakete werden aktualisiert …")
             if self.anzahl == 0:
                 self._balken(.9)
         elif z.startswith("@nl "):
@@ -401,8 +422,11 @@ class Fenster(Gtk.Window):
                     pz = float(pz) / 100
                 except ValueError:
                     return
-                # Download 12–40 %, Installation 40–92 %
-                wert = .12 + pz * .28 if art == "dlstatus" else .40 + pz * .52
+                # Download 12–40 %, Installation 40–92 % (Vorbereiten: nur Download 12–92 %)
+                if self.vorbereiten:
+                    wert = .12 + pz * .80
+                else:
+                    wert = .12 + pz * .28 if art == "dlstatus" else .40 + pz * .52
                 self._balken(wert)
                 if art == "pmstatus" and paket:
                     self.unter.set_text(f"{text.strip()} …" if text.strip() else f"Installiere {paket} …")
@@ -460,7 +484,10 @@ class Fenster(Gtk.Window):
     def _zum_ergebnis(self, rc):
         self.ende_gesehen = True
         self.set_keep_above(False)
-        seite = self._seite_ergebnis(rc)
+        if self.vorbereiten and rc == 0:
+            seite = self._seite_bereit()
+        else:
+            seite = self._seite_ergebnis(rc)
         self.stapel.add_named(seite, "ergebnis")
         seite.show_all()
         self.stapel.set_visible_child_name("ergebnis")
@@ -606,6 +633,76 @@ class Fenster(Gtk.Window):
         aussen.pack_end(knoepfe, False, False, 0)
         return aussen
 
+    def _seite_bereit(self):
+        """Update-Modus: Updates sind geladen – jetzt neu starten oder beim nächsten Start."""
+        werte = {}
+        try:
+            for z in BEREIT.read_text(encoding="utf-8").splitlines():
+                k, _, v = z.partition("=")
+                werte[k] = v
+        except OSError:
+            werte = None
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_start=40, margin_end=40,
+                      margin_bottom=16)
+        knoepfe = Gtk.Box(spacing=10, margin_top=18, halign=Gtk.Align.END)
+        if werte is None:   # nichts zu tun
+            box.pack_start(self._logo(84, "nordlicht-aktualisieren"), False, False, 0)
+            box.pack_start(self._label("Alles auf dem neuesten Stand", "nl-titel", 0.5), False, False, 6)
+            box.pack_start(self._label("Es gibt gerade keine Updates.", "nl-untertitel", 0.5), False, False, 0)
+            ok = Gtk.Button(label="Fertig")
+            ok.get_style_context().add_class("suggested-action")
+            ok.connect("clicked", lambda *_: self.close())
+            knoepfe.pack_start(ok, False, False, 0)
+            box.pack_end(knoepfe, False, False, 0)
+            return box
+
+        n = int(werte.get("ANZAHL", "0") or 0) + int(werte.get("FLATPAK", "0") or 0)
+        box.pack_start(self._logo(84, "nordlicht-aktualisieren"), False, False, 0)
+        box.pack_start(self._label("Updates sind bereit", "nl-titel", 0.5), False, False, 6)
+        unter = f"{n} Update{'s' if n != 1 else ''} geladen"
+        if werte.get("NORDLICHT"):
+            unter += f" · Nordlicht {werte['NORDLICHT'].split('-')[0]}"
+        box.pack_start(self._label(unter, "nl-untertitel", 0.5), False, False, 0)
+
+        for icon, titel, text in (
+                ("system-reboot", "Installiert wird beim Neustart",
+                 "Ein paar Minuten zeigt der Bildschirm nur den Fortschritt, danach startet der Mac von selbst."),
+                ("security-high", "Mit Sicherheitsnetz",
+                 "Geht etwas schief, kommt automatisch der vorherige Stand zurück.")):
+            karte = Gtk.Box(spacing=12, margin_top=4)
+            karte.get_style_context().add_class("nl-karte")
+            bild = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.DND)
+            bild.set_pixel_size(32)
+            bild.set_valign(Gtk.Align.START)
+            karte.pack_start(bild, False, False, 0)
+            texte = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            texte.pack_start(self._label(titel, "nl-karte-titel"), False, False, 0)
+            texte.pack_start(self._label(text, "nl-karte-text"), False, False, 0)
+            karte.pack_start(texte, True, True, 0)
+            box.pack_start(karte, False, False, 0)
+
+        weg = Gtk.Button(label="Verwerfen")
+        weg.connect("clicked", lambda *_: self._helfer("--verwerfen"))
+        knoepfe.pack_start(weg, False, False, 0)
+        spaeter = Gtk.Button(label="Beim nächsten Start")
+        spaeter.connect("clicked", lambda *_: self._helfer("--scharf"))
+        knoepfe.pack_start(spaeter, False, False, 0)
+        jetzt = Gtk.Button(label="Jetzt neu starten")
+        jetzt.get_style_context().add_class("suggested-action")
+        jetzt.connect("clicked", lambda *_: self._helfer("--neustart"))
+        knoepfe.pack_start(jetzt, False, False, 0)
+        box.pack_end(knoepfe, False, False, 0)
+        return box
+
+    def _helfer(self, was):
+        """Verwerfen / für den nächsten Start setzen / jetzt neu starten (über nordlicht-aktualisieren)."""
+        self.hide()
+        try:
+            subprocess.Popen(["nordlicht-aktualisieren", was], start_new_session=True)
+        except OSError:
+            pass
+        self.close()
+
     def _neustart(self, *_):
         for befehl in (["xfce4-session-logout", "--reboot", "--fast"], ["systemctl", "reboot"]):
             try:
@@ -650,6 +747,10 @@ def main():
     args = sys.argv[1:]
     if args[:1] == ["--update"] and len(args) >= 3:
         fenster = Fenster("update", log=args[1], pid=int(args[2]))
+    elif args[:1] == ["--vorbereiten"] and len(args) >= 3:
+        fenster = Fenster("update", log=args[1], pid=int(args[2]), vorbereiten=True)
+    elif args[:1] == ["--bereit"]:
+        fenster = Fenster("bereit")
     elif args[:1] == ["--ueber"]:
         fenster = Fenster("ueber")
     elif args[:1] == ["--test-update"]:
@@ -664,7 +765,7 @@ def main():
             return 0
         fenster = Fenster("neu")
     elif args[:1] in (["-h"], ["--help"]):
-        print("\n".join(z[2:] for z in open(__file__, encoding="utf-8").read().splitlines()[1:12]))
+        print("\n".join(z[2:] for z in open(__file__, encoding="utf-8").read().splitlines()[1:15]))
         return 0
     else:
         fenster = Fenster("neu")

@@ -2,6 +2,34 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.3.1",
+   "datum": "Dezember 2026",
+   "titel": "Updates im Update-Modus",
+   "einleitung": "Updates laden jetzt nur noch im Hintergrund. Installiert wird beim Neustart, bildschirmfüllend und ohne Desktop. Danach ist alles frisch geladen, ohne Ruckeln und ohne Ab- und Anmelden.",
+   "punkte": [
+    {
+     "icon": "nordlicht-aktualisieren",
+     "titel": "Erst laden, dann installieren",
+     "text": "Im laufenden Betrieb wird nur heruntergeladen. Danach: jetzt neu starten, beim nächsten Start oder verwerfen."
+    },
+    {
+     "icon": "system-reboot",
+     "titel": "Update-Modus",
+     "text": "Beim Neustart zeigt der Bildschirm nur den Fortschritt. Danach startet der Mac von selbst neu."
+    },
+    {
+     "icon": "security-high",
+     "titel": "Sicherheitsnetz",
+     "text": "Der alte Stand wird vorher gesichert. Geht etwas schief, kommt er automatisch zurück."
+    },
+    {
+     "icon": "battery-good",
+     "titel": "Strom & Abbrüche",
+     "text": "Wartet bei schwachem Akku aufs Netzteil. Geht der Strom aus, macht Nordlicht beim nächsten Start weiter."
+    }
+   ]
+  },
+  {
    "version": "0.9.3",
    "datum": "Dezember 2026",
    "titel": "Noch mehr Einstellungen ohne Textwüste",

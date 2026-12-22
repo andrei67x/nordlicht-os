@@ -4,6 +4,13 @@
 #   nordlicht-aktualisieren            Fenster mit Fortschritt
 #   nordlicht-aktualisieren --cli      im Terminal
 #   nordlicht-aktualisieren --pruefen  nachsehen und ggf. Hinweis zeigen (Autostart, max. 1×/Tag)
+#   nordlicht-aktualisieren --verwerfen | --scharf | --neustart   vorbereitetes Update verwerfen /
+#                                      beim nächsten Start installieren / jetzt neu starten und installieren
+#
+# Update-Modus (ab 0.9.3.1, installiert oder Stick mit Persistenz): Updates werden im laufenden
+# Betrieb nur heruntergeladen. Installiert wird beim nächsten Neustart im Update-Modus – bildschirm-
+# füllend, ohne Desktop (nordlicht-update-modus); geht etwas schief, kommt der alte Stand zurück.
+# Ohne Persistenz (Live) wird wie bisher sofort installiert.
 #
 # Aktualisiert Debian (inkl. Sicherheitsupdates), T2-Pakete, Claude, Nordlicht
 # (Looks, Widgets, Kontor …) und Flatpak-Apps. Details: nordlicht-aktualisieren-root
@@ -27,6 +34,84 @@ als_root() {   # sudo ohne Passwort (Live-Benutzer), sonst grafische Abfrage
 }
 
 online() { getent hosts deb.debian.org >/dev/null 2>&1; }
+
+STAGE=/var/lib/nordlicht/update
+ERGEBNIS=/var/lib/nordlicht/update-ergebnis
+PROTOKOLL=/var/log/nordlicht-update.log
+# Update-Modus möglich? (Dienst vorhanden und Änderungen bleiben erhalten; NL_UPDATE_SOFORT=1 = alter Weg)
+update_modus() {
+  [[ -z "${NL_UPDATE_SOFORT:-}" ]] && persistenz && [[ -f /usr/lib/systemd/system/nordlicht-update-modus.service ]]
+}
+vorbereitet() { [[ -f "$STAGE/bereit" ]]; }
+scharf() { [[ "$(readlink /system-update 2>/dev/null)" == "$STAGE" ]]; }
+
+neustart() {
+  xfce4-session-logout --reboot --fast 2>/dev/null || systemctl reboot
+}
+
+# Update-Modus: nur herunterladen, danach „Updates sind bereit“ (Neustart jetzt oder beim nächsten Start)
+vorbereiten_gui() {
+  : > "$LOG"
+  setsid bash -c "$(declare -f nl_polkit_agent als_root); ROOT_HELFER='$ROOT_HELFER' als_root --vorbereiten --fortschritt; echo \"RC=\$?\"" >>"$LOG" 2>&1 < /dev/null &
+  local pid=$!
+  if [[ -x /usr/local/bin/nordlicht-neuigkeiten ]]; then
+    nordlicht-neuigkeiten --vorbereiten "$LOG" "$pid"
+    wait "$pid" 2>/dev/null
+  else
+    tail -n +1 -f --pid="$pid" "$LOG" | grep --line-buffered -v -E '^(@nl |dlstatus:|pmstatus:)' \
+      | "${YAD[@]}" --text-info --tail --title="Updates vorbereiten" --width=720 --height=460 \
+        --fontname="Monospace 9" --button="Schließen:0" >/dev/null 2>&1
+    wait "$pid" 2>/dev/null
+    vorbereitet && bereit_gui
+  fi
+  # Eigene Flatpak-Apps (Benutzer) tauschen sich atomar aus – das geht auch im laufenden Betrieb
+  if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --user 2>/dev/null)" ]]; then
+    (flatpak update -y --noninteractive --user >>"$LOG" 2>&1 &)
+  fi
+}
+
+bereit_gui() {
+  if [[ -x /usr/local/bin/nordlicht-neuigkeiten ]]; then
+    nordlicht-neuigkeiten --bereit
+    return
+  fi
+  "${YAD[@]}" --title="Updates sind bereit" --image=system-software-update --width=460 \
+    --text="<b>Updates sind bereit.</b>\nZum Installieren startet Nordlicht neu – ein paar Minuten lang\nist der Mac dann nicht nutzbar und startet danach von selbst." \
+    --button="Verwerfen:2" --button="Beim nächsten Start:1" --button="Jetzt neu starten:0"
+  case $? in
+    0) { scharf || als_root --scharf >/dev/null; } && neustart ;;
+    1) scharf || als_root --scharf >/dev/null ;;
+    2) als_root --verwerfen >/dev/null ;;
+  esac
+}
+
+# Nach dem Neustart: Ergebnis des Update-Modus einmal melden
+ergebnis_melden() {
+  [[ -f "$ERGEBNIS" ]] || return 0
+  local gesehen="$CACHE/update-ergebnis-gesehen" zeit zustand text wahl
+  zeit="$(sed -n 's/^ZEIT=//p' "$ERGEBNIS")"
+  [[ "$zeit" == "$(cat "$gesehen" 2>/dev/null)" ]] && return 0
+  echo "$zeit" > "$gesehen"
+  (( $(date +%s) - ${zeit:-0} < 7 * 86400 )) || return 0   # uralte Meldungen nicht mehr zeigen
+  zustand="$(sed -n 's/^ZUSTAND=//p' "$ERGEBNIS")"
+  text="$(sed -n 's/^TEXT=//p' "$ERGEBNIS")"
+  date -d "@$zeit" '+%d.%m.%Y %H:%M' > "$CACHE/letztes-update" 2>/dev/null
+  case "$zustand" in
+    ok)
+      notify-send -i nordlicht-aktualisieren -a "Nordlicht OS" "Updates installiert ⚓" "$text" 2>/dev/null ;;
+    verschoben)
+      wahl="$(notify-send -u critical -i battery-caution -a "Nordlicht OS" -t 0 \
+        -A "jetzt=Jetzt neu starten" -A "spaeter=Später" "Update verschoben" "$text" 2>/dev/null)"
+      [[ "$wahl" == jetzt ]] && als_root --scharf >/dev/null && neustart ;;
+    *)
+      wahl="$(notify-send -u critical -i dialog-warning -a "Nordlicht OS" -t 0 \
+        -A "melden=Fehler melden" -A "protokoll=Protokoll" -A "ok=OK" "Update nicht installiert" "$text" 2>/dev/null)"
+      case "$wahl" in
+        melden)    nordlicht-fehler-melden --bereich Updates --titel "Update-Modus: $zustand" --anhang "$PROTOKOLL" ;;
+        protokoll) xdg-open "$PROTOKOLL" ;;
+      esac ;;
+  esac
+}
 
 alles() {
   als_root "$@"
@@ -54,10 +139,18 @@ nach_update() {
 }
 
 gui() {
+  if update_modus && vorbereitet; then
+    bereit_gui
+    return
+  fi
   if ! online; then
     "${YAD[@]}" --title="Nordlicht aktualisieren" --image=network-offline --width=420 \
       --text="<b>Keine Internetverbindung.</b>\nBitte erst mit dem WLAN verbinden (oben rechts)." --button=OK:0
     return 1
+  fi
+  if update_modus; then
+    if vorbereitet; then bereit_gui; else vorbereiten_gui; fi
+    return
   fi
   if ! persistenz; then
     "${YAD[@]}" --title="Nordlicht aktualisieren" --image=dialog-warning --width=460 \
@@ -95,8 +188,12 @@ gui() {
 }
 
 pruefen() {
+  # Ergebnis des Update-Modus (letzter Neustart) zuerst – gleich nach dem Anmelden
+  ergebnis_melden
   # höchstens einmal am Tag, nur mit Persistenz (ohne wären Updates sinnlos)
   persistenz || return 0
+  # Schon vorbereitet und für den nächsten Start gesetzt: nicht nochmal fragen
+  update_modus && vorbereitet && scharf && return 0
   local stempel="$CACHE/update-geprueft"
   [[ -f "$stempel" ]] && (( $(date +%s) - $(stat -c %Y "$stempel") < 72000 )) && return 0
   sleep 150
@@ -114,6 +211,7 @@ pruefen() {
   (( ${anzahl:-0} > 0 )) || return 0
   local text="$anzahl Paket(e) können aktualisiert werden."
   [[ -n "$nl" ]] && text="Neue Nordlicht-Version $nl und insgesamt $anzahl Paket(e)."
+  update_modus && text="$text Installiert wird beim nächsten Neustart."
   local wahl
   wahl="$(notify-send -i system-software-update -a "Nordlicht OS" -t 0 \
     -A "jetzt=Jetzt aktualisieren" -A "spaeter=Später" "Updates verfügbar" "$text" 2>/dev/null)"
@@ -124,6 +222,9 @@ case "${1:-}" in
   "")         gui ;;
   --cli)      alles ;;
   --pruefen)  pruefen ;;
-  -h|--help)  sed -n '2,10p' "$0" ;;
+  --verwerfen) als_root --verwerfen ;;
+  --scharf)   scharf || als_root --scharf ;;
+  --neustart) { scharf || als_root --scharf >/dev/null; } && neustart ;;
+  -h|--help)  sed -n '2,17p' "$0" ;;
   *)          echo "Unbekannte Option: $1" >&2; exit 2 ;;
 esac

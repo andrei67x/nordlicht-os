@@ -1,0 +1,229 @@
+#!/bin/bash
+# nordlicht-update-modus – installiert ein vorbereitetes Update beim Start, bevor der Desktop lädt.
+#
+# Läuft als Dienst nordlicht-update-modus.service im systemd-Ziel system-update.target: das startet
+# systemd von selbst, wenn /system-update existiert (gesetzt von nordlicht-aktualisieren-root
+# --vorbereiten). Kein Desktop, keine Anmeldung, kein WLAN – nur dieser Dienst und eine
+# Vollbild-Anzeige (update-bildschirm auf eigenem X-Server, sonst Text auf tty1).
+#
+# Sicherheitsnetz:
+#   - höchstens 3 Anläufe (Strom weg o. Ä.) – danach normal starten und Bescheid geben
+#   - Akku unter 30 % ohne Netzteil: bis zu 10 Minuten auf Strom warten, sonst verschieben
+#   - Fehler bei der Installation: nordlicht-aktualisieren-root rollt auf den alten Stand zurück
+#   - am Ende immer: /system-update weg, Neustart in den normalen Desktop
+#
+# Test ohne Neustart: NL_UPDATE_TEST=1 (kein eigener X-Server, kein Neustart, kürzere Wartezeiten)
+set -o pipefail
+export DEBIAN_FRONTEND=noninteractive
+# Sprache des Systems (apt meldet seinen Fortschritt dann auf Deutsch), Zahlen immer mit Punkt
+unset LC_ALL
+LANG=C.UTF-8
+[[ -r /etc/default/locale ]] && . /etc/default/locale
+export LANG LC_NUMERIC=C
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+STAGE=/var/lib/nordlicht/update
+ERGEBNIS=/var/lib/nordlicht/update-ergebnis
+PROTOKOLL=/var/log/nordlicht-update.log
+LAUF=/run/nordlicht-update
+STATUS="$LAUF/status"
+HELFER=/usr/local/sbin/nordlicht-aktualisieren-root
+BILDSCHIRM=/usr/local/lib/nordlicht/update-bildschirm
+MAX_VERSUCHE=3
+AKKU_MIN=30
+AKKU_WARTEN="${NL_AKKU_WARTEN:-600}"
+TEST="${NL_UPDATE_TEST:-}"
+ANZEIGE=":7"
+X_PID=""
+B_PID=""
+TTY_MODUS=""
+
+mkdir -p "$LAUF"
+
+log() { printf '%s %s\n' "$(date '+%H:%M:%S')" "$*" >> "$PROTOKOLL"; }
+
+ergebnis() {   # nur, wenn der Helfer selbst keins geschrieben hat
+  {
+    echo "ZUSTAND=$1"
+    echo "ZEIT=$(date +%s)"
+    echo "TEXT=$2"
+    echo "VERSION=$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"
+  } > "$ERGEBNIS.neu" && chmod 644 "$ERGEBNIS.neu" && mv "$ERGEBNIS.neu" "$ERGEBNIS"
+}
+
+# ------------------------------------------------------------------ Anzeige ---
+zeige() {   # zeige ZUSTAND PROZENT TEXT   (Zustand: laeuft, akku, fertig, zurueck, kaputt, fehler)
+  printf '%s\t%s\t%s\n' "$1" "$2" "$3" > "$STATUS.neu" && mv "$STATUS.neu" "$STATUS"
+  [[ -n "$TTY_MODUS" ]] && tty_zeigen "$1" "$2" "$3"
+  return 0
+}
+
+tty_zeigen() {   # Rückfall ohne Grafik: schlichte Textanzeige auf tty1
+  local breite=40 voll balken
+  voll=$(( $2 * breite / 100 ))
+  balken="$(printf '%*s' "$voll" '' | tr ' ' '#')$(printf '%*s' $(( breite - voll )) '' | tr ' ' '.')"
+  {
+    printf '\033[2J\033[H\n\n'
+    printf '    Nordlicht OS wird aktualisiert\n\n'
+    printf '    [%s] %3s %%\n\n' "$balken" "$2"
+    printf '    %s\n\n' "$3"
+    case "$1" in
+      laeuft) printf '    Bitte nicht ausschalten - der Mac startet danach von selbst neu.\n' ;;
+      akku)   printf '    Bitte das Netzteil anschliessen.\n' ;;
+      *)      printf '    Nordlicht startet gleich neu ...\n' ;;
+    esac
+  } > /dev/tty1 2>/dev/null
+}
+
+bildschirm_starten() {
+  zeige laeuft 0 "Einen Moment …"
+  if [[ -n "$TEST" ]]; then
+    [[ -n "${DISPLAY:-}" && -x "$BILDSCHIRM" ]] && { "$BILDSCHIRM" "$STATUS" >/dev/null 2>&1 & B_PID=$!; }
+    return 0
+  fi
+  chvt 1 2>/dev/null
+  # Grafik braucht einen Moment, bis der Treiber geladen ist
+  local i
+  for i in $(seq 1 20); do ls /dev/dri/card* >/dev/null 2>&1 && break; sleep 0.5; done
+  if command -v Xorg >/dev/null && [[ -x "$BILDSCHIRM" ]]; then
+    Xorg "$ANZEIGE" vt1 -nolisten tcp -noreset -nocursor -config /usr/local/lib/nordlicht/update-xorg.conf \
+      >>"$PROTOKOLL" 2>&1 &
+    X_PID=$!
+    for i in $(seq 1 40); do
+      [[ -S "/tmp/.X11-unix/X${ANZEIGE#:}" ]] && break
+      kill -0 "$X_PID" 2>/dev/null || break
+      sleep 0.25
+    done
+    if [[ -S "/tmp/.X11-unix/X${ANZEIGE#:}" ]]; then
+      local breite skal=1
+      breite="$(DISPLAY=$ANZEIGE xrandr --current 2>/dev/null | awk '/\*/ {split($1, a, "x"); print a[1]; exit}')"
+      [[ "${breite:-0}" -ge 2560 ]] && skal=2
+      DISPLAY=$ANZEIGE GDK_SCALE=$skal HOME=/root NO_AT_BRIDGE=1 "$BILDSCHIRM" "$STATUS" >>"$PROTOKOLL" 2>&1 &
+      B_PID=$!
+      sleep 2
+      kill -0 "$B_PID" 2>/dev/null && { log "Anzeige: Vollbild (Skalierung $skal)"; return 0; }
+    fi
+    log "Anzeige: Grafik ging nicht – Text auf tty1"
+    [[ -n "$X_PID" ]] && kill "$X_PID" 2>/dev/null
+    X_PID=""
+  fi
+  TTY_MODUS=1
+  setterm --term linux --blank 0 --cursor off < /dev/tty1 > /dev/tty1 2>/dev/null
+  zeige laeuft 0 "Einen Moment …"
+}
+
+bildschirm_beenden() {
+  [[ -n "$B_PID" ]] && kill "$B_PID" 2>/dev/null
+  [[ -n "$X_PID" ]] && kill "$X_PID" 2>/dev/null
+  wait 2>/dev/null
+}
+
+# -------------------------------------------------------------------- Strom ---
+netzteil() {
+  local p
+  for p in /sys/class/power_supply/*; do
+    [[ "$(cat "$p/type" 2>/dev/null)" == Mains && "$(cat "$p/online" 2>/dev/null)" == 1 ]] && return 0
+  done
+  return 1
+}
+akku_prozent() {   # leer, wenn es keinen Akku gibt
+  local p
+  for p in /sys/class/power_supply/*; do
+    [[ "$(cat "$p/type" 2>/dev/null)" == Battery ]] && { cat "$p/capacity" 2>/dev/null; return; }
+  done
+}
+strom_ok() {
+  local a; a="$(akku_prozent)"
+  [[ -z "$a" ]] || netzteil || (( a >= AKKU_MIN ))
+}
+
+neustarten() {
+  bildschirm_beenden
+  sync
+  if [[ -n "$TEST" ]]; then log "TEST: kein Neustart"; exit "${1:-0}"; fi
+  systemctl reboot --no-block
+  exit 0
+}
+
+# ------------------------------------------------------------------- Ablauf ---
+# Nur, wenn /system-update auf unser Update zeigt (sonst gehört es jemand anderem)
+ziel="$(readlink /system-update 2>/dev/null)"
+if [[ "$ziel" != "$STAGE" ]]; then
+  log "/system-update zeigt nicht auf $STAGE ($ziel) – nichts zu tun"
+  exit 0
+fi
+if [[ ! -f "$STAGE/bereit" ]]; then
+  log "Kein vorbereitetes Update – Update-Modus wird verlassen"
+  rm -f /system-update
+  neustarten
+fi
+
+versuch=$(( $(cat "$STAGE/versuche" 2>/dev/null || echo 0) + 1 ))
+echo "$versuch" > "$STAGE/versuche"
+{ echo; echo "===== Update-Modus, $(date '+%d.%m.%Y %H:%M'), Anlauf $versuch von $MAX_VERSUCHE ====="; } >> "$PROTOKOLL"
+chmod 644 "$PROTOKOLL"
+
+if (( versuch > MAX_VERSUCHE )); then
+  log "Zu viele Anläufe – Update-Modus wird verlassen"
+  rm -f /system-update
+  ergebnis abgebrochen "Das Update ließ sich nach $MAX_VERSUCHE Anläufen nicht abschließen. Nordlicht startet normal – bitte den Lotsen starten oder einen Fehler melden."
+  neustarten
+fi
+
+# Strg+Alt+Entf darf das Update nicht abbrechen (gilt nur bis zum Neustart)
+[[ -z "$TEST" ]] && systemctl mask --runtime --quiet ctrl-alt-del.target 2>/dev/null
+
+bildschirm_starten
+
+# Genug Strom? Ein leerer Akku mitten im Update ist das größte Risiko
+if ! strom_ok; then
+  log "Akku $(akku_prozent) % ohne Netzteil – warte auf Strom"
+  warte=0
+  while ! strom_ok && (( warte < AKKU_WARTEN )); do
+    zeige akku 0 "Akku: $(akku_prozent) % – bitte das Netzteil anschließen."
+    sleep 5; warte=$(( warte + 5 ))
+  done
+  if ! strom_ok; then
+    log "Kein Strom – Update verschoben"
+    rm -f /system-update
+    echo 0 > "$STAGE/versuche"
+    ergebnis verschoben "Der Akku war zu schwach für das Update. Es ist weiter vorbereitet – mit Netzteil einfach neu starten."
+    zeige fehler 0 "Update verschoben – der Akku ist zu schwach."
+    sleep 4
+    neustarten
+  fi
+fi
+
+# Installieren; der Helfer meldet Fortschritt als „@nl status PROZENT TEXT“
+vorher_ergebnis="$(stat -c %Y "$ERGEBNIS" 2>/dev/null)"
+"$HELFER" --installieren --fortschritt 2>&1 | while IFS= read -r zeile; do
+  case "$zeile" in
+    "@nl status "*)
+      rest="${zeile#@nl status }"
+      zeige laeuft "${rest%% *}" "${rest#* }" ;;
+    "@nl "*) ;;
+    *) printf '%s\n' "$zeile" >> "$PROTOKOLL" ;;
+  esac
+done
+rc=${PIPESTATUS[0]}
+log "Helfer beendet mit Code $rc"
+
+# Hat der Helfer kein Ergebnis geschrieben (Absturz), selbst eins setzen
+if [[ "$(stat -c %Y "$ERGEBNIS" 2>/dev/null)" == "$vorher_ergebnis" ]]; then
+  ergebnis fehler "Das Update wurde unerwartet beendet (Code $rc). Details stehen im Protokoll."
+fi
+zustand="$(sed -n 's/^ZUSTAND=//p' "$ERGEBNIS")"
+
+rm -f /system-update
+case "$zustand" in
+  ok)      zeige fertig 100 "Fertig – Nordlicht startet neu …"
+           rm -rf "$STAGE" ;;
+  zurueck) zeige zurueck 100 "Der vorherige Stand ist wiederhergestellt. Nordlicht startet neu …"
+           rm -rf "$STAGE" ;;
+  kaputt)  zeige kaputt 100 "Bitte nach dem Start den Lotsen öffnen."
+           rm -rf "$STAGE/pakete" "$STAGE/listen" ;;   # Sicherung bleibt für Hilfe von Hand
+  *)       zeige fehler 100 "Es wurde nichts verändert. Nordlicht startet neu …"
+           rm -rf "$STAGE" ;;
+esac
+sleep "${NL_ENDE_WARTEN:-4}"
+neustarten "$rc"

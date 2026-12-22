@@ -560,6 +560,35 @@ selbst nach und zeigt einen Hinweis „Updates verfügbar“ mit dem Knopf *Jetz
 Im Terminal geht dasselbe mit `sudo apt update && sudo apt full-upgrade` (plus `flatpak update`)
 oder `nordlicht-aktualisieren --cli`.
 
+### Update-Modus *(ab 0.9.3.1)*
+
+Auf der SSD und auf Sticks mit Persistenz wird im laufenden Betrieb **nur heruntergeladen**, nichts
+installiert – also kein Ruckeln. Danach heißt es „Updates sind bereit“: **Jetzt neu starten**, **Beim
+nächsten Start** oder **Verwerfen**. Installiert wird beim Neustart im **Update-Modus**: kein Desktop,
+keine Anmeldung, der ganze Bildschirm zeigt nur Logo und Fortschritt. Danach startet der Mac von selbst
+neu und alles ist frisch geladen. Beim Anmelden erscheint *Was ist neu* bzw. eine kurze Meldung.
+
+So funktioniert es technisch: systemds Offline-Updates (`/system-update` → `system-update.target`), Dienst
+`nordlicht-update-modus`. Die Anzeige läuft über einen eigenen X-Server, notfalls als Text auf tty1.
+
+**Sicherheitsnetz:**
+- **Vorher geprüft:** genug Platz für Download *und* Sicherung, alle Pakete vollständig geladen, Probelauf ohne
+  Internet klappt – sonst wird gar nicht erst vorbereitet. Die Paketlisten werden dabei eingefroren, damit
+  genau das installiert wird, was geladen wurde.
+- **Akku:** unter 30 % ohne Netzteil wartet der Update-Modus bis zu 10 Minuten auf Strom. Kommt keiner,
+  verschiebt er das Update und startet normal.
+- **Alter Stand gesichert:** Vor dem Installieren packt `dpkg-repack` jedes betroffene Paket in seiner jetzigen
+  Fassung ein. Schlägt die Installation fehl (auch nach einem Reparaturversuch), kommt dieser Stand
+  automatisch zurück. Eigene Änderungen an Konfigurationsdateien bleiben erhalten.
+- **Strom weg mitten drin:** Beim nächsten Start geht es weiter. Halb eingerichtete Pakete werden zuerst
+  fertig gemacht (`dpkg --configure -a`).
+- **Keine Endlosschleife:** höchstens 3 Anläufe, danach normaler Start mit Hinweis. Strg+Alt+Entf ist im
+  Update-Modus gesperrt, und Pakete dürfen dort keine Dienste starten.
+- **Protokoll:** `/var/log/nordlicht-update.log`. Das Ergebnis für den Desktop steht in `/var/lib/nordlicht/update-ergebnis`.
+
+Ohne Persistenz (reines Live-System) wird wie bisher sofort installiert. Dort wäre nach dem Neustart ja
+alles wieder weg.
+
 **Gut zu wissen:**
 - **Nur mit Persistenz** bleiben Updates erhalten. Ohne Persistenz gelten sie bis zum Neustart.
 - **Neue Kernel – ohne neu zu flashen** *(ab 0.8.0)*. Der ISO-Teil des Sticks ist schreibgeschützt; deshalb legt

@@ -150,6 +150,27 @@ WantedBy=timers.target
 EOF
 ln -sf /usr/lib/systemd/system/nordlicht-bootpartition.timer \
   "$STAGE/etc/systemd/system/timers.target.wants/nordlicht-bootpartition.timer"
+# Update-Modus (0.9.3.1): systemd startet system-update.target, wenn /system-update existiert –
+# dann installiert nordlicht-update-modus das vorbereitete Update, bevor der Desktop lädt
+mkdir -p "$STAGE/usr/lib/systemd/system/system-update.target.wants"
+cat > "$STAGE/usr/lib/systemd/system/nordlicht-update-modus.service" <<'EOF'
+[Unit]
+Description=Nordlicht OS: Updates installieren (Update-Modus)
+DefaultDependencies=no
+Requires=sysinit.target
+After=sysinit.target local-fs.target systemd-journald.socket systemd-udev-trigger.service
+Before=shutdown.target system-update.target
+ConditionPathIsSymbolicLink=/system-update
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nordlicht-update-modus
+TimeoutStartSec=infinity
+FailureAction=reboot
+EOF
+ln -sf ../nordlicht-update-modus.service \
+  "$STAGE/usr/lib/systemd/system/system-update.target.wants/nordlicht-update-modus.service"
+
 for d in kernel/postinst.d kernel/postrm.d initramfs/post-update.d; do
   mkdir -p "$STAGE/etc/$d"
   cat > "$STAGE/etc/$d/zz-nordlicht-boot" <<'EOF'
@@ -169,7 +190,7 @@ find "$STAGE" -type f -exec chmod 0644 {} +
 chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* "$STAGE"/etc/kernel/*/zz-nordlicht-boot "$STAGE"/etc/initramfs/post-update.d/zz-nordlicht-boot \
   "$STAGE"/usr/local/lib/nordlicht/gsk-renderer "$STAGE"/usr/local/lib/nordlicht/design/*.py \
   "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py \
-  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart "$STAGE"/usr/local/lib/nordlicht/sitzung-pruefen "$STAGE"/usr/local/lib/nordlicht/claude-starter "$STAGE"/usr/local/lib/nordlicht/originale-verknuepfen \
+  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart "$STAGE"/usr/local/lib/nordlicht/sitzung-pruefen "$STAGE"/usr/local/lib/nordlicht/claude-starter "$STAGE"/usr/local/lib/nordlicht/originale-verknuepfen "$STAGE"/usr/local/lib/nordlicht/update-bildschirm \
   "$STAGE"/usr/share/initramfs-tools/hooks/* "$STAGE"/usr/share/initramfs-tools/scripts/init-premount/*
 
 # Lizenzhinweise
@@ -198,7 +219,7 @@ Maintainer: Nordlicht OS <andrei67x@users.noreply.github.com>
 Section: x11
 Priority: optional
 Installed-Size: $GROESSE
-Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit, python3-gi, gir1.2-gtk-3.0, xinput, x11-xkb-utils, python3-gi-cairo, gir1.2-pango-1.0, gnome-keyring, libpam-gnome-keyring, seahorse, libsecret-tools, ffmpeg, xclip, gir1.2-wnck-3.0
+Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit, python3-gi, gir1.2-gtk-3.0, xinput, x11-xkb-utils, python3-gi-cairo, gir1.2-pango-1.0, gnome-keyring, libpam-gnome-keyring, seahorse, libsecret-tools, ffmpeg, xclip, gir1.2-wnck-3.0, dpkg-repack, xserver-xorg-core
 Recommends: network-manager, libnotify-bin, flatpak, spice-vdagent
 Homepage: https://github.com/andrei67x/nordlicht-os
 Description: Nordlicht OS – Desktop, Looks, Widgets und Werkzeuge

@@ -26,6 +26,16 @@ geaendert=0
 log() { echo "  $*"; }
 tun() { if (( PRUEFEN )); then log "offen: $1"; else log "$1"; shift; "$@"; geaendert=1; fi; }
 
+# ------------------------------------------- 0. Reste eines abgebrochenen Update-Modus ---
+# Im Update-Modus verhindert /usr/sbin/policy-rc.d, dass Pakete Dienste starten. Fiel mittendrin
+# der Strom aus und es gab keinen weiteren Anlauf, darf die Sperre nicht liegen bleiben.
+update_modus_reste() {
+  local f=/usr/sbin/policy-rc.d
+  [[ -f "$f" ]] && grep -q 'nordlicht-update-modus' "$f" && [[ ! -L /system-update ]] \
+    && tun "Dienst-Sperre aus dem Update-Modus entfernt" rm -f "$f"
+  return 0
+}
+
 # ------------------------------------------------------------ 1. T2-Quelle ---
 t2_quelle() {
   [[ -f "$T2_KEY" ]] || return 0
@@ -112,6 +122,7 @@ bluetooth_aus() {
 }
 
 echo "Nordlicht-Härtung:"
+update_modus_reste
 t2_quelle
 https_spiegel
 ntfs_setuid

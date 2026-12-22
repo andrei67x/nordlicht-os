@@ -7,6 +7,14 @@
 #   … --fortschritt                              zusätzlich Fortschritt für das Update-Fenster
 #                                                (Zeilen „@nl …“ und apt-Status „pmstatus:…“)
 #
+# Update-Modus (ab 0.9.3.1, installiert oder Stick mit Persistenz):
+#   sudo nordlicht-aktualisieren-root --vorbereiten   nur herunterladen, Paketlisten einfrieren und
+#                                                     den Update-Modus für den nächsten Start setzen
+#   sudo nordlicht-aktualisieren-root --installieren  im Update-Modus (nordlicht-update-modus): alten
+#                                                     Stand sichern, installieren, bei Fehlern zurückrollen
+#   sudo nordlicht-aktualisieren-root --verwerfen     vorbereitetes Update löschen
+#   sudo nordlicht-aktualisieren-root --scharf        vorbereitetes Update beim nächsten Start installieren
+#
 # Was passiert:
 #   0. Uhr prüfen/stellen (sonst schlägt die Signaturprüfung fehl)
 #   1. Kernel: aktualisieren, wo er auch gestartet wird (installiert oder Stick mit
@@ -37,9 +45,26 @@ schritt() { printf '\n▸ %s\n' "$*"; }
 # Fortschritt für das Update-Fenster (nordlicht-neuigkeiten): apt meldet Download und
 # Installation als „dlstatus:/pmstatus:“-Zeilen, eigene Marken beginnen mit „@nl “
 FORTSCHRITT=()
-[[ "${1:-}" == --fortschritt ]] && { FORTSCHRITT=(-o APT::Status-Fd=1); shift; }
+MODUS=""
+for a in "$@"; do
+  case "$a" in
+    --fortschritt) FORTSCHRITT=(-o APT::Status-Fd=1) ;;
+    --liste|--vorbereiten|--installieren|--verwerfen|--scharf) MODUS="$a" ;;
+  esac
+done
 marke() { (( ${#FORTSCHRITT[@]} )) && printf '@nl %s\n' "$*"; return 0; }
 AENDERUNGEN=/var/lib/nordlicht/letztes-update.tsv
+
+# Update-Modus: alles Nötige liegt in STAGE – eingefrorene Paketlisten (damit die Installation genau
+# die geladenen Pakete nimmt, auch wenn apt inzwischen neuere Listen hat), die Pakete selbst und die
+# Sicherung des alten Stands. /system-update -> STAGE startet beim nächsten Boot den Update-Modus.
+STAGE=/var/lib/nordlicht/update
+LISTEN="$STAGE/listen"
+PAKETE="$STAGE/pakete"
+SICHERUNG="$STAGE/sicherung"
+ERGEBNIS=/var/lib/nordlicht/update-ergebnis
+STAGE_OPT=(-o "Dir::State::Lists=$LISTEN" -o "Dir::Cache::Archives=$PAKETE"
+           -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=)
 
 quelle_sicherstellen() {   # Nordlicht-Paketquelle eintragen, falls sie fehlt
   local v=/usr/share/nordlicht/apt/nordlicht.sources z=/etc/apt/sources.list.d/nordlicht.sources
@@ -113,7 +138,362 @@ kernel_hinweis() {
   esac
 }
 
-if [[ "${1:-}" == --liste ]]; then
+OHNE_DL=()   # im Update-Modus: --no-download + eingefrorene Listen
+EXTRAS=""    # im Update-Modus: die beim Vorbereiten mitgeladenen Zusatzpakete
+zusatz() {   # zusatz PAKET – darf es jetzt installiert werden?
+  (( ${#OHNE_DL[@]} == 0 )) || [[ " $EXTRAS " == *" $1 "* ]]
+}
+nacharbeiten() {
+  # Alte Kernel aufräumen: behalten werden der laufende, die zwei neuesten und alle
+  # manuell markierten (auf dem Stick der Kernel des ISOs – Rückfall im Bootmenü)
+  if (( RC == 0 )) && nl_kernel_tauschbar; then
+    mapfile -t KERNEL_ALLE < <(dpkg-query -W -f='${Package} ${Status}\n' 'linux-image-*-t2-*' 2>/dev/null     | awk '/install ok installed/{print $1}' | sort -V)
+    BEHALTEN=" linux-image-$(uname -r) ${KERNEL_ALLE[*]: -2} $(apt-mark showmanual 2>/dev/null | grep '^linux-image-' | tr '\n' ' ') "
+    WEG=()
+    for p in "${KERNEL_ALLE[@]}"; do [[ "$BEHALTEN" == *" $p "* ]] || WEG+=("$p"); done
+    if (( ${#WEG[@]} )); then
+      schritt "Alte Kernel entfernen"
+      apt-get -y "${APT_OPT[@]}" "${OHNE_DL[@]}" purge "${WEG[@]}" && printf '  entfernt: %s\n' "${WEG[@]}"
+    fi
+  fi
+  # Fest installiert, aber noch ohne nordlicht-kernel (z.B. von einem älteren Stick aus installiert)
+  if (( RC == 0 )) && zusatz nordlicht-kernel && nl_ist_installiert && ! dpkg-query -W -f='${Status}' nordlicht-kernel 2>/dev/null | grep -q 'install ok installed'; then
+    schritt "Nordlicht-Kernel einrichten"
+    apt-get -y "${APT_OPT[@]}" "${OHNE_DL[@]}" install nordlicht-kernel || echo "  ⚠ nordlicht-kernel ließ sich nicht installieren – beim nächsten Update erneut."
+  fi
+  # Fest installiert: Bildschirmsperre muss da sein (von älteren Sticks aus installiert fehlte sie)
+  if (( RC == 0 )) && nl_ist_installiert; then
+    if zusatz light-locker && ! command -v light-locker >/dev/null; then
+      schritt "Bildschirmsperre einrichten"
+      apt-get -y "${APT_OPT[@]}" "${OHNE_DL[@]}" install light-locker && echo "  ✓ light-locker installiert – greift ab der nächsten Anmeldung."
+    fi
+    # Abschalt-Vermerk vom Stick (Hidden=true) in den Home-Ordnern entfernen
+    for f in /home/*/.config/autostart/light-locker.desktop; do
+      [[ -f "$f" ]] && grep -qi '^Hidden=true' "$f" && rm -f "$f" && echo "  Bildschirmsperre für $(cut -d/ -f3 <<<"$f") wieder aktiv."
+    done
+  fi
+  # Im Einrichtungsassistenten gewählt, aber damals ohne Internet: automatische Sicherheitsupdates nachholen
+  if (( RC == 0 )) && zusatz unattended-upgrades && [[ "$(cat /etc/nordlicht/auto-updates 2>/dev/null)" == an ]] \
+     && ! dpkg-query -W -f='${Status}' unattended-upgrades 2>/dev/null | grep -q 'install ok installed'; then
+    schritt "Automatische Sicherheitsupdates einschalten"
+    apt-get -y "${APT_OPT[@]}" "${OHNE_DL[@]}" install unattended-upgrades \
+      && printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades \
+      && echo "  ✓ Sicherheitsupdates werden ab jetzt täglich automatisch eingespielt."
+  fi
+  # Anmeldebildschirm in Kai (dunkel) – ältere Installationen hatten Arc-Dark/Papirus-Dark bzw. Hanse
+  G=/etc/lightdm/lightdm-gtk-greeter.conf
+  if (( RC == 0 )) && [[ -f "$G" && -d /usr/share/themes/Nordlicht-Kai-Dunkel ]]; then
+    sed -i 's/^theme-name=\(Arc-Dark\|Nordlicht-Hanse-Dunkel\)$/theme-name=Nordlicht-Kai-Dunkel/;
+            s/^icon-theme-name=\(Papirus-Dark\|Nordlicht-Hanse-Dunkel\)$/icon-theme-name=Nordlicht-Kai-Dunkel/;
+            s|^background=/usr/share/backgrounds/nordlicht/elbnacht.jpg$|background=/usr/share/backgrounds/nordlicht/kai-dunkel.jpg|' "$G"
+  fi
+  if [[ -n "$(nl_bootpartition 2>/dev/null)" ]]; then
+    schritt "Boot-Partition des Sticks"
+    /usr/local/sbin/nordlicht-bootpartition --sync 9>&- || echo "  ⚠ Boot-Partition ließ sich nicht abgleichen."
+  fi
+
+  if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --system 2>/dev/null)" ]]; then
+    schritt "Flatpak-Apps aktualisieren (systemweit)"
+    if (( ${#OHNE_DL[@]} )); then   # Update-Modus: vorher geladen, jetzt nur noch einsetzen
+      flatpak update -y --noninteractive --system --no-pull || true
+    else
+      flatpak update -y --noninteractive --system || true
+    fi
+  fi
+}
+
+# Was hat sich geändert? (für „Was ist neu“: Paket, alte Version, neue Version)
+aenderungen_merken() {
+  if [[ -s "$VORHER" ]]; then
+    mkdir -p /var/lib/nordlicht
+    {
+      printf '# %s\n' "$(date '+%d.%m.%Y %H:%M')"
+      dpkg-query -W -f='${Package}\t${Version}\n' 2>/dev/null | LC_ALL=C sort \
+        | LC_ALL=C join -t $'\t' -a 2 -e '' -o '0,1.2,2.2' "$VORHER" - | awk -F'\t' '$2 != $3'
+    } > "$AENDERUNGEN.neu" && mv "$AENDERUNGEN.neu" "$AENDERUNGEN" && chmod 644 "$AENDERUNGEN"
+    echo "  $(( $(wc -l < "$AENDERUNGEN") - 1 )) Paket(e) neu oder aktualisiert."
+    marke "aenderungen $AENDERUNGEN"
+    rm -f "$VORHER"
+  fi
+}
+
+# ======================================================================= Update-Modus ===
+
+status() {   # status PROZENT TEXT – Anzeige im Update-Modus
+  (( ${#FORTSCHRITT[@]} )) && printf '@nl status %s %s\n' "$1" "$2"
+  return 0
+}
+
+ergebnis() {   # ergebnis ZUSTAND TEXT – Meldung für den Desktop nach dem Neustart
+  mkdir -p "$(dirname "$ERGEBNIS")"
+  {
+    echo "ZUSTAND=$1"
+    echo "ZEIT=$(date +%s)"
+    echo "TEXT=$2"
+    echo "VERSION=$(dpkg-query -W -f='${Version}' nordlicht-desktop 2>/dev/null)"
+  } > "$ERGEBNIS.neu" && chmod 644 "$ERGEBNIS.neu" && mv "$ERGEBNIS.neu" "$ERGEBNIS"
+}
+
+stage_listen() {   # Inst-Zeilen der Simulation mit eingefrorenen Listen; Rückgabe ≠ 0, wenn apt scheitert
+  apt-get -s "${APT_OPT[@]}" "${STAGE_OPT[@]}" "$@" full-upgrade 2>&1
+}
+
+extras_ermitteln() {   # zusätzliche Pakete, die die Nacharbeiten brauchen (müssen vorher geladen sein)
+  local e=()
+  installiert() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
+  if nl_ist_installiert; then
+    installiert nordlicht-kernel || e+=(nordlicht-kernel)
+    command -v light-locker >/dev/null || e+=(light-locker)
+  fi
+  [[ "$(cat /etc/nordlicht/auto-updates 2>/dev/null)" == an ]] && ! installiert unattended-upgrades && e+=(unattended-upgrades)
+  # nur, was die Paketquellen auch anbieten (sonst stünde jeden Tag ein Update an, das nie kommt)
+  local p raus=()
+  for p in "${e[@]}"; do
+    LC_ALL=C apt-cache "${STAGE_OPT[@]}" policy "$p" 2>/dev/null | grep -q 'Candidate: [^(]' && raus+=("$p")
+  done
+  echo "${raus[*]}"
+}
+
+platz_mb() { df --output=avail -m "$1" | tail -n1 | tr -d ' '; }
+
+vorbereiten() {
+  echo "Nordlicht OS – Update vorbereiten, $(date '+%d.%m.%Y %H:%M')"
+  nl_speichert || { echo "  ✗ Ohne Persistenz gibt es keinen Update-Modus (nach dem Neustart wäre alles weg)."; exit 7; }
+
+  schritt "Kernel"
+  kernel_festhalten
+  kernel_hinweis
+
+  schritt "Freien Platz prüfen"
+  FREI="$(platz_mb /)"
+  echo "  frei: ${FREI} MB"
+  if (( FREI < MIN_FREI_MB )); then
+    echo "  ✗ Zu wenig Platz (mindestens ${MIN_FREI_MB} MB nötig)."
+    echo "    Tipp: Apps im Kontor entfernen, Downloads aufräumen oder einen größeren Stick nehmen."
+    exit 3
+  fi
+
+  schritt "Uhrzeit prüfen"
+  uhr_stellen
+
+  schritt "Paketlisten laden"
+  quelle_sicherstellen
+  if ! apt-get "${APT_OPT[@]}" update; then
+    if getent hosts deb.debian.org >/dev/null 2>&1; then
+      echo "  ⚠ Nicht alle Paketquellen erreichbar (siehe oben) – mache mit den übrigen weiter."
+    else
+      echo "  ✗ Keine Internetverbindung – bitte WLAN prüfen."
+      exit 2
+    fi
+  fi
+  # Das Werkzeug für die Sicherung des alten Stands muss vor dem Update-Modus da sein
+  if ! command -v dpkg-repack >/dev/null; then
+    echo "  Sicherungswerkzeug (dpkg-repack) wird eingerichtet …"
+    apt-get -y -qq "${APT_OPT[@]}" install dpkg-repack >/dev/null || echo "  ⚠ dpkg-repack fehlt – ohne Sicherung kein automatisches Zurückrollen."
+  fi
+
+  schritt "Updates herunterladen"
+  rm -f /system-update
+  rm -rf "$STAGE"
+  mkdir -p "$LISTEN" "$PAKETE/partial" "$SICHERUNG"
+  chown _apt:root "$PAKETE/partial" 2>/dev/null; chmod 0700 "$PAKETE/partial"
+  cp -a /var/lib/apt/lists/. "$LISTEN/"
+  rm -f "$LISTEN/lock"
+  mkdir -p "$LISTEN/partial"
+
+  local sim extras anzahl nl
+  sim="$(stage_listen)" || { echo "$sim" | tail -n 5; echo "  ✗ apt kann das Update nicht planen."; rm -rf "$STAGE"; exit 5; }
+  nl_kernel_tauschbar || sim="$(grep -vE '^Inst (linux-(image|headers)-|nordlicht-kernel )' <<<"$sim")"
+  extras="$(extras_ermitteln)"
+  anzahl=$(( $(grep -c '^Inst ' <<<"$sim") + $(wc -w <<<"$extras") ))
+  nl="$(awk '/^Inst nordlicht-desktop /{gsub(/[()]/,"",$4); print $4}' <<<"$sim")"
+  local fp=0
+  if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --system 2>/dev/null)" ]]; then
+    fp="$(flatpak remote-ls --updates --system --columns=application 2>/dev/null | grep -c .)"
+  fi
+  marke "anzahl $anzahl"
+  echo "  $anzahl Paket(e), $fp Flatpak-App(s)"
+  if (( anzahl == 0 && fp == 0 )); then
+    rm -rf "$STAGE"
+    marke "nichts"
+    schritt "Fertig ✓"
+    echo "  Alles auf dem neuesten Stand."
+    exit 0
+  fi
+
+  # Platz für Download, Sicherung des alten Stands und das Auspacken
+  local dl_mb sich_mb noetig
+  dl_mb=$(( $(apt-get -qq --print-uris "${APT_OPT[@]}" "${STAGE_OPT[@]}" full-upgrade 2>/dev/null \
+              | awk '{s += $3} END {print int(s / 1048576)}') + 1 ))
+  sich_mb=$(( $(grep -E '^Inst [^ ]+ \[' <<<"$sim" | awk '{print $2}' \
+              | xargs -r dpkg-query -W -f='${Installed-Size}\n' 2>/dev/null | awk '{s += $1} END {print int(s / 1024)}') * 6 / 10 ))
+  noetig=$(( dl_mb * 3 + sich_mb + MIN_FREI_MB ))
+  echo "  Download ${dl_mb} MB, Sicherung ca. ${sich_mb} MB – nötig ${noetig} MB, frei ${FREI} MB"
+  if (( FREI < noetig )); then
+    echo "  ✗ Zu wenig Platz für Update und Sicherung (${noetig} MB nötig)."
+    rm -rf "$STAGE"
+    exit 3
+  fi
+
+  apt-get -d -y "${APT_OPT[@]}" "${STAGE_OPT[@]}" "${FORTSCHRITT[@]}" full-upgrade || { echo "  ✗ Download unvollständig."; rm -rf "$STAGE"; exit 2; }
+  if [[ -n "$extras" ]]; then
+    # shellcheck disable=SC2086
+    apt-get -d -y "${APT_OPT[@]}" "${STAGE_OPT[@]}" install $extras || echo "  ⚠ Zusatzpakete ($extras) nicht geladen – beim nächsten Update erneut."
+  fi
+  if (( fp > 0 )); then
+    schritt "Flatpak-Apps herunterladen"
+    flatpak update -y --noninteractive --system --no-deploy || echo "  ⚠ Flatpak-Apps nicht vollständig geladen."
+  fi
+
+  # Gegenprobe: lässt sich das Update jetzt komplett ohne Internet einspielen?
+  if ! apt-get -s "${APT_OPT[@]}" "${STAGE_OPT[@]}" --no-download full-upgrade >/dev/null 2>&1; then
+    echo "  ✗ Probelauf ohne Internet schlägt fehl – Update wird nicht vorbereitet."
+    rm -rf "$STAGE"
+    exit 5
+  fi
+  grep '^Inst ' <<<"$sim" > "$STAGE/plan"
+  echo "$extras" > "$STAGE/extras"
+  {
+    echo "ANZAHL=$anzahl"
+    echo "FLATPAK=$fp"
+    echo "NORDLICHT=$nl"
+    echo "GROESSE_MB=$dl_mb"
+    echo "ZEIT=$(date +%s)"
+  } > "$STAGE/bereit"
+  chmod 644 "$STAGE/bereit"
+  ln -sfn "$STAGE" /system-update
+  marke "bereit $anzahl"
+  schritt "Bereit ✓"
+  echo "  Beim nächsten Neustart wird installiert."
+  exit 0
+}
+
+zurueckrollen() {   # alten Stand aus der Sicherung wiederherstellen
+  local debs=("$SICHERUNG"/*.deb)
+  [[ -e "${debs[0]}" ]] || { echo "  ✗ Keine Sicherung vorhanden."; return 1; }
+  status 60 "Der vorherige Stand wird wiederhergestellt …"
+  dpkg --configure -a 9>&- || true
+  dpkg -i --force-downgrade --force-confdef --force-confold "${debs[@]}" 9>&- || true
+  dpkg --configure -a 9>&- || true
+  # Was in diesem Update neu dazukam und jetzt nicht passt, wieder entfernen
+  if [[ -n "$(dpkg --audit 2>/dev/null)" ]]; then
+    local p
+    for p in $(awk '$3 !~ /^\[/ {print $2}' "$STAGE/plan" 2>/dev/null) $(cat "$STAGE/extras" 2>/dev/null); do
+      dpkg --audit 2>/dev/null | grep -qE "^ $p( |$)" && dpkg --remove "$p" 9>&- && echo "  entfernt: $p"
+    done
+    dpkg --configure -a 9>&- || true
+  fi
+  [[ -z "$(dpkg --audit 2>/dev/null)" ]]
+}
+
+installieren() {
+  [[ -f "$STAGE/bereit" ]] || { echo "Kein vorbereitetes Update."; exit 6; }
+  OHNE_DL=(--no-download "${STAGE_OPT[@]}")
+  echo "Nordlicht OS – Update-Modus, $(date '+%d.%m.%Y %H:%M')"
+  # Pakete dürfen jetzt keine Dienste starten (sonst stünde z.B. der Anmeldebildschirm mitten im Update da)
+  local sperre=/usr/sbin/policy-rc.d
+  if [[ ! -e "$sperre" ]] || grep -q 'nordlicht-update-modus' "$sperre" 2>/dev/null; then   # eigene, auch nach Abbruch
+    printf '#!/bin/sh\n# nordlicht-update-modus: im Update-Modus keine Dienste starten\nexit 101\n' > "$sperre"
+    chmod 0755 "$sperre"
+    trap 'rm -f /usr/sbin/policy-rc.d' EXIT
+  fi
+  status 1 "Einen Moment …"
+
+  # 1. Nach einem Abbruch (Strom weg, Absturz): angefangene Pakete fertig einrichten
+  if [[ -n "$(dpkg --audit 2>/dev/null)" ]]; then
+    schritt "Unterbrochenes Update fortsetzen"
+    status 2 "Unterbrochenes Update wird fortgesetzt …"
+    dpkg --configure -a 9>&- || true
+    apt-get -y "${APT_OPT[@]}" "${OHNE_DL[@]}" -f install || true
+  fi
+
+  # 2. Plan prüfen – scheitert er, ist noch nichts verändert
+  local sim
+  if ! sim="$(stage_listen --no-download)"; then
+    echo "$sim" | tail -n 8
+    ergebnis fehler "Die Updates passten nicht mehr zum System (zwischendurch wurde etwas installiert). Es wurde nichts verändert – bitte erneut aktualisieren."
+    exit 6
+  fi
+
+  # 3. Alten Stand sichern (einmal – bei einer Fortsetzung liegt die Sicherung schon da)
+  if [[ ! -f "$SICHERUNG/fertig" ]] && command -v dpkg-repack >/dev/null; then
+    schritt "Alten Stand sichern"
+    mapfile -t ALT < <(grep -E '^Inst [^ ]+ \[' <<<"$sim" | awk '{print $2}')
+    mkdir -p "$SICHERUNG"
+    local i=0 p
+    for p in "${ALT[@]}"; do
+      i=$(( i + 1 ))
+      status $(( 3 + 17 * i / ${#ALT[@]} )) "Alter Stand wird gesichert ($i von ${#ALT[@]}) …"
+      ( cd "$SICHERUNG" && dpkg-repack "$p" >/dev/null 2>&1 9>&- ) || echo "  ⚠ $p ließ sich nicht sichern."
+    done
+    echo "  ${#ALT[@]} Paket(e) gesichert ($(du -sm "$SICHERUNG" | cut -f1) MB)."
+    touch "$SICHERUNG/fertig"
+  elif [[ ! -f "$SICHERUNG/fertig" ]]; then
+    echo "  ⚠ dpkg-repack fehlt – Update ohne Sicherung."
+  fi
+
+  # 4. Installieren
+  schritt "Pakete installieren"
+  [[ -f "$STAGE/vorher.tsv" ]] || dpkg-query -W -f='${Package}\t${Version}\n' 2>/dev/null | LC_ALL=C sort > "$STAGE/vorher.tsv"
+  VORHER="$STAGE/vorher.tsv"
+  local rc versuch
+  for versuch in 1 2; do
+    status 20 "Updates werden installiert …"
+    apt-get -y "${APT_OPT[@]}" "${OHNE_DL[@]}" -o APT::Status-Fd=3 full-upgrade 3> >(
+      while IFS=: read -r art paket pz text; do
+        [[ "$art" == pmstatus ]] || continue
+        pz="${pz%%.*}"
+        status $(( 20 + ${pz:-0} * 68 / 100 )) "${text:-Installiere $paket} …"
+      done)
+    rc=$?
+    (( rc == 0 )) && break
+    echo "  ⚠ Installation brach ab (Code $rc) – Reparaturversuch …"
+    status 50 "Kleiner Fehler – wird repariert …"
+    dpkg --configure -a 9>&- || true
+    apt-get -y "${APT_OPT[@]}" "${OHNE_DL[@]}" -f install || true
+  done
+  sleep 0.3   # Statuszeilen der Unterschale ausgeben lassen
+
+  if (( rc != 0 )); then
+    schritt "Zurückrollen"
+    if zurueckrollen; then
+      echo "  ✓ Alter Stand wiederhergestellt."
+      ergebnis zurueck "Das Update ließ sich nicht installieren. Nordlicht hat den vorherigen Stand wiederhergestellt – es ist nichts verloren."
+      marke "ende zurueck"
+      exit 8
+    fi
+    echo "  ✗ Zurückrollen unvollständig – dpkg --audit:"
+    dpkg --audit 2>&1 | head -n 20
+    ergebnis kaputt "Das Update ist fehlgeschlagen und der alte Stand ließ sich nicht ganz wiederherstellen. Bitte den Lotsen starten oder einen Fehler melden – das Protokoll liegt bei."
+    marke "ende kaputt"
+    exit 9
+  fi
+
+  # 5. Nacharbeiten (Kernel aufräumen, Zusatzpakete, Boot-Partition, Flatpak)
+  status 90 "Letzte Handgriffe …"
+  EXTRAS="$(cat "$STAGE/extras" 2>/dev/null)"
+  RC=0
+  nacharbeiten
+  status 97 "Fast fertig …"
+  aenderungen_merken
+  local n
+  n=$(( $(wc -l < "$AENDERUNGEN" 2>/dev/null || echo 1) - 1 ))
+  ergebnis ok "$n Paket(e) neu oder aktualisiert."
+  schritt "Fertig ✓"
+  marke "ende ok"
+  status 100 "Fertig"
+  exit 0
+}
+
+case "$MODUS" in
+  --vorbereiten)  vorbereiten ;;
+  --installieren) installieren ;;
+  --verwerfen)    rm -f /system-update; rm -rf "$STAGE"; echo "Vorbereitetes Update verworfen."; exit 0 ;;
+  --scharf)       [[ -f "$STAGE/bereit" ]] || { echo "Kein vorbereitetes Update." >&2; exit 6; }
+                  ln -sfn "$STAGE" /system-update; echo "Wird beim nächsten Start installiert."; exit 0 ;;
+esac
+
+if [[ "$MODUS" == --liste ]]; then
   # Nur nachsehen – nichts am System ändern: läuft per polkit ohne Passwort
   # (tägliche Update-Erinnerung). Keine Quellen, keine Uhr, keine Haltemarken.
   apt-get -qq update >/dev/null 2>&1 || getent hosts deb.debian.org >/dev/null 2>&1 || { echo "OFFLINE=1"; exit 2; }
@@ -169,71 +549,9 @@ apt-get -y "${APT_OPT[@]}" "${FORTSCHRITT[@]}" full-upgrade
 RC=$?
 apt-get clean
 
-# Alte Kernel aufräumen: behalten werden der laufende, die zwei neuesten und alle
-# manuell markierten (auf dem Stick der Kernel des ISOs – Rückfall im Bootmenü)
-if (( RC == 0 )) && nl_kernel_tauschbar; then
-  mapfile -t KERNEL_ALLE < <(dpkg-query -W -f='${Package} ${Status}\n' 'linux-image-*-t2-*' 2>/dev/null     | awk '/install ok installed/{print $1}' | sort -V)
-  BEHALTEN=" linux-image-$(uname -r) ${KERNEL_ALLE[*]: -2} $(apt-mark showmanual 2>/dev/null | grep '^linux-image-' | tr '\n' ' ') "
-  WEG=()
-  for p in "${KERNEL_ALLE[@]}"; do [[ "$BEHALTEN" == *" $p "* ]] || WEG+=("$p"); done
-  if (( ${#WEG[@]} )); then
-    schritt "Alte Kernel entfernen"
-    apt-get -y "${APT_OPT[@]}" purge "${WEG[@]}" && printf '  entfernt: %s\n' "${WEG[@]}"
-  fi
-fi
-# Fest installiert, aber noch ohne nordlicht-kernel (z.B. von einem älteren Stick aus installiert)
-if (( RC == 0 )) && nl_ist_installiert && ! dpkg-query -W -f='${Status}' nordlicht-kernel 2>/dev/null | grep -q 'install ok installed'; then
-  schritt "Nordlicht-Kernel einrichten"
-  apt-get -y "${APT_OPT[@]}" install nordlicht-kernel || echo "  ⚠ nordlicht-kernel ließ sich nicht installieren – beim nächsten Update erneut."
-fi
-# Fest installiert: Bildschirmsperre muss da sein (von älteren Sticks aus installiert fehlte sie)
-if (( RC == 0 )) && nl_ist_installiert; then
-  if ! command -v light-locker >/dev/null; then
-    schritt "Bildschirmsperre einrichten"
-    apt-get -y "${APT_OPT[@]}" install light-locker && echo "  ✓ light-locker installiert – greift ab der nächsten Anmeldung."
-  fi
-  # Abschalt-Vermerk vom Stick (Hidden=true) in den Home-Ordnern entfernen
-  for f in /home/*/.config/autostart/light-locker.desktop; do
-    [[ -f "$f" ]] && grep -qi '^Hidden=true' "$f" && rm -f "$f" && echo "  Bildschirmsperre für $(cut -d/ -f3 <<<"$f") wieder aktiv."
-  done
-fi
-# Im Einrichtungsassistenten gewählt, aber damals ohne Internet: automatische Sicherheitsupdates nachholen
-if (( RC == 0 )) && [[ "$(cat /etc/nordlicht/auto-updates 2>/dev/null)" == an ]] \
-   && ! dpkg-query -W -f='${Status}' unattended-upgrades 2>/dev/null | grep -q 'install ok installed'; then
-  schritt "Automatische Sicherheitsupdates einschalten"
-  apt-get -y "${APT_OPT[@]}" install unattended-upgrades \
-    && printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades \
-    && echo "  ✓ Sicherheitsupdates werden ab jetzt täglich automatisch eingespielt."
-fi
-# Anmeldebildschirm in Kai (dunkel) – ältere Installationen hatten Arc-Dark/Papirus-Dark bzw. Hanse
-G=/etc/lightdm/lightdm-gtk-greeter.conf
-if (( RC == 0 )) && [[ -f "$G" && -d /usr/share/themes/Nordlicht-Kai-Dunkel ]]; then
-  sed -i 's/^theme-name=\(Arc-Dark\|Nordlicht-Hanse-Dunkel\)$/theme-name=Nordlicht-Kai-Dunkel/;
-          s/^icon-theme-name=\(Papirus-Dark\|Nordlicht-Hanse-Dunkel\)$/icon-theme-name=Nordlicht-Kai-Dunkel/;
-          s|^background=/usr/share/backgrounds/nordlicht/elbnacht.jpg$|background=/usr/share/backgrounds/nordlicht/kai-dunkel.jpg|' "$G"
-fi
-if [[ -n "$(nl_bootpartition 2>/dev/null)" ]]; then
-  schritt "Boot-Partition des Sticks"
-  /usr/local/sbin/nordlicht-bootpartition --sync 9>&- || echo "  ⚠ Boot-Partition ließ sich nicht abgleichen."
-fi
+nacharbeiten
 
-if command -v flatpak >/dev/null && [[ -n "$(flatpak remotes --system 2>/dev/null)" ]]; then
-  schritt "Flatpak-Apps aktualisieren (systemweit)"
-  flatpak update -y --noninteractive --system || true
-fi
-
-# Was hat sich geändert? (für „Was ist neu“: Paket, alte Version, neue Version)
-if [[ -s "$VORHER" ]]; then
-  mkdir -p /var/lib/nordlicht
-  {
-    printf '# %s\n' "$(date '+%d.%m.%Y %H:%M')"
-    dpkg-query -W -f='${Package}\t${Version}\n' 2>/dev/null | LC_ALL=C sort \
-      | LC_ALL=C join -t $'\t' -a 2 -e '' -o '0,1.2,2.2' "$VORHER" - | awk -F'\t' '$2 != $3'
-  } > "$AENDERUNGEN.neu" && mv "$AENDERUNGEN.neu" "$AENDERUNGEN" && chmod 644 "$AENDERUNGEN"
-  echo "  $(( $(wc -l < "$AENDERUNGEN") - 1 )) Paket(e) neu oder aktualisiert."
-  marke "aenderungen $AENDERUNGEN"
-  rm -f "$VORHER"
-fi
+aenderungen_merken
 
 if (( RC == 0 )); then
   schritt "Fertig ✓"
