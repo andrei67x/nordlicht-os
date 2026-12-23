@@ -26,8 +26,13 @@ def zahl(p):
 def hwmon():
     """[(chip, label, art, wert)] – art: temp (°C), fan (U/min)."""
     werte = []
-    for d in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
-        chip = lies(d / "name") or d.name
+    for h in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+        # Ältere Treiber (z.B. applesmc mit hwmon_device_register) legen Name und Messwerte nicht im
+        # hwmon-Ordner ab, sondern beim Gerät darunter – sonst sähe der Lotse den Mac-Sensorchip nie
+        d = h
+        if not any(h.glob("*_input")) and (h / "device").is_dir() and any((h / "device").glob("*_input")):
+            d = h / "device"
+        chip = lies(h / "name") or lies(d / "name") or h.name
         for f in sorted(d.glob("temp*_input")) + sorted(d.glob("fan*_input")):
             v = zahl(f)
             if v is None:
@@ -57,7 +62,7 @@ def sensoren(ktx):
                        "Ohne Sensoren kann das System Überhitzung nicht erkennen und die Lüfter nicht regeln.",
                        tipp="Auf Macs: Modul applesmc laden (sudo modprobe applesmc).", bereich=B)
         return
-    if ktx.geraet["mac"] and not any(c == "applesmc" for c, *_ in werte):
+    if ktx.geraet["mac"] and not any(c == "applesmc" for c, *_ in werte) and not Path("/sys/module/applesmc").exists():
         yield Fund("mittel", "Mac-Sensorchip (applesmc) fehlt",
                    "Ohne ihn sieht Linux die Lüfter nicht – auf Macs laufen sie dann oft auf Dauerstufe oder "
                    "zu langsam.", beleg="Gefundene Chips: " + ", ".join(sorted({c for c, *_ in werte})),

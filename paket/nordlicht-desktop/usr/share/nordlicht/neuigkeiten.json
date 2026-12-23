@@ -25,7 +25,7 @@
     {
      "icon": "nordlicht-lotse",
      "titel": "Lotse genauer",
-     "text": "Weniger Fehlalarme (Prozessor-Meldung, WLAN mit Broadcom-Treiber, Kamera doppelt) und mehr Details, warum ein Dienst nicht startet."
+     "text": "Weniger Fehlalarme (Prozessor-Meldung, Mac-Sensorchip und Lüfter auf älteren Macs, WLAN mit Broadcom-Treiber, Kamera doppelt) und mehr Details, warum ein Dienst nicht startet."
     }
    ]
   },
