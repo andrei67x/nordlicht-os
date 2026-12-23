@@ -63,6 +63,8 @@ NAMEN = {
     "lotse": ("apps", ["nordlicht-lotse"]),
     "foto": ("apps", ["nordlicht-foto", "org.xfce.screenshooter", "applets-screenshooter", "xfce4-screenshooter",
                       "org.gnome.Screenshot"]),
+    "kamera": ("apps", ["nordlicht-kamera", "camera-app", "camera-video", "camera-web", "cheese", "org.gnome.Cheese",
+                        "org.gnome.Snapshot", "guvcview", "webcamoid"]),
     "fehler": ("apps", ["nordlicht-fehler-melden", "tools-report-bug", "bug-buddy"]),
     "widgets": ("apps", ["nordlicht-widgets"]),
     "apps": ("apps", ["nordlicht-apps", "view-app-grid"]),

@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Kamera
+GenericName=Fotos und Videos
+Comment=Fotos und Videos mit der Kamera aufnehmen
+Exec=nordlicht-kamera
+Icon=nordlicht-kamera
+Terminal=false
+Categories=AudioVideo;Video;Recorder;
+Keywords=Kamera;Webcam;FaceTime;Foto;Video;Selfie;camera;
+StartupNotify=true
+StartupWMClass=nordlicht-kamera
+Actions=Video;
+
+[Desktop Action Video]
+Name=Video aufnehmen
+Exec=nordlicht-kamera --video

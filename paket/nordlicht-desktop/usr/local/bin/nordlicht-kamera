@@ -1,0 +1,532 @@
+#!/usr/bin/python3 -I
+# nordlicht-kamera – Kamera: Fotos und Videos mit der eingebauten (oder einer USB-)Kamera.
+#
+#   nordlicht-kamera            Kamera öffnen
+#   nordlicht-kamera --video    gleich im Video-Modus
+#
+# Fotos landen in Bilder/Kamera, Videos (WebM mit Ton) in Videos/Kamera.
+# Ältere MacBooks (2013–2017, FaceTime HD): fehlt die Firmware, richtet die App sie mit einem
+# Klick ein (nordlicht-kamera-firmware lädt sie direkt bei Apple).
+# Test ohne Kamera: NL_KAMERA_TEST=1 (Testbild statt Kamera).
+import os
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+import nlui  # noqa: E402
+from nlui import Gdk, GLib, Gtk  # noqa: E402
+
+import gi  # noqa: E402
+gi.require_version("Gst", "1.0")
+from gi.repository import Gst  # noqa: E402
+
+TEST = bool(os.environ.get("NL_KAMERA_TEST"))
+FW = "/usr/local/sbin/nordlicht-kamera-firmware"
+
+CSS = """
+.nl-kamera-bild { background-color: #0b0f16; border-radius: @RADIUS@; }
+.nl-kamera-leer { background-color: alpha(@theme_fg_color, 0.05); border-radius: @RADIUS@; padding: 40px; }
+.nl-kamera-blitz { background-color: rgba(255, 255, 255, 0.85); border-radius: @RADIUS@; }
+.nl-kamera-zahl { font-size: 72pt; font-weight: 700; color: #ffffff; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
+.nl-kamera-rec { background-color: #e01b24; color: #ffffff; border-radius: 999px; padding: 4px 12px;
+                 font-weight: 700; font-size: 10pt; }
+button.nl-ausloeser { min-width: 64px; min-height: 64px; border-radius: 999px; padding: 0;
+                      background-image: none; background-color: #ffffff; border: 4px solid alpha(@theme_fg_color, 0.25);
+                      box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
+button.nl-ausloeser:hover { border-color: @theme_selected_bg_color; }
+button.nl-ausloeser.nl-video { background-color: #e01b24; }
+button.nl-ausloeser.nl-laeuft { background-color: #e01b24; border-radius: 18px; }
+button.nl-vorschau { padding: 0; border-radius: 12px; min-width: 52px; min-height: 52px; }
+"""
+
+ENDUNGEN = {"foto": ".jpg", "video": ".webm"}
+
+
+def ordner(art):
+    basis = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES if art == "foto"
+                                      else GLib.UserDirectory.DIRECTORY_VIDEOS)
+    if not basis or Path(basis) == Path.home():   # ohne xdg-user-dirs: deutsche Standardordner
+        basis = Path.home() / ("Bilder" if art == "foto" else "Videos")
+    p = Path(basis) / "Kamera"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def facetime_chip():
+    for d in Path("/sys/bus/pci/devices").glob("*"):
+        try:
+            if (d / "vendor").read_text().strip() == "0x14e4" and (d / "device").read_text().strip() == "0x1570":
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def firmware_da():
+    return any(Path(d, "facetimehd/firmware.bin").exists() for d in ("/lib/firmware", "/usr/lib/firmware"))
+
+
+class Kamera(Gtk.Window):
+    def __init__(self, modus):
+        super().__init__(title="Kamera")
+        nlui.stil()
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS.replace("@RADIUS@", "14px").encode())
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        GLib.set_prgname("nordlicht-kamera")
+        self.set_icon_name("nordlicht-kamera")
+        self.set_default_size(880, 640)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.connect("destroy", self.ende)
+        self.connect("key-press-event", self.taste)
+
+        self.modus = modus
+        self.pipeline = None
+        self.foto_sink = None
+        self.aufnahme = None          # Pfad, solange ein Video läuft
+        self.aufnahme_start = 0
+        self.zuletzt = None
+        self.geraete = []             # [(Name, Gst.Device oder None)]
+        self.geraet = 0
+        self.suche_id = 0
+
+        Gst.init(None)
+        haupt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=16)
+        self.add(haupt)
+
+        # Bildfläche: Vorschau, Blitz, Countdown, Aufnahme-Anzeige übereinander
+        self.overlay = Gtk.Overlay()
+        self.bildflaeche = nlui.klassen(Gtk.Box(), "nl-kamera-bild")
+        self.bildflaeche.set_size_request(640, 400)
+        self.overlay.add(self.bildflaeche)
+        self.blitz = nlui.klassen(Gtk.EventBox(), "nl-kamera-blitz")
+        self.blitz.set_no_show_all(True)
+        self.overlay.add_overlay(self.blitz)
+        self.zahl = nlui.label("", "nl-kamera-zahl", xalign=0.5, umbruch=False)
+        self.zahl.set_no_show_all(True)
+        self.overlay.add_overlay(self.zahl)
+        self.rec = nlui.label("● 0:00", "nl-kamera-rec", umbruch=False)
+        self.rec.set_halign(Gtk.Align.CENTER)
+        self.rec.set_valign(Gtk.Align.START)
+        self.rec.set_margin_top(14)
+        self.rec.set_no_show_all(True)
+        self.overlay.add_overlay(self.rec)
+        self.stapel = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.stapel.add_named(self.overlay, "kamera")
+        self.leer = self.leer_seite()
+        self.stapel.add_named(self.leer, "leer")
+        haupt.pack_start(self.stapel, True, True, 0)
+
+        # Leiste: Vorschau des letzten Bilds | Auslöser | Foto/Video, Selbstauslöser, Kamera
+        leiste = Gtk.Box(spacing=12)
+        self.vorschau = nlui.klassen(Gtk.Button(), "nl-vorschau", "flat")
+        self.vorschau.set_tooltip_text("Zuletzt aufgenommen – öffnen")
+        self.vorschau_bild = nlui.icon("folder-pictures", 40)
+        self.vorschau.add(self.vorschau_bild)
+        self.vorschau.connect("clicked", self.letztes_oeffnen)
+        self.vorschau.set_valign(Gtk.Align.CENTER)
+        links = Gtk.Box(spacing=8)
+        links.pack_start(self.vorschau, False, False, 0)
+        ordner_knopf = Gtk.Button.new_from_icon_name("folder-open-symbolic", Gtk.IconSize.BUTTON)
+        ordner_knopf.set_tooltip_text("Ordner öffnen")
+        ordner_knopf.set_valign(Gtk.Align.CENTER)
+        ordner_knopf.connect("clicked", lambda *_: nlui.befehl("xdg-open", str(ordner(self.modus))))
+        links.pack_start(ordner_knopf, False, False, 0)
+        leiste.set_center_widget(self.ausloeser_bauen())
+        leiste.pack_start(links, False, False, 0)
+
+        rechts = Gtk.Box(spacing=8)
+        wahl = nlui.klassen(Gtk.Box(), "linked")
+        self.knopf_foto = Gtk.RadioButton.new_with_label(None, "Foto")
+        self.knopf_video = Gtk.RadioButton.new_with_label_from_widget(self.knopf_foto, "Video")
+        for k in (self.knopf_foto, self.knopf_video):
+            k.set_mode(False)
+            wahl.pack_start(k, False, False, 0)
+        (self.knopf_video if modus == "video" else self.knopf_foto).set_active(True)
+        self.knopf_foto.connect("toggled", self.modus_wechseln)
+        rechts.pack_start(wahl, False, False, 0)
+        self.timer = Gtk.ToggleButton()
+        self.timer.add(Gtk.Image.new_from_icon_name("alarm-symbolic", Gtk.IconSize.BUTTON))
+        self.timer.set_tooltip_text("Selbstauslöser (3 Sekunden)")
+        rechts.pack_start(self.timer, False, False, 0)
+        self.wahl_kamera = Gtk.ComboBoxText()
+        self.wahl_kamera.set_no_show_all(True)
+        self.wahl_kamera.connect("changed", self.kamera_wechseln)
+        rechts.pack_start(self.wahl_kamera, False, False, 0)
+        for w in rechts.get_children():
+            w.set_valign(Gtk.Align.CENTER)
+        leiste.pack_end(rechts, False, False, 0)
+        haupt.pack_end(leiste, False, False, 0)
+
+        self.show_all()
+        self.modus_anzeigen()
+        GLib.idle_add(self.suchen)
+
+    # ------------------------------------------------------------ Aufbau
+    def ausloeser_bauen(self):
+        self.ausloeser = nlui.klassen(Gtk.Button(), "nl-ausloeser")
+        self.ausloeser.set_tooltip_text("Aufnehmen (Leertaste)")
+        self.ausloeser.connect("clicked", self.ausloesen)
+        self.ausloeser.set_halign(Gtk.Align.CENTER)
+        return self.ausloeser
+
+    def leer_seite(self):
+        box = nlui.klassen(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.CENTER),
+                           "nl-kamera-leer")
+        self.leer_icon = nlui.icon("nordlicht-kamera", 88)
+        box.pack_start(self.leer_icon, False, False, 0)
+        self.leer_titel = nlui.label("", "nl-titel", xalign=0.5)
+        box.pack_start(self.leer_titel, False, False, 0)
+        self.leer_text = nlui.label("", "nl-unter", xalign=0.5, breite=60)
+        self.leer_text.set_justify(Gtk.Justification.CENTER)
+        box.pack_start(self.leer_text, False, False, 0)
+        self.leer_knopf = nlui.klassen(Gtk.Button(), "suggested-action")
+        self.leer_knopf.set_halign(Gtk.Align.CENTER)
+        self.leer_knopf.set_margin_top(8)
+        self.leer_knopf.connect("clicked", self.leer_aktion)
+        box.pack_start(self.leer_knopf, False, False, 0)
+        return box
+
+    # ------------------------------------------------------------ Kameras finden
+    def suchen(self):
+        self.geraete = []
+        if TEST:
+            self.geraete = [("Testbild", None)]
+        else:
+            mon = Gst.DeviceMonitor.new()
+            mon.add_filter("Video/Source", None)
+            mon.start()
+            gesehen = set()
+            for d in mon.get_devices() or []:
+                props = d.get_properties()
+                api = props.get_string("device.api") if props else None
+                if api not in (None, "v4l2"):   # PipeWire/libcamera zeigen dieselbe Kamera noch einmal
+                    continue
+                name = d.get_display_name()
+                pfad = props.get_string("device.path") if props else name
+                if pfad in gesehen:
+                    continue
+                gesehen.add(pfad)
+                self.geraete.append((name.replace("FaceTime HD Camera", "FaceTime-HD-Kamera"), d))
+            mon.stop()
+        self.wahl_kamera.handler_block_by_func(self.kamera_wechseln)
+        self.wahl_kamera.remove_all()
+        for name, _ in self.geraete:
+            self.wahl_kamera.append_text(name[:28])
+        self.wahl_kamera.set_visible(len(self.geraete) > 1)
+        if self.geraete:
+            self.geraet = min(self.geraet, len(self.geraete) - 1)
+            self.wahl_kamera.set_active(self.geraet)
+        self.wahl_kamera.handler_unblock_by_func(self.kamera_wechseln)
+
+        if self.geraete:
+            if self.suche_id:
+                GLib.source_remove(self.suche_id)
+                self.suche_id = 0
+            self.stapel.set_visible_child_name("kamera")
+            self.ausloeser.set_sensitive(True)
+            self.ausloeser.set_opacity(1.0)
+            self.starten()
+        else:
+            self.leer_zeigen()
+            if not self.suche_id:   # still weiter suchen – z.B. während die Firmware eingerichtet wird
+                self.suche_id = GLib.timeout_add_seconds(3, self.nochmal)
+        return False
+
+    def nochmal(self):
+        self.suchen()
+        return not self.geraete
+
+    def leer_zeigen(self):
+        self.ausloeser.set_sensitive(False)
+        self.ausloeser.set_opacity(0.25)
+        self.stapel.set_visible_child_name("leer")
+        self.leer_aktion_art = None
+        if facetime_chip() and not firmware_da():
+            self.leer_titel.set_text("Kamera einrichten")
+            self.leer_text.set_text("Die FaceTime-HD-Kamera braucht noch ihre Firmware von Apple. Nordlicht lädt sie "
+                                    "direkt bei Apple (ca. 25 MB) und richtet sie ein – das dauert etwa eine Minute.")
+            self.leer_knopf.set_label("Jetzt einrichten")
+            self.leer_aktion_art = "firmware"
+        elif facetime_chip():
+            self.leer_titel.set_text("Kamera startet nicht")
+            self.leer_text.set_text("Die Firmware ist da, aber die Kamera meldet sich noch nicht. Meist hilft ein "
+                                    "Neustart. Sonst kann die ältere Firmware helfen.")
+            self.leer_knopf.set_label("Ältere Firmware probieren")
+            self.leer_aktion_art = "alt"
+        else:
+            self.leer_titel.set_text("Keine Kamera gefunden")
+            self.leer_text.set_text("Schließ eine USB-Kamera an – sie erscheint hier von selbst.")
+            self.leer_aktion_art = None
+        self.leer_knopf.set_visible(self.leer_aktion_art is not None)
+
+    def leer_aktion(self, *_):
+        if self.leer_aktion_art == "neu":
+            self.suchen()
+        elif self.leer_aktion_art == "firmware":
+            nlui.im_terminal("Kamera einrichten", "pkexec", FW)
+        elif self.leer_aktion_art == "alt":
+            nlui.im_terminal("Kamera einrichten", "pkexec", FW, "--alt")
+
+    def kamera_wechseln(self, combo):
+        i = combo.get_active()
+        if i >= 0 and i != self.geraet:
+            self.geraet = i
+            self.starten()
+
+    # ------------------------------------------------------------ GStreamer
+    def quelle(self):
+        if TEST:
+            q = Gst.ElementFactory.make("videotestsrc")
+            q.set_property("is-live", True)
+            q.set_property("pattern", "smpte")
+            return q
+        return self.geraete[self.geraet][1].create_element(None)
+
+    def bauen(self, aufnahme=None):
+        """Vorschau (gespiegelt wie ein Spiegel) + Foto-Abzweig; mit `aufnahme` zusätzlich Video und Ton."""
+        p = Gst.Pipeline.new("kamera")
+        teile = {}
+
+        def neu(art, name=None, **props):
+            e = Gst.ElementFactory.make(art, name)
+            if e is None:
+                raise RuntimeError(f"GStreamer-Baustein fehlt: {art}")
+            for k, v in props.items():
+                e.set_property(k.replace("_", "-"), v)
+            p.add(e)
+            teile[name or art] = e
+            return e
+
+        q = self.quelle()
+        p.add(q)
+        caps = neu("capsfilter", "format",
+                   caps=Gst.Caps.from_string(   # Reihenfolge = Vorliebe: 720p, sonst 480p, sonst was die Kamera kann
+                       "image/jpeg,width=1280,height=720;video/x-raw,width=1280,height=720;"
+                       "video/x-raw,width=640,height=480;image/jpeg,width=640,height=480;video/x-raw;image/jpeg"))
+        dec = neu("decodebin", "dec")
+        conv = neu("videoconvert", "conv")
+        tee = neu("tee", "t")
+        q.link(caps)
+        caps.link(dec)
+        dec.connect("pad-added", lambda _d, pad: pad.link(conv.get_static_pad("sink"))
+                    if pad.query_caps(None).to_string().startswith("video/") else None)
+        conv.link(tee)
+
+        # Vorschau
+        vq = neu("queue", "vq", leaky=2, max_size_buffers=2)
+        flip = neu("videoflip", "flip", video_direction=4)   # horizontal gespiegelt
+        vconv = neu("videoconvert", "vconv")
+        sink = neu("gtksink", "bild", sync=False)
+        tee.link(vq)
+        vq.link(flip)
+        flip.link(vconv)
+        vconv.link(sink)
+        # Foto (nicht gespiegelt)
+        fq = neu("queue", "fq", leaky=2, max_size_buffers=1)
+        fconv = neu("videoconvert", "fconv")
+        foto = neu("gdkpixbufsink", "foto", post_messages=False)
+        tee.link(fq)
+        fq.link(fconv)
+        fconv.link(foto)
+
+        if aufnahme:
+            aq = neu("queue", "aq", max_size_time=3 * Gst.SECOND)
+            aconv = neu("videoconvert", "aconv")
+            enc = neu("vp8enc", "venc", deadline=1, cpu_used=8, threads=max(2, os.cpu_count() or 2),
+                      target_bitrate=4_000_000, keyframe_max_dist=60)
+            mux = neu("webmmux", "mux")
+            dat = neu("filesink", "datei", location=aufnahme)
+            tee.link(aq)
+            aq.link(aconv)
+            aconv.link(enc)
+            enc.link(mux)
+            mux.link(dat)
+            if not TEST:   # Ton vom Mikrofon dazu
+                ton = neu("autoaudiosrc", "ton")
+                tq = neu("queue", "tq")
+                tconv = neu("audioconvert", "tconv")
+                tres = neu("audioresample", "tres")
+                opus = neu("opusenc", "opus")
+                ton.link(tq)
+                tq.link(tconv)
+                tconv.link(tres)
+                tres.link(opus)
+                opus.link(mux)
+        bus = p.get_bus()
+        bus.add_signal_watch()
+        bus.connect("message", self.nachricht)
+        return p, sink, foto
+
+    def starten(self, aufnahme=None):
+        self.stoppen()
+        try:
+            self.pipeline, sink, self.foto_sink = self.bauen(aufnahme)
+        except (RuntimeError, GLib.Error) as e:
+            self.fehler(str(e))
+            return False
+        for k in self.bildflaeche.get_children():
+            self.bildflaeche.remove(k)
+        w = sink.get_property("widget")
+        w.set_hexpand(True)
+        w.set_vexpand(True)
+        self.bildflaeche.pack_start(w, True, True, 0)
+        w.show()
+        if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
+            self.fehler("Die Kamera ließ sich nicht starten – ist sie gerade in einer anderen App offen?")
+            return False
+        return True
+
+    def stoppen(self):
+        if self.pipeline:
+            self.pipeline.set_state(Gst.State.NULL)
+            self.pipeline.get_bus().remove_signal_watch()
+            self.pipeline = None
+
+    def nachricht(self, _bus, msg):
+        if msg.type == Gst.MessageType.ERROR:
+            err, dbg = msg.parse_error()
+            print("Kamera:", err.message, dbg or "", file=sys.stderr)
+            if self.aufnahme:
+                self.aufnahme_fertig()
+            self.fehler(err.message)
+        elif msg.type == Gst.MessageType.EOS and self.aufnahme:
+            self.aufnahme_fertig()
+
+    def fehler(self, text):
+        self.stoppen()
+        self.ausloeser.set_sensitive(False)
+        self.ausloeser.set_opacity(0.25)
+        self.stapel.set_visible_child_name("leer")
+        self.leer_titel.set_text("Kamera meldet einen Fehler")
+        self.leer_text.set_text(text)
+        self.leer_knopf.set_label("Erneut versuchen")
+        self.leer_aktion_art = "neu"
+        self.leer_knopf.set_visible(True)
+
+    # ------------------------------------------------------------ Aufnehmen
+    def modus_wechseln(self, *_):
+        if self.aufnahme:
+            return
+        self.modus = "foto" if self.knopf_foto.get_active() else "video"
+        self.modus_anzeigen()
+
+    def modus_anzeigen(self):
+        ctx = self.ausloeser.get_style_context()
+        (ctx.add_class if self.modus == "video" else ctx.remove_class)("nl-video")
+        self.ausloeser.set_tooltip_text("Video starten (Leertaste)" if self.modus == "video" else "Foto (Leertaste)")
+
+    def taste(self, _w, e):
+        if e.keyval in (Gdk.KEY_space, Gdk.KEY_Return) and self.ausloeser.get_sensitive():
+            self.ausloesen()
+            return True
+        if e.keyval == Gdk.KEY_Escape and not self.aufnahme:
+            self.close()
+            return True
+        return False
+
+    def ausloesen(self, *_):
+        if self.aufnahme:   # Video läuft → anhalten
+            self.ausloeser.set_sensitive(False)
+            self.pipeline.send_event(Gst.Event.new_eos())
+            return
+        if self.timer.get_active():
+            self.countdown(3)
+        else:
+            self.jetzt()
+
+    def countdown(self, n):
+        self.ausloeser.set_sensitive(False)
+        if n == 0:
+            self.zahl.hide()
+            self.ausloeser.set_sensitive(True)
+            self.jetzt()
+            return False
+        self.zahl.set_text(str(n))
+        self.zahl.show()
+        GLib.timeout_add(1000, self.countdown, n - 1)
+        return False
+
+    def jetzt(self):
+        stempel = time.strftime("%Y-%m-%d %H-%M-%S")
+        if self.modus == "foto":
+            pb = self.foto_sink.get_property("last-pixbuf") if self.foto_sink else None
+            if pb is None:
+                return
+            ziel = ordner("foto") / f"Foto {stempel}.jpg"
+            pb.savev(str(ziel), "jpeg", ["quality"], ["92"])
+            self.blitzen()
+            self.gemerkt(ziel, pb)
+        else:
+            ziel = ordner("video") / f"Video {stempel}.webm"
+            if self.starten(aufnahme=str(ziel)):
+                self.aufnahme = ziel
+                self.aufnahme_start = time.monotonic()
+                self.ausloeser.get_style_context().add_class("nl-laeuft")
+                self.ausloeser.set_tooltip_text("Video anhalten (Leertaste)")
+                for k in (self.knopf_foto, self.knopf_video, self.timer, self.wahl_kamera):
+                    k.set_sensitive(False)
+                self.rec.show()
+                GLib.timeout_add(500, self.uhr)
+
+    def uhr(self):
+        if not self.aufnahme:
+            self.rec.hide()
+            return False
+        s = int(time.monotonic() - self.aufnahme_start)
+        self.rec.set_text(f"● {s // 60}:{s % 60:02d}")
+        return True
+
+    def aufnahme_fertig(self):
+        ziel = self.aufnahme
+        self.aufnahme = None
+        self.rec.hide()
+        self.ausloeser.get_style_context().remove_class("nl-laeuft")
+        for k in (self.knopf_foto, self.knopf_video, self.timer, self.wahl_kamera):
+            k.set_sensitive(True)
+        self.ausloeser.set_sensitive(True)
+        self.modus_anzeigen()
+        pb = self.foto_sink.get_property("last-pixbuf") if self.foto_sink else None
+        GLib.idle_add(self.starten)
+        if ziel and ziel.exists() and ziel.stat().st_size > 0:
+            self.gemerkt(ziel, pb)
+
+    def blitzen(self):
+        self.blitz.show()
+        GLib.timeout_add(120, lambda: self.blitz.hide() or False)
+
+    def gemerkt(self, ziel, pb):
+        self.zuletzt = ziel
+        if pb is not None:
+            b = min(52 / pb.get_width(), 52 / pb.get_height())
+            klein = pb.scale_simple(max(1, int(pb.get_width() * b)), max(1, int(pb.get_height() * b)),
+                                    nlui.GdkPixbuf.InterpType.BILINEAR)
+            self.vorschau_bild.set_from_pixbuf(klein)
+        self.vorschau.set_tooltip_text(f"{ziel.name} – öffnen")
+
+    def letztes_oeffnen(self, *_):
+        if self.zuletzt and self.zuletzt.exists():
+            nlui.befehl("xdg-open", str(self.zuletzt))
+        else:
+            nlui.befehl("xdg-open", str(ordner(self.modus)))
+
+    def ende(self, *_):
+        if self.aufnahme and self.pipeline:   # Video sauber abschließen, sonst ist die Datei unbrauchbar
+            self.pipeline.send_event(Gst.Event.new_eos())
+            self.pipeline.get_bus().timed_pop_filtered(3 * Gst.SECOND, Gst.MessageType.EOS | Gst.MessageType.ERROR)
+        self.stoppen()
+        Gtk.main_quit()
+
+
+def main():
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print("\n".join(open(__file__, encoding="utf-8").read().splitlines()[1:11]))
+        return 0
+    Kamera("video" if "--video" in sys.argv else "foto")
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

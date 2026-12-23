@@ -1,0 +1,10 @@
+<rect x="16" y="24" width="96" height="74" rx="20" fill="{{c.duD}}"/>
+<rect x="16" y="16" width="96" height="74" rx="20" fill="url(#de-du{{m}})"/>
+<circle cx="64" cy="53" r="27" fill="url(#de-he{{m}})"/>
+<circle cx="64" cy="53" r="19" fill="url(#de-bl{{m}})"/>
+<circle cx="64" cy="53" r="8" fill="{{c.duD}}"/>
+<circle cx="57" cy="46" r="5" fill="#fff" opacity=".65"/>
+<circle cx="96" cy="30" r="5" fill="url(#de-gr{{m}})"/>
+<path d="M52 98h24l5 12H47z" fill="url(#de-he{{m}})"/>
+<rect x="34" y="106" width="60" height="9" rx="4.5" fill="{{c.grD}}"/>
+<path d="M36 16.5h56" stroke="{{c.kante}}" stroke-opacity="{{c.kanteO}}" stroke-width="2" stroke-linecap="round"/>

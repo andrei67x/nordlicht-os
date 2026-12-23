@@ -16,6 +16,7 @@ du beim Start, welches System hochfährt.
 | **Größe** | ca. 1 GB ISO, startet ab 2 GB RAM, flüssig ab 4 GB |
 | **WLAN** | Broadcom-`wl` fest eingebaut (MacBook Air 2013–2017, MacBook Pro 2012–2015). T2-Macs: Firmware per Willkommen-Fenster |
 | **Tastaturlicht & Lüfter (Macs ohne T2)** | Klassischer `applesmc` aus Linux als eigenes Modul (`applesmc_klassisch`) – die T2-Fassung lässt auf älteren Macs das Tastaturlicht dunkel. F5/F6 stellen es in zehn Stufen |
+| **Kamera** | App **Kamera** (Fotos → Bilder/Kamera, Videos mit Ton → Videos/Kamera, Selbstauslöser). FaceTime HD der MacBooks 2013–2017: Treiber `facetimehd` kommt mit dem Kernel, die Firmware lädt die App mit einem Klick direkt bei Apple (`nordlicht-kamera-firmware`, ca. 25 MB) |
 | **Mac-Extras** | Trackpad mit Tap-to-Click und natürlichem Scrollen, Retina-Skalierung automatisch, ⌘-Shortcuts, Touch Bar (tiny-dfr), T2-Lüftersteuerung, T2-Audio, Thunderbolt/eGPU (bolt) |
 | **Sprache** | Deutsch, deutsche Mac-Tastatur, Zeitzone Berlin |
 
@@ -653,7 +654,7 @@ nordlicht-os/
 │   ├── nordlicht-desktop/   # Looks, Themes, Widgets, Kontor, Updater, Wallpaper …
 │   ├── build-deb.sh         # baut das .deb (erzeugt dabei Themes, Icon-Packs, Fensterleisten)
 │   ├── quellen/             # Quellen, die nicht ins Paket gehören (tapeten-gen.py zeichnet die Hintergründe)
-│   ├── kernel-pakete.sh     # baut nordlicht-kernel + WLAN-Treiber wl + applesmc_klassisch
+│   ├── kernel-pakete.sh     # baut nordlicht-kernel + WLAN-Treiber wl + applesmc_klassisch + facetimehd
 │   ├── repo-bauen.sh        # baut die signierte apt-Paketquelle
 │   ├── paketquelle.conf     # Adresse + Fingerprint der Paketquelle
 │   └── nordlicht-archive-keyring.asc      # öffentlicher Signaturschlüssel

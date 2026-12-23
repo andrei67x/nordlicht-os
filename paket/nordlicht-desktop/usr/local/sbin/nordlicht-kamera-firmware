@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# nordlicht-kamera-firmware – Firmware der FaceTime-HD-Kamera (MacBook Air/Pro 2013–2017) einrichten.
+#
+#   sudo nordlicht-kamera-firmware            bei Apple laden, prüfen, einrichten, Treiber neu laden
+#   sudo nordlicht-kamera-firmware --alt      ältere Firmware 1.43.0 (falls 5.60.0 nicht startet)
+#   nordlicht-kamera-firmware --pruefen       0 = eingerichtet, 1 = fehlt, 2 = keine solche Kamera
+#
+# Die Kamera (Broadcom 14e4:1570) braucht den Treiber facetimehd (kommt mit nordlicht-kernel)
+# und eine Firmware von Apple. Die darf Nordlicht nicht mitliefern – deshalb lädt dieses Skript
+# genau die nötigen Stücke aus Apples eigenem macOS-Update (nur ~25 MB statt 2 GB) und schneidet
+# die Firmware heraus. Prüfsummen und Herausschneiden: extract-firmware.sh aus
+# https://github.com/patjak/facetimehd-firmware (GPL-2.0, Download-Bereiche von dort).
+set -euo pipefail
+export LC_ALL=C
+
+EXTRAKT=/usr/local/lib/nordlicht/kamera/extract-firmware.sh
+FW_DIR=/lib/firmware/facetimehd
+[[ -d /usr/lib/firmware ]] && FW_DIR=/usr/lib/firmware/facetimehd
+
+kamera_da() {
+  local d
+  for d in /sys/bus/pci/devices/*; do
+    [[ "$(cat "$d/vendor" 2>/dev/null)" == 0x14e4 && "$(cat "$d/device" 2>/dev/null)" == 0x1570 ]] && return 0
+  done
+  return 1
+}
+
+if [[ "${1:-}" == --pruefen ]]; then
+  kamera_da || exit 2
+  [[ -s "$FW_DIR/firmware.bin" ]] && exit 0 || exit 1
+fi
+
+[[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten."; exit 1; }
+if ! kamera_da; then
+  echo "Keine FaceTime-HD-Kamera (Broadcom 1570) gefunden – hier ist nichts zu tun. 🙂"
+  exit 0
+fi
+for p in curl xzcat awk dd sha256sum zcat; do
+  command -v "$p" >/dev/null || { echo "✗ Es fehlt das Programm „$p“."; exit 3; }
+done
+getent hosts updates.cdn-apple.com >/dev/null 2>&1 || { echo "✗ Keine Internetverbindung – bitte WLAN prüfen."; exit 4; }
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+cd "$TMP"
+cp "$EXTRAKT" ./extract-firmware.sh   # arbeitet in seinem eigenen Ordner
+
+lade() {   # lade BEREICH URL ZIEL – ein Stück des Apple-Updates, xz-entpackt
+  curl --fail --silent --show-error --location --retry 3 --retry-delay 2 -r "$1" "$2" | xzcat -q > "$3"
+}
+
+if [[ "${1:-}" == --alt ]]; then
+  echo "▸ Firmware 1.43.0 aus OS X 10.11.5 laden (ca. 3 MB) …"
+  command -v cpio >/dev/null || { echo "✗ Es fehlt das Programm „cpio“."; exit 3; }
+  URL=https://updates.cdn-apple.com/2019/cert/041-88431-20191011-e7ee7d98-2878-4cd9-bc0a-d98b3a1e24b1/OSXUpd10.11.5.dmg
+  DATEI=System/Library/Extensions/AppleCameraInterface.kext/Contents/MacOS/AppleCameraInterface
+  (curl --fail --silent --location --retry 3 -r 204909802-207733123 "$URL" | xzcat -q \
+     | cpio --format odc -i -d "./$DATEI") >/dev/null 2>&1 || true
+  [[ -f "$DATEI" ]] || { echo "✗ Download oder Entpacken fehlgeschlagen."; exit 5; }
+  mv "$DATEI" AppleCameraInterface
+  echo "▸ Firmware herausschneiden und prüfen …"
+  bash ./extract-firmware.sh -x AppleCameraInterface
+else
+  echo "▸ Kamera-Treiber aus macOS 10.12.6 laden (ca. 25 MB, direkt von Apple) …"
+  URL=https://updates.cdn-apple.com/2019/cert/041-90765-20191011-837e856d-b522-4865-b64c-641048ed77c4/macOSUpdCombo10.12.6.dmg
+  lade 699186570-703316225 "$URL" teil1
+  lade 703316242-707986973 "$URL" teil2
+  tail -c 249719 teil1 > AppleCameraInterface
+  head -c 507353 teil2 >> AppleCameraInterface
+  echo "▸ Sensor-Kalibrierung laden …"
+  lade 430282546-439105037 "$URL" teil3
+  head -c $((7477241 + 515632)) teil3 | tail -c 515632 > AppleCameraAssistant
+  rm -f teil1 teil2 teil3
+  echo "▸ Firmware herausschneiden und prüfen …"
+  bash ./extract-firmware.sh -x AppleCameraInterface -s AppleCameraAssistant
+fi
+
+[[ -s firmware.bin ]] || { echo "✗ Keine Firmware entstanden (Prüfsumme passte nicht)."; exit 6; }
+echo "▸ Einrichten in $FW_DIR …"
+install -d -m 0755 "$FW_DIR"
+install -m 0644 firmware.bin "$FW_DIR/firmware.bin"
+ls ./*_01XX.dat >/dev/null 2>&1 && install -m 0644 ./*_01XX.dat "$FW_DIR/"
+
+echo "▸ Kamera-Treiber neu laden …"
+modprobe -r facetimehd 2>/dev/null || true
+if ! modprobe facetimehd 2>/dev/null; then
+  echo "  ⚠ Treiber facetimehd fehlt noch – bitte Nordlicht aktualisieren (Paket nordlicht-kernel)."
+  exit 7
+fi
+for _ in $(seq 1 20); do
+  ls /sys/bus/pci/drivers/facetimehd/0000:* >/dev/null 2>&1 && compgen -G "/dev/video*" >/dev/null && break
+  sleep 0.5
+done
+if compgen -G "/dev/video*" >/dev/null; then
+  echo "✓ Kamera bereit – öffne „Kamera“."
+else
+  echo "⚠ Firmware ist eingerichtet, aber noch keine Kamera da. Bitte einmal neu starten."
+  echo "  Startet sie danach nicht: sudo nordlicht-kamera-firmware --alt"
+fi

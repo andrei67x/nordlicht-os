@@ -245,10 +245,25 @@ def kamera(ktx):
     videos = sorted(Path("/dev").glob("video*"))
     facetime = [n for n, (v, d, _) in ktx.geraet["pci"].items() if v == "14e4" and d in ("1570", "1571")]
     if facetime and not videos:
-        yield Fund("niedrig", "FaceTime-Kamera ohne Treiber",
-                   "Die Kamera dieses Macs (Broadcom 1570) braucht den Treiber „facetimehd“, den Debian nicht "
-                   "mitliefert. Bis dahin geht keine Videotelefonie.", beleg=", ".join(facetime),
-                   tipp="facetimehd per DKMS bauen (github.com/patjak/facetimehd).", bereich=B)
+        treiber = Path("/sys/bus/pci/drivers/facetimehd").exists() or ktx.lauf("modinfo", "facetimehd")[0] == 0
+        firmware = any(Path(d, "facetimehd/firmware.bin").exists() for d in ("/lib/firmware", "/usr/lib/firmware"))
+        if not treiber:
+            yield Fund("niedrig", "FaceTime-Kamera ohne Treiber",
+                       "Die Kamera dieses Macs (Broadcom 1570) braucht den Treiber „facetimehd“. Er kommt mit dem "
+                       "Nordlicht-Kernel – bitte Nordlicht aktualisieren.", beleg=", ".join(facetime),
+                       tipp="nordlicht-aktualisieren", bereich=B)
+        elif not firmware:
+            yield Fund("niedrig", "FaceTime-Kamera: Firmware fehlt",
+                       "Der Treiber ist da, die Firmware von Apple noch nicht. Die App „Kamera“ richtet sie mit einem "
+                       "Klick ein (lädt ca. 25 MB direkt bei Apple).", beleg=", ".join(facetime),
+                       tipp="sudo nordlicht-kamera-firmware", bereich=B)
+        else:
+            _, log = ktx.lauf("journalctl", "-k", "-b", "--no-pager", "-q", "-o", "cat", "--grep", "facetimehd|FACETIMEHD",
+                              timeout=10)
+            yield Fund("mittel", "FaceTime-Kamera startet nicht",
+                       "Treiber und Firmware sind da, aber es gibt kein Videogerät. Oft hilft ein Neustart; sonst die "
+                       "ältere Firmware 1.43.0 probieren.", beleg="\n".join(log.splitlines()[-8:]) or ", ".join(facetime),
+                       tipp="sudo nordlicht-kamera-firmware --alt", bereich=B)
     elif ktx.geraet["mac"] and not videos and not ktx.vm:
         yield Fund("info", "Keine Kamera gefunden", bereich=B)
     elif videos:

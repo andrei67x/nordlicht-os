@@ -2,6 +2,29 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.3.3",
+   "datum": "Dezember 2026",
+   "titel": "Kamera",
+   "einleitung": "Nordlicht hat jetzt eine Kamera-App, und die FaceTime-HD-Kamera der MacBooks von 2013 bis 2017 funktioniert.",
+   "punkte": [
+    {
+     "icon": "nordlicht-kamera",
+     "titel": "Kamera-App",
+     "text": "Fotos und Videos mit Ton, Selbstauslöser, Vorschau wie ein Spiegel. Fotos landen in Bilder/Kamera, Videos in Videos/Kamera."
+    },
+    {
+     "icon": "camera-web",
+     "titel": "FaceTime HD",
+     "text": "Der Treiber kommt mit dem Kernel. Die Firmware lädt die Kamera-App mit einem Klick direkt bei Apple (ca. 25 MB)."
+    },
+    {
+     "icon": "nordlicht-lotse",
+     "titel": "Lotse",
+     "text": "Sagt genau, was der Kamera fehlt: Treiber, Firmware oder nur ein Neustart."
+    }
+   ]
+  },
+  {
    "version": "0.9.3.2",
    "datum": "Dezember 2026",
    "titel": "Feinschliff nach dem Lotsen",

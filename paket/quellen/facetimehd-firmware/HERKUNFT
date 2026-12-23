@@ -1,0 +1,3 @@
+Quelle: https://github.com/patjak/facetimehd-firmware, Stand 961774d vom 2026-11-06 (GPL-2.0)
+extract-firmware.sh unverändert; Makefile nur als Referenz für Download-Bereiche und Prüfsummen.
+Benutzt von nordlicht-kamera-firmware (lädt die Firmware auf dem Mac selbst bei Apple).

@@ -6,6 +6,8 @@
 #   nordlicht-wl-<kernel>      Broadcom-"wl" (MacBook Air 2013–2017, MacBook Pro 2012–2015),
 #                              fertig gebaut für genau diesen Kernel – dazu der klassische
 #                              applesmc (applesmc_klassisch) für Macs ohne T2 (Tastaturlicht)
+#                              und facetimehd (FaceTime-Kamera 2013–2017; Firmware holt
+#                              nordlicht-kamera-firmware auf dem Mac selbst bei Apple)
 #
 # So kommt ein neuer Kernel nur dann zu den Macs, wenn sein WLAN-Treiber mitgebaut wurde.
 # Neuen Kernel ausliefern = Datei KERNEL ändern und pushen (siehe README → Updates).
@@ -106,13 +108,25 @@ if ! make -s -C "/lib/modules/$KVER/build" M="$SMC" modules >"$SMC/make.log" 2>&
 fi
 echo "    applesmc_klassisch gebaut (Linux v6.18)"
 
+# --- facetimehd bauen (FaceTime-HD-Kamera, Broadcom 14e4:1570, Macs 2013–2017) ---------
+FTH="$STAGE/facetimehd"
+cp -r "$HIER/quellen/facetimehd" "$FTH"
+if ! make -s -C "/lib/modules/$KVER/build" M="$FTH" modules >"$FTH/make.log" 2>&1; then
+  echo "facetimehd ließ sich für $KVER nicht bauen:" >&2
+  cat "$FTH/make.log" >&2
+  exit 1
+fi
+echo "    facetimehd gebaut ($(sed -n 's/.*Stand \([0-9a-f]*\).*/\1/p' "$HIER/quellen/facetimehd/HERKUNFT"))"
+
 # --- Paket nordlicht-wl-<kernel> ---------------------------------------------
 W="$STAGE/wl"
 install -d "$W/DEBIAN" "$W/lib/modules/$KVER/updates/nordlicht" "$W/usr/share/doc/nordlicht-wl-$KVER"
 cp "$KO" "$W/lib/modules/$KVER/updates/nordlicht/"
-install -m 0644 "$SMC/applesmc_klassisch.ko" "$W/lib/modules/$KVER/updates/nordlicht/"
-strip --strip-debug "$W/lib/modules/$KVER/updates/nordlicht/applesmc_klassisch.ko"
-xz --check=crc32 --lzma2=dict=1MiB -f "$W/lib/modules/$KVER/updates/nordlicht/applesmc_klassisch.ko"
+for ko in "$SMC/applesmc_klassisch.ko" "$FTH/facetimehd.ko"; do
+  install -m 0644 "$ko" "$W/lib/modules/$KVER/updates/nordlicht/"
+  strip --strip-debug "$W/lib/modules/$KVER/updates/nordlicht/$(basename "$ko")"
+  xz --check=crc32 --lzma2=dict=1MiB -f "$W/lib/modules/$KVER/updates/nordlicht/$(basename "$ko")"
+done
 if [[ "$MODNAME" == *.ko ]]; then
   # wie DKMS: Debug-Infos weg, xz-komprimiert (der T2-Kernel lädt .ko.xz)
   strip --strip-debug "$W/lib/modules/$KVER/updates/nordlicht/$MODNAME"
@@ -127,6 +141,10 @@ siehe /usr/share/doc/broadcom-sta-dkms/copyright im Debian-Archiv.
 applesmc_klassisch: drivers/hwmon/applesmc.c aus Linux v6.18, unverändert
 (GPL-2.0-only; Copyright (C) 2007 Nicolas Boichat, (C) 2010 Henrik Rydberg u.a.).
 Quelle: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git
+
+facetimehd: https://github.com/patjak/facetimehd (GPL-2.0), unverändert gebaut.
+Die Kamera-Firmware ist NICHT enthalten (Apple erlaubt keine Weitergabe) – sie lädt
+nordlicht-kamera-firmware auf dem Mac selbst bei Apple.
 EOF
 for s in postinst postrm; do
   printf '#!/bin/sh\nset -e\n[ -d /lib/modules/%s ] && depmod -a %s || true\nexit 0\n' "$KVER" "$KVER" > "$W/DEBIAN/$s"
@@ -144,7 +162,8 @@ Installed-Size: $(du -sk --exclude=DEBIAN "$W" | cut -f1)
 Description: Treiber für ältere Macs (wl, applesmc) zum Nordlicht-Kernel $KVER
  Fertig gebautes wl-Modul (broadcom-sta $BV) für ältere Intel-Macs mit
  Broadcom-WLAN. T2-Macs nutzen brcmfmac und brauchen es nicht.
- Dazu applesmc_klassisch: Tastaturlicht, Lüfter und Sensoren auf Macs ohne T2.
+ Dazu applesmc_klassisch: Tastaturlicht, Lüfter und Sensoren auf Macs ohne T2,
+ und facetimehd für die FaceTime-HD-Kamera (Firmware: nordlicht-kamera-firmware).
 EOF
 
 # --- Metapaket nordlicht-kernel ----------------------------------------------
@@ -155,6 +174,8 @@ cat > "$M/etc/modprobe.d/nordlicht-applesmc.conf" <<'EOF'
 # Nordlicht OS: welcher applesmc? Entscheidet /usr/lib/nordlicht/applesmc-laden
 # (Macs ohne T2: applesmc_klassisch – mit der T2-Fassung bliebe das Tastaturlicht dunkel)
 install applesmc /usr/lib/nordlicht/applesmc-laden $CMDLINE_OPTS
+# FaceTime-HD-Kamera: bdc_pci (USB-Gerätecontroller) greift sonst dieselbe Broadcom-Kennung
+blacklist bdc_pci
 EOF
 cat > "$M/usr/lib/nordlicht/applesmc-laden" <<'EOF'
 #!/bin/sh
