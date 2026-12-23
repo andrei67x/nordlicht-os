@@ -335,3 +335,50 @@ def treiber(ktx):
     if ohne:
         yield Fund("niedrig", f"{len(ohne)} Gerät(e) ohne Treiber", "Diese Teile der Hardware werden nicht genutzt.",
                    beleg="\n".join(ohne), tipp="lspci -nnk zeigt Details.", bereich=B)
+
+
+# Bekannte Kernel-Warnungen ohne Folgen: (Muster in der Meldung, Muster in der Modulliste, Erklärung)
+KERNEL_HARMLOS = [
+    (r"Unpatched return thunk in use", r"\bwl\(",
+     "Broadcom-WLAN-Treiber wl: einmalige Warnung beim Laden. Der vorgebaute Teil des Treibers kennt die "
+     "neuen Sprungschutz-Kniffe des Kernels nicht – bekannt bei allen wl-Builds auf neuen Kerneln, WLAN läuft."),
+]
+
+
+@pruefung("Kernel-Warnungen", H, gruppe="hardware")
+def kernel_warnungen(ktx):
+    """WARNING/BUG/Oops im Kernel-Protokoll dieses Starts – mit Ort, betroffenem Modul und bekannten Fällen."""
+    rc, aus = ktx.lauf("journalctl", "-k", "-b", "--no-pager", "-q", "-o", "cat", timeout=20)
+    if rc != 0 or not aus:
+        return
+    zeilen = aus.splitlines()
+    funde = []   # (schwere, meldung, ort, module, block)
+    for i, z in enumerate(zeilen):
+        z = z.strip()
+        art = ("bug" if z.startswith(("BUG:", "Oops:", "kernel BUG")) else
+               "warnung" if z.startswith("WARNING: CPU:") or z.startswith("WARNING: at ") else None)
+        if not art:
+            continue
+        davor = zeilen[i - 1].strip() if i else ""
+        meldung = z if art == "bug" or "cut here" in davor or not davor else davor
+        ort = re.search(r" at ([^\s]+)", z)
+        module = next((n for n in zeilen[i + 1:i + 4] if "Modules linked in:" in n), "")
+        funde.append((art, meldung[:160], ort.group(1) if ort else "", module, "\n".join(zeilen[max(0, i - 1):i + 3])))
+    if not funde:
+        return
+    bekannt, offen = [], []
+    for f in funde:
+        erkl = next((e for m, mod, e in KERNEL_HARMLOS if re.search(m, f[1]) and re.search(mod, f[3])), None)
+        (bekannt if erkl else offen).append((f, erkl))
+    for (art, meldung, ort, _m, block), erkl in bekannt[:3]:
+        yield Fund("info", "Bekannte Kernel-Warnung: " + meldung[:70], erkl, beleg=block[:600], bereich=B)
+    if offen:
+        schwer = any(f[0] == "bug" for f, _ in offen)
+        erste = offen[0][0]
+        yield Fund("mittel" if schwer else "niedrig",
+                   f"Kernel meldet {'einen Fehler (BUG/Oops)' if schwer else 'Warnungen'} ({len(offen)}×)",
+                   "Der Kernel hat etwas Unerwartetes bemerkt und weitergemacht. Meist steckt ein Treiber dahinter; "
+                   "läuft alles normal, hat es oft keine spürbaren Folgen.",
+                   beleg="\n\n".join(f[4] for f, _ in offen[:3])[:1500],
+                   tipp="sudo dmesg | grep -B 2 -A 20 'cut here'" + (f" – Ort: {erste[2]}" if erste[2] else ""),
+                   bereich=B)
