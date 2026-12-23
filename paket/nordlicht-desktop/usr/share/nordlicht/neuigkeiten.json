@@ -15,7 +15,7 @@
     {
      "icon": "keyboard-brightness",
      "titel": "Tastaturlicht mit F5/F6",
-     "text": "Die Tasten für die Tastaturbeleuchtung funktionieren jetzt – in zehn Stufen, mit kurzer Anzeige."
+     "text": "Auf Macs ohne T2 (z.B. MacBook Air 2013–2017) leuchtet die Tastatur wieder – mit dem klassischen Mac-Treiber. F5/F6 stellen sie in zehn Stufen, mit kurzer Anzeige."
     },
     {
      "icon": "system-file-manager",

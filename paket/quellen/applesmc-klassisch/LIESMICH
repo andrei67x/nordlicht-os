@@ -1,0 +1,14 @@
+applesmc-klassisch – Tastaturlicht, Lüfter und Sensoren für Macs OHNE T2-Chip
+==============================================================================
+
+Warum: Der T2-Kernel bringt eine umgebaute Fassung von applesmc mit (für das SMC hinter dem
+T2-Chip). Auf älteren Macs nimmt sie zwar Befehle an, das Tastaturlicht bleibt aber dunkel
+(MacBook Air 7,2, Dezember 2026 – mit dem normalen Debian-Kernel ging es sofort).
+
+Was: applesmc.c ist die unveränderte Datei drivers/hwmon/applesmc.c aus Linux v6.18
+(GPL-2.0-only, Autoren siehe Dateikopf). Beim Bauen wird nur die Zeile
+MODULE_DEVICE_TABLE(...) entfernt, damit das Modul nie von selbst lädt.
+
+Wie: /etc/modprobe.d/nordlicht-applesmc.conf leitet „modprobe applesmc“ auf
+/usr/lib/nordlicht/applesmc-laden um. Das lädt auf Macs ohne T2 dieses Modul
+(applesmc_klassisch) und auf T2-Macs wie bisher den applesmc des T2-Kernels.

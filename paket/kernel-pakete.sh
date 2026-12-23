@@ -4,7 +4,8 @@
 #   nordlicht-kernel           Metapaket: zieht genau den T2-Kernel aus der Datei KERNEL
 #                              und den dazu passenden WLAN-Treiber
 #   nordlicht-wl-<kernel>      Broadcom-"wl" (MacBook Air 2013–2017, MacBook Pro 2012–2015),
-#                              fertig gebaut für genau diesen Kernel
+#                              fertig gebaut für genau diesen Kernel – dazu der klassische
+#                              applesmc (applesmc_klassisch) für Macs ohne T2 (Tastaturlicht)
 #
 # So kommt ein neuer Kernel nur dann zu den Macs, wenn sein WLAN-Treiber mitgebaut wurde.
 # Neuen Kernel ausliefern = Datei KERNEL ändern und pushen (siehe README → Updates).
@@ -92,10 +93,26 @@ fi
 MODNAME="$(basename "$KO")"
 echo "    wl $BV gebaut: $MODNAME"
 
+# --- applesmc_klassisch bauen (Macs ohne T2: Tastaturlicht, Lüfter, Sensoren) -------
+# Die T2-Fassung von applesmc nimmt auf älteren Macs Befehle an, ohne dass das Tastaturlicht
+# reagiert (MacBook Air 7,2). Der unveränderte Treiber aus Linux funktioniert dort.
+SMC="$STAGE/applesmc"
+cp -r "$HIER/quellen/applesmc-klassisch" "$SMC"
+sed -i '/^MODULE_DEVICE_TABLE(/d' "$SMC/applesmc.c"   # nie von selbst laden – nur über applesmc-laden
+if ! make -s -C "/lib/modules/$KVER/build" M="$SMC" modules >"$SMC/make.log" 2>&1; then
+  echo "applesmc_klassisch ließ sich für $KVER nicht bauen:" >&2
+  cat "$SMC/make.log" >&2
+  exit 1
+fi
+echo "    applesmc_klassisch gebaut (Linux v6.18)"
+
 # --- Paket nordlicht-wl-<kernel> ---------------------------------------------
 W="$STAGE/wl"
 install -d "$W/DEBIAN" "$W/lib/modules/$KVER/updates/nordlicht" "$W/usr/share/doc/nordlicht-wl-$KVER"
 cp "$KO" "$W/lib/modules/$KVER/updates/nordlicht/"
+install -m 0644 "$SMC/applesmc_klassisch.ko" "$W/lib/modules/$KVER/updates/nordlicht/"
+strip --strip-debug "$W/lib/modules/$KVER/updates/nordlicht/applesmc_klassisch.ko"
+xz --check=crc32 --lzma2=dict=1MiB -f "$W/lib/modules/$KVER/updates/nordlicht/applesmc_klassisch.ko"
 if [[ "$MODNAME" == *.ko ]]; then
   # wie DKMS: Debug-Infos weg, xz-komprimiert (der T2-Kernel lädt .ko.xz)
   strip --strip-debug "$W/lib/modules/$KVER/updates/nordlicht/$MODNAME"
@@ -106,6 +123,10 @@ cat > "$W/usr/share/doc/nordlicht-wl-$KVER/copyright" <<EOF
 Broadcom 802.11 Linux STA driver (wl), Version $BV, gebaut für $KVER.
 Quelle: Debian-Paket broadcom-sta-dkms (non-free). Lizenz: Broadcom-Lizenz,
 siehe /usr/share/doc/broadcom-sta-dkms/copyright im Debian-Archiv.
+
+applesmc_klassisch: drivers/hwmon/applesmc.c aus Linux v6.18, unverändert
+(GPL-2.0-only; Copyright (C) 2007 Nicolas Boichat, (C) 2010 Henrik Rydberg u.a.).
+Quelle: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git
 EOF
 for s in postinst postrm; do
   printf '#!/bin/sh\nset -e\n[ -d /lib/modules/%s ] && depmod -a %s || true\nexit 0\n' "$KVER" "$KVER" > "$W/DEBIAN/$s"
@@ -120,21 +141,41 @@ Section: non-free/kernel
 Priority: optional
 Depends: linux-image-$KVER
 Installed-Size: $(du -sk --exclude=DEBIAN "$W" | cut -f1)
-Description: Broadcom-WLAN-Treiber (wl) für den Nordlicht-Kernel $KVER
+Description: Treiber für ältere Macs (wl, applesmc) zum Nordlicht-Kernel $KVER
  Fertig gebautes wl-Modul (broadcom-sta $BV) für ältere Intel-Macs mit
  Broadcom-WLAN. T2-Macs nutzen brcmfmac und brauchen es nicht.
+ Dazu applesmc_klassisch: Tastaturlicht, Lüfter und Sensoren auf Macs ohne T2.
 EOF
 
 # --- Metapaket nordlicht-kernel ----------------------------------------------
 M="$STAGE/meta"
-install -d "$M/DEBIAN" "$M/etc/modprobe.d" "$M/usr/share/doc/nordlicht-kernel"
+install -d "$M/DEBIAN" "$M/etc/modprobe.d" "$M/usr/share/doc/nordlicht-kernel" "$M/usr/lib/nordlicht"
+# Macs ohne T2: „modprobe applesmc“ lädt den klassischen Treiber (Tastaturlicht), T2-Macs den eigenen
+cat > "$M/etc/modprobe.d/nordlicht-applesmc.conf" <<'EOF'
+# Nordlicht OS: welcher applesmc? Entscheidet /usr/lib/nordlicht/applesmc-laden
+# (Macs ohne T2: applesmc_klassisch – mit der T2-Fassung bliebe das Tastaturlicht dunkel)
+install applesmc /usr/lib/nordlicht/applesmc-laden $CMDLINE_OPTS
+EOF
+cat > "$M/usr/lib/nordlicht/applesmc-laden" <<'EOF'
+#!/bin/sh
+# Lädt den passenden applesmc (aufgerufen von modprobe, siehe /etc/modprobe.d/nordlicht-applesmc.conf)
+t2=0
+for d in /sys/bus/pci/devices/*; do
+  [ "$(cat "$d/vendor" 2>/dev/null)" = 0x106b ] && [ "$(cat "$d/device" 2>/dev/null)" = 0x1801 ] && t2=1
+done
+if [ "$t2" = 0 ] && modinfo -k "$(uname -r)" applesmc_klassisch >/dev/null 2>&1; then
+  exec /sbin/modprobe applesmc_klassisch "$@"
+fi
+exec /sbin/modprobe --ignore-install applesmc "$@"
+EOF
+chmod 0755 "$M/usr/lib/nordlicht/applesmc-laden"
 if [[ -f /etc/modprobe.d/broadcom-sta-dkms.conf ]]; then
   cp /etc/modprobe.d/broadcom-sta-dkms.conf "$M/etc/modprobe.d/nordlicht-broadcom-wl.conf"
 else
   printf 'blacklist b43\nblacklist b43legacy\nblacklist ssb\nblacklist bcm43xx\nblacklist brcm80211\nblacklist brcmsmac\nblacklist bcma\n' \
     > "$M/etc/modprobe.d/nordlicht-broadcom-wl.conf"
 fi
-echo "/etc/modprobe.d/nordlicht-broadcom-wl.conf" > "$M/DEBIAN/conffiles"
+printf '/etc/modprobe.d/nordlicht-broadcom-wl.conf\n/etc/modprobe.d/nordlicht-applesmc.conf\n' > "$M/DEBIAN/conffiles"
 cat > "$M/usr/share/doc/nordlicht-kernel/copyright" <<'EOF'
 Nordlicht OS – nordlicht-kernel (Metapaket), MIT-Lizenz.
 Der Kernel selbst stammt von t2linux (GPL-2.0): https://t2linux.org
@@ -155,7 +196,7 @@ EOF
 
 for d in "$W" "$M"; do
   find "$d" -type d -exec chmod 0755 {} +
-  find "$d" -type f ! -path '*/DEBIAN/post*' -exec chmod 0644 {} +
+  find "$d" -type f ! -path '*/DEBIAN/post*' ! -name applesmc-laden -exec chmod 0644 {} +
 done
 dpkg-deb --root-owner-group -Zxz --build "$W" "$ZIEL/nordlicht-wl-${KVER}_${PVER}_amd64.deb" >/dev/null
 dpkg-deb --root-owner-group -Zxz --build "$M" "$ZIEL/nordlicht-kernel_${PVER}_amd64.deb" >/dev/null
