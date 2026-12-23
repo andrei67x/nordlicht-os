@@ -1,4 +1,5 @@
 """Hardware (automatisch) – liest Sensoren, /sys und Protokolle. Schnell, ändert nichts, braucht kein root."""
+import os
 import re
 from pathlib import Path
 
@@ -138,6 +139,10 @@ def laufwerk(ktx):
 @pruefung("Arbeitsspeicher & Prozessor", H, gruppe="hardware")
 def speicher_cpu(ktx):
     mce = journal_kernel(ktx, r"Machine check|Hardware Error|mce:|EDAC")
+    # Startmeldungen sind keine Fehler: „EDAC MC: Ver: 3.0.0“, Treiber geladen, Thermik eingeschaltet
+    mce = [z for z in mce if not re.search(r"EDAC MC: Ver:|EDAC \S+: (Giving out device|.*registered)|"
+                                           r"Thermal monitoring enabled|Machine check injector|mce: Using \d+ MCE banks",
+                                           z)]
     if mce:
         yield Fund("hoch", "Der Prozessor meldet Hardware-Fehler (MCE)",
                    "Kann auf Überhitzung, defekten RAM oder Spannungsprobleme hindeuten.", beleg="\n".join(mce[-8:]),
@@ -216,8 +221,18 @@ def funk(ktx):
         treiber = Path(f"/sys/class/net/{w}/device/driver").resolve().name
         rc, iw = ktx.lauf("iw", "dev", w, "link")
         info = re.search(r"signal:\s*(-?\d+)", iw)
-        yield Fund("info", f"WLAN {w} ({treiber})" + (f", Signal {info.group(1)} dBm" if info else ", nicht verbunden"),
-                   beleg=iw[:600], bereich="Netzwerk & Bluetooth", kategorie=H)
+        if info:
+            zustand = f", Signal {info.group(1)} dBm"
+        else:   # der Broadcom-Treiber wl meldet über iw nichts – NetworkManager weiß es
+            _, nm = ktx.lauf("nmcli", "-t", "-f", "DEVICE,STATE", "device", "status", env=dict(os.environ, LC_ALL="C"))
+            verbunden = any(z.split(":")[:2] == [w, "connected"] for z in nm.splitlines())
+            zustand = ", verbunden" if verbunden else ", nicht verbunden"
+            if verbunden:
+                _, liste = ktx.lauf("nmcli", "-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list", "ifname", w,
+                                    "--rescan", "no", env=dict(os.environ, LC_ALL="C"))
+                st = next((z.split(":")[1] for z in liste.splitlines() if z.startswith("*:")), "")
+                zustand += f", Signal {st} %" if st else ""
+        yield Fund("info", f"WLAN {w} ({treiber})" + zustand, beleg=iw[:600], bereich="Netzwerk & Bluetooth", kategorie=H)
 
 
 @pruefung("Kamera", H, gruppe="hardware")
@@ -306,6 +321,8 @@ def treiber(ktx):
                "0d": "Funk", "0280": "WLAN"}
     for name, (v, d, k) in ktx.geraet["pci"].items():
         if (Path("/sys/bus/pci/devices") / name / "driver").exists():
+            continue
+        if v == "14e4" and d in ("1570", "1571"):   # FaceTime-Kamera – meldet die Prüfung „Kamera“
             continue
         art = next((t for p, t in sorted(klassen.items(), key=lambda x: -len(x[0])) if k.startswith(p)), None)
         if art:

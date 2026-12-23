@@ -186,13 +186,29 @@ def gleiche_aufgabe(ktx):
                    bereich="Kontor & Apps")
 
 
+def kontor_pakete():
+    """Pakete, die das Kontor selbst anbietet – wer sie dort holt, will sie bewusst zusätzlich."""
+    raus = set()
+    try:
+        with open("/usr/share/nordlicht/kontor/katalog.tsv", encoding="utf-8") as f:
+            for z in f:
+                t = z.rstrip("\n").split("\t")
+                if len(t) > 5 and t[4] == "apt":
+                    raus.update(t[5].split())
+    except OSError:
+        pass
+    return raus
+
+
 @pruefung("Zwei Wege zum selben Ziel", L)
 def nordlicht_doppelt(ktx):
     ids = {(a.get_id() or "").lower(): a for a in sichtbare_apps()}
+    angebot = kontor_pakete()
     for nl_id, (aufgabe, andere) in NORDLICHT_GEGENSTUECKE.items():
         if nl_id not in ids:
             continue
-        doppelt = [a for i, a in ids.items() if i != nl_id and any(x in i for x in andere)]
+        doppelt = [a for i, a in ids.items() if i != nl_id and any(x in i for x in andere)
+                   and paket_von(a) not in angebot]
         if doppelt:
             yield Fund("niedrig", f"{aufgabe}: Nordlicht-Werkzeug und {doppelt[0].get_display_name()} nebeneinander",
                        "Beide sind sichtbar und tun im Kern dasselbe. Was man im einen einstellt, kann das andere "
@@ -346,8 +362,9 @@ def ohne_ziel(ktx):
     for name, exe in starter_ohne_programm(ktx):
         leer.append(f"{name}: {exe}")
     if leer:
-        yield Fund("mittel", f"{len(leer)} App(s) im Launchpad starten ins Leere",
-                   "Sie sind sichtbar, aber das Programm dahinter fehlt – ein Klick tut nichts.",
+        yield Fund("niedrig", f"{len(leer)} Starter ohne Programm",
+                   "Das Programm dahinter fehlt. Launchpad und Dock blenden solche Starter von selbst aus, das "
+                   "Xfce-Menü und manche „Öffnen mit“-Listen zeigen sie aber noch – ein Klick tut dort nichts.",
                    beleg="\n".join(leer[:15]), tipp="Paket neu installieren oder den Starter entfernen.",
                    bereich="Kontor & Apps")
     rc, aus = ktx.lauf("xfconf-query", "-c", "xfce4-keyboard-shortcuts", "-l", "-v")

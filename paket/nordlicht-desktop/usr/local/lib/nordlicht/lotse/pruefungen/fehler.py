@@ -42,6 +42,19 @@ BEKANNT = [
 ]
 
 
+def einheit_protokoll(ktx, einheit):
+    """Die letzten eigenen Zeilen eines Dienstes (erst Sitzung, dann System) – ohne systemds Start/Stopp-Meldungen."""
+    for art in (["--user"], []):
+        _, aus = ktx.lauf("journalctl", *art, "-b", "-u", einheit if "." in einheit else einheit + ".service",
+                          "-n", "40", "-o", "cat", "--no-pager", timeout=10)
+        zeilen = [z for z in aus.splitlines() if z.strip() and not z.startswith(("Starting ", "Started ", "Stopped ",
+                  "Failed to start ", "Stopping ", "-- ")) and "Main process exited" not in z
+                  and "Failed with result" not in z and "Scheduled restart job" not in z]
+        if zeilen:
+            return "\n".join(z[:200] for z in zeilen[-8:])
+    return ""
+
+
 def bekannt(ident, text):
     for prog, muster, erklaerung in BEKANNT:
         if re.search(prog, ident or "", re.I) and re.search(muster, text or "", re.I):
@@ -115,6 +128,10 @@ def protokoll(ktx):
         titel = f"Dienst {einheit} ließ sich nicht starten" if einheit else f"Fehlermeldung von {ident}"
         zahl = (f" ({n}×)" if n > 1 else "")
         beleg = letzt[(ident, norm)]
+        if einheit:   # was der Dienst selbst dazu sagt – meist steht dort der eigentliche Grund
+            eigen = einheit_protokoll(ktx, einheit)
+            if eigen:
+                beleg += "\n\nDer Dienst selbst:\n" + eigen
         if start is not None:
             beleg += (f"\n\n{aktuell[(ident, norm)]}× seit der Anmeldung um {start:%H:%M}, {n}× seit dem Start")
             if not aktuell[(ident, norm)]:

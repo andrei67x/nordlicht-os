@@ -278,6 +278,7 @@ def hell_dunkel(ktx):
 def start_stopp(ktx):
     z = ktx.zufall_fuer("start_stopp")
     kandidaten = [c for c in (["mousepad"], ["thunar"], ["xfce4-terminal", "--disable-server"]) if shutil.which(c[0])]
+    frueh = set()
     if not kandidaten or not os.environ.get("DISPLAY"):
         return
     vorher_rss = {n: rss(n) for n in ("xfwm4", "xfce4-panel", "plank")}
@@ -294,6 +295,7 @@ def start_stopp(ktx):
             if z.random() < 0.3:
                 time.sleep(z.uniform(0.05, 0.5))   # mittendrin wieder zu – noch vor dem Fenster
                 beenden(p)
+                frueh.add(p.pid)
                 continue
             w, _ = warte_neues_fenster(anz, vor, frist=10)
             time.sleep(z.uniform(0.0, 0.6))
@@ -322,9 +324,10 @@ def start_stopp(ktx):
         except OSError:
             continue
         if comm in namen:
-            reste.append(f"{comm} ({pid})")
+            if pid not in frueh:   # mitten im Start abgewürgt zählt nicht als „nach dem Schließen“
+                reste.append(f"{comm} ({pid})")
             try:
-                os.kill(pid, 15)
+                os.kill(pid, 15 if pid not in frueh else 9)
             except OSError:
                 pass
     if reste:

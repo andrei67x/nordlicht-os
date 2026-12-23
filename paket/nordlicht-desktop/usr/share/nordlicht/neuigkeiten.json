@@ -2,6 +2,29 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.3.2",
+   "datum": "Dezember 2026",
+   "titel": "Feinschliff nach dem Lotsen",
+   "einleitung": "Korrekturen aus einem Lotse-Bericht auf dem MacBook Air.",
+   "punkte": [
+    {
+     "icon": "system-file-manager",
+     "titel": "Ordner im Dateimanager",
+     "text": "Ordner öffnen sich wieder in Dateien, auch wenn ein Code-Editor sie für sich beansprucht hat."
+    },
+    {
+     "icon": "network-wireless",
+     "titel": "WLAN-Regeln",
+     "text": "Die Funk-Regeln (regulatory.db) sind jetzt dabei – WLAN hält sich an die erlaubten Kanäle in Deutschland."
+    },
+    {
+     "icon": "nordlicht-lotse",
+     "titel": "Lotse genauer",
+     "text": "Weniger Fehlalarme (Prozessor-Meldung, WLAN mit Broadcom-Treiber, Kamera doppelt) und mehr Details, warum ein Dienst nicht startet."
+    }
+   ]
+  },
+  {
    "version": "0.9.3.1",
    "datum": "Dezember 2026",
    "titel": "Updates im Update-Modus",

@@ -229,6 +229,16 @@ if [[ ! -f "$STATE/einstellungen-091" ]]; then
   done
 fi
 
+# --- Einmalig (0.9.3.2): Ordner wieder im Dateimanager öffnen, wenn ein Code-Editor sie übernommen hat ---
+if [[ ! -f "$STATE/ordner-0932" ]]; then
+  touch "$STATE/ordner-0932"
+  o="$(xdg-mime query default inode/directory 2>/dev/null)"
+  if [[ "$o" =~ (codium|vscode|code-oss|^code\.desktop|sublime|geany|kate|xarchiver|file-roller|engrampa) ]] \
+     && [[ -f /usr/share/applications/thunar.desktop ]]; then
+    xdg-mime default thunar.desktop inode/directory 2>/dev/null
+  fi
+fi
+
 # Apps-Kachel im Dock und „Programme“ in Thunar: prüft sitzung-pruefen (bis es einmal geklappt hat)
 # Fenstermanager höchstens einmal neu starten – und danach nachsehen, dass er läuft
 if (( wm_neu )); then (/usr/local/lib/nordlicht/sitzung-pruefen --wm-neustart >/dev/null 2>&1 &)

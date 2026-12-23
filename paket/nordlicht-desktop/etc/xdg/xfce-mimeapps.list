@@ -1,0 +1,6 @@
+# Nordlicht OS: Vorgaben für die Xfce-Sitzung (gelten, solange du selbst nichts anderes wählst –
+# eigene Wahl steht in ~/.config/mimeapps.list und hat immer Vorrang).
+# Ordner öffnen sich im Dateimanager – auch wenn später ein Code-Editor oder Packer
+# „inode/directory“ für sich beansprucht.
+[Default Applications]
+inode/directory=thunar.desktop
