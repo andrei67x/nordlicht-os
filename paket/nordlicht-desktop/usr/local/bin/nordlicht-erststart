@@ -53,6 +53,8 @@ if [[ ! -f "$STATE/kuerzel-gesetzt" ]]; then
   sc '<Primary>Print'      'nordlicht-foto --bildschirm --bearbeiten'
   sc '<Shift>Print'        'nordlicht-foto --letzter --bearbeiten'
   sc '<Primary><Alt>Delete' 'xfce4-taskmanager'
+  sc 'XF86KbdBrightnessUp'   'nordlicht-tastaturlicht hoch'
+  sc 'XF86KbdBrightnessDown' 'nordlicht-tastaturlicht runter'
   touch "$STATE/kuerzel-gesetzt"
 fi
 

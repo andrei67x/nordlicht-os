@@ -229,6 +229,16 @@ if [[ ! -f "$STATE/einstellungen-091" ]]; then
   done
 fi
 
+# --- Einmalig (0.9.3.2): Tastaturlicht-Tasten (F5/F6) – nur, wo sie noch frei sind ---
+if [[ ! -f "$STATE/tastaturlicht-0932" ]] && [[ -n "$(ls /sys/class/leds/ 2>/dev/null | grep kbd_backlight)" ]]; then
+  touch "$STATE/tastaturlicht-0932"
+  for t in 'XF86KbdBrightnessUp:hoch' 'XF86KbdBrightnessDown:runter'; do
+    k="/commands/custom/${t%%:*}"
+    xfconf-query -c xfce4-keyboard-shortcuts -p "$k" >/dev/null 2>&1 || \
+      xfconf-query -c xfce4-keyboard-shortcuts -p "$k" -n -t string -s "nordlicht-tastaturlicht ${t#*:}" 2>/dev/null
+  done
+fi
+
 # --- Einmalig (0.9.3.2): Dock über dock-starten (gibt vorher die Anzeige an systemd weiter) ---
 if [[ ! -f "$STATE/dock-0932" ]]; then
   touch "$STATE/dock-0932"

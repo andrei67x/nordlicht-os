@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# nordlicht-tastaturlicht – Tastaturbeleuchtung der Macs heller/dunkler (Tasten F5/F6).
+#
+#   nordlicht-tastaturlicht hoch | runter     eine Stufe (zehn Stufen von aus bis voll)
+#   nordlicht-tastaturlicht an | aus          voll bzw. aus
+#   nordlicht-tastaturlicht status            aktueller Wert und Maximum
+#
+# Hintergrund (0.9.3.2): Auf dem MacBook Air kamen F5/F6 als „Tastaturlicht -/+“ sauber beim Kernel
+# an, aber niemand in der Sitzung reagierte darauf – xfce4-power-manager griff die Tasten nicht.
+# Darum hängen sie jetzt als Tastenkürzel hier dran. Gestellt wird über upower (darf jede aktive
+# Sitzung, kein Passwort); geht das nicht, über systemd-logind direkt am Licht.
+set -u
+
+UP=(org.freedesktop.UPower /org/freedesktop/UPower/KbdBacklight org.freedesktop.UPower.KbdBacklight)
+
+upower_lies() {   # $1 = GetBrightness | GetMaxBrightness → Zahl oder leer
+  busctl --system call "${UP[@]}" "$1" 2>/dev/null | awk '{print $2}'
+}
+led() { ls -d /sys/class/leds/*kbd_backlight* 2>/dev/null | head -n1; }
+
+jetzt="$(upower_lies GetBrightness)"
+max="$(upower_lies GetMaxBrightness)"
+weg=upower
+if [[ -z "$jetzt" || -z "$max" || "$max" -le 0 ]]; then
+  l="$(led)"
+  [[ -n "$l" ]] || { echo "Keine Tastaturbeleuchtung gefunden." >&2; exit 1; }
+  jetzt="$(cat "$l/brightness")"; max="$(cat "$l/max_brightness")"; weg=logind
+fi
+
+stufe=$(( (max + 9) / 10 ))
+case "${1:-status}" in
+  hoch|+)   neu=$(( jetzt + stufe )) ;;
+  runter|-) neu=$(( jetzt - stufe )) ;;
+  an)       neu=$max ;;
+  aus)      neu=0 ;;
+  status)   echo "$jetzt von $max ($weg)"; exit 0 ;;
+  *)        sed -n '2,7p' "$0"; exit 2 ;;
+esac
+(( neu < 0 )) && neu=0
+(( neu > max )) && neu=$max
+# knapp über aus wieder auf aus – sonst bleibt beim Runterdrücken ein kaum sichtbares Glimmen
+(( neu > 0 && neu < stufe / 2 )) && neu=0
+
+if [[ "$weg" == upower ]]; then
+  busctl --system call "${UP[@]}" SetBrightness i "$neu" >/dev/null 2>&1 || weg=logind
+fi
+if [[ "$weg" == logind ]]; then
+  l="$(led)"
+  busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session \
+    SetBrightness ssu leds "$(basename "$l")" "$neu" >/dev/null 2>&1 \
+    || { echo "Tastaturlicht ließ sich nicht stellen." >&2; exit 1; }
+fi
+
+# Kurze Anzeige mit Balken (ersetzt die vorige, statt sich zu stapeln)
+if command -v notify-send >/dev/null && [[ -n "${DISPLAY:-}" ]]; then
+  pz=$(( neu * 100 / max ))
+  notify-send -a "Tastaturlicht" -i keyboard-brightness -t 1200 -h "int:value:$pz" \
+    -h string:x-canonical-private-synchronous:nordlicht-tastaturlicht \
+    -h string:x-dunst-stack-tag:nordlicht-tastaturlicht \
+    "Tastaturlicht" "$( (( pz == 0 )) && echo aus || echo "$pz %")" 2>/dev/null &
+fi
+exit 0
