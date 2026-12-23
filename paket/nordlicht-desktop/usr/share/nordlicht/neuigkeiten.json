@@ -8,6 +8,11 @@
    "einleitung": "Korrekturen aus einem Lotse-Bericht auf dem MacBook Air.",
    "punkte": [
     {
+     "icon": "plank",
+     "titel": "Dock-Punkte von Anfang an",
+     "text": "Die Punkte unter laufenden Apps und die Dateidialoge funktionieren gleich nach dem Anmelden – nicht erst nach einer Minute."
+    },
+    {
      "icon": "system-file-manager",
      "titel": "Ordner im Dateimanager",
      "text": "Ordner öffnen sich wieder in Dateien, auch wenn ein Code-Editor sie für sich beansprucht hat."

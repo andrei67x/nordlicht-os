@@ -190,7 +190,7 @@ find "$STAGE" -type f -exec chmod 0644 {} +
 chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* "$STAGE"/etc/kernel/*/zz-nordlicht-boot "$STAGE"/etc/initramfs/post-update.d/zz-nordlicht-boot \
   "$STAGE"/usr/local/lib/nordlicht/gsk-renderer "$STAGE"/usr/local/lib/nordlicht/design/*.py \
   "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py \
-  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart "$STAGE"/usr/local/lib/nordlicht/sitzung-pruefen "$STAGE"/usr/local/lib/nordlicht/claude-starter "$STAGE"/usr/local/lib/nordlicht/originale-verknuepfen "$STAGE"/usr/local/lib/nordlicht/update-bildschirm \
+  "$STAGE"/etc/NetworkManager/dispatcher.d/50-nordlicht-heimnetz "$STAGE"/usr/local/lib/nordlicht/panel-neustart "$STAGE"/usr/local/lib/nordlicht/sitzung-pruefen "$STAGE"/usr/local/lib/nordlicht/claude-starter "$STAGE"/usr/local/lib/nordlicht/originale-verknuepfen "$STAGE"/usr/local/lib/nordlicht/update-bildschirm "$STAGE"/usr/local/lib/nordlicht/umgebung-weitergeben "$STAGE"/usr/local/lib/nordlicht/dock-starten \
   "$STAGE"/usr/share/initramfs-tools/hooks/* "$STAGE"/usr/share/initramfs-tools/scripts/init-premount/*
 
 # Lizenzhinweise

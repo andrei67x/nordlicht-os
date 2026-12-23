@@ -141,8 +141,8 @@ def protokoll(ktx):
                 continue
         if einheit == "bamfdaemon":
             yield Fund("niedrig", titel + zahl, "BAMF ordnet Fenster ihren Apps zu – das Dock braucht ihn für die "
-                       "Punkte unter laufenden Apps. Er startet nicht, wenn die Sitzungs-Umgebung (DISPLAY) beim "
-                       "Hintergrund-Dienst fehlt.", beleg=beleg,
+                       "Punkte unter laufenden Apps. Er startet nicht, wenn die Anzeige (DISPLAY, XAUTHORITY) beim "
+                       "Hintergrund-Dienst nicht stimmt – „Der Dienst selbst“ unten zeigt den Grund.", beleg=beleg,
                        tipp="systemctl --user status bamfdaemon", bereich="Menüleiste & Dock", kategorie="fehler")
             continue
         yield Fund("mittel" if ist_nl else "niedrig", titel + zahl,

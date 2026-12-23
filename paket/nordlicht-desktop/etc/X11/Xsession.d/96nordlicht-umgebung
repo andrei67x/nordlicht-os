@@ -1,0 +1,5 @@
+# Nordlicht OS: Anzeige der Sitzung an systemd --user weitergeben, bevor Dock und Apps starten
+# (nach 95dbus_update-activation-env; siehe /usr/local/lib/nordlicht/umgebung-weitergeben).
+if [ -x /usr/local/lib/nordlicht/umgebung-weitergeben ]; then
+  /usr/local/lib/nordlicht/umgebung-weitergeben || true
+fi

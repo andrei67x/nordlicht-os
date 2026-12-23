@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=Plank Dock
-Exec=plank
+Exec=/usr/local/lib/nordlicht/dock-starten
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true

@@ -229,6 +229,13 @@ if [[ ! -f "$STATE/einstellungen-091" ]]; then
   done
 fi
 
+# --- Einmalig (0.9.3.2): Dock über dock-starten (gibt vorher die Anzeige an systemd weiter) ---
+if [[ ! -f "$STATE/dock-0932" ]]; then
+  touch "$STATE/dock-0932"
+  a="$HOME/.config/autostart/plank.desktop"
+  [[ -f "$a" ]] && grep -qx 'Exec=plank' "$a" && sed -i 's|^Exec=plank$|Exec=/usr/local/lib/nordlicht/dock-starten|' "$a"
+fi
+
 # --- Einmalig (0.9.3.2): Ordner wieder im Dateimanager öffnen, wenn ein Code-Editor sie übernommen hat ---
 if [[ ! -f "$STATE/ordner-0932" ]]; then
   touch "$STATE/ordner-0932"

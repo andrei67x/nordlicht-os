@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# dock-starten – erst die Sitzungs-Umgebung an systemd weitergeben, dann Plank starten.
+# Plank weckt beim Start bamfdaemon (Punkte unter laufenden Apps); kennt systemd die Anzeige
+# noch nicht, scheitert bamfdaemon sechsmal hintereinander und bleibt aus (0.9.3.2).
+/usr/local/lib/nordlicht/umgebung-weitergeben
+exec plank "$@"

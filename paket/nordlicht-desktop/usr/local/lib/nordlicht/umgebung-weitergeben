@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# umgebung-weitergeben – Anzeige der laufenden Sitzung an systemd --user und D-Bus weitergeben.
+#
+# Hilfsdienste, die per D-Bus gestartet werden (bamfdaemon fürs Dock, xdg-desktop-portal-gtk für
+# Dateidialoge), laufen unter systemd --user und kennen nur dessen Umgebung. Stimmen DISPLAY oder
+# XAUTHORITY dort nicht, brechen sie mit „Authorization required … cannot open display“ ab – das Dock
+# zeigt dann keine Punkte unter laufenden Apps (Lotse-Bericht MacBook Air, 0.9.3.2).
+#
+# Läuft beim Anmelden (Xsession.d, vor der Sitzung), vor dem Dock (dock-starten) und in erststart.
+[[ -n "${DISPLAY:-}" ]] || exit 0
+
+# Ohne XAUTHORITY nimmt X die Datei im Home – dann auch die Dienste dorthin schicken
+if [[ -z "${XAUTHORITY:-}" && -f "$HOME/.Xauthority" ]]; then
+  export XAUTHORITY="$HOME/.Xauthority"
+fi
+
+namen=()
+for v in DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP XDG_SESSION_ID \
+         XDG_RUNTIME_DIR XDG_DATA_DIRS XDG_CONFIG_DIRS; do
+  # nur gesetzte – eine fehlende lässt dbus-update-activation-environment sonst ganz abbrechen
+  [[ -n "${!v:-}" ]] && namen+=("$v")
+done
+dbus-update-activation-environment --systemd "${namen[@]}" >/dev/null 2>&1 \
+  || systemctl --user import-environment "${namen[@]}" >/dev/null 2>&1
+# Eine veraltete Angabe aus einer früheren Sitzung nicht stehen lassen
+[[ -z "${XAUTHORITY:-}" ]] && systemctl --user unset-environment XAUTHORITY >/dev/null 2>&1
+
+# Was eben mit der falschen Umgebung gescheitert ist, darf es gleich noch einmal versuchen
+systemctl --user reset-failed bamfdaemon.service xdg-desktop-portal-gtk.service xdg-desktop-portal.service \
+  xfce4-notifyd.service >/dev/null 2>&1
+exit 0
