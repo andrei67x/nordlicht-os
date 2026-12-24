@@ -5,7 +5,7 @@
 #   2. Absichern      (Passwort & Bildschirmsperre)
 #   3. WLAN-Firmware  (nur auf Macs mit T2-Chip)
 #   4. Dein Look      (Kai oder Seezeichen, hell/dunkel/automatisch – wirkt sofort)
-#   5. Apps an Bord   (Kontor)
+#   5. Apps an Bord   (Kacheln aus appauswahl.py)
 #   6. Fertig         (alles Weitere steckt in den Einstellungen)
 #
 # Erledigte Schritte zeigen ein Häkchen; das Fenster bleibt offen, während eine Aktion läuft,
@@ -94,7 +94,7 @@ class Willkommen(nlui.Fenster):
         if self.t2:
             self.schritte.append(("firmware", "WLAN & Bluetooth", "Schritt {n} von {g} · Mac mit T2-Chip", self.s_firmware))
         self.schritte.append(("look", "Dein Look", "Schritt {n} von {g} · jederzeit änderbar", self.s_look))
-        self.schritte.append(("apps", "Apps an Bord", "Schritt {n} von {g} · Kontor", self.s_apps))
+        self.schritte.append(("apps", "Apps an Bord", "Schritt {n} von {g} · antippen, dann „Holen“", self.s_apps))
         self.schritte.append(("fertig", "Klar zum Ablegen ⚓", "Das war's – schön, dass du da bist.", self.s_fertig))
         self.seiten = {}
         for sid, *_rest in self.schritte:
@@ -266,11 +266,35 @@ class Willkommen(nlui.Fenster):
         nlui.hintergrund(lambda: subprocess.run(cmd, capture_output=True, text=True, timeout=120), fertig)
 
     def s_apps(self, box):
-        self.einleitung(box, "nordlicht-kontor",
-                  "Im Kontor holst du dir Apps an Bord: über 50 geprüfte Open-Source-Apps – Browser, Office, "
-                  "Bildbearbeitung, Entwicklung – und auf Wunsch Claude.")
-        self.aktion(box, "Kontor öffnen", "Apps auswählen und mit einem Klick installieren", "Öffnen",
-                    lambda: self.starte("nordlicht-kontor"))
+        # 0.9.4: Apps direkt hier holen – dieselben Kacheln wie in Einstellungen → Apps (appauswahl.py)
+        sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+        import appauswahl
+        stapel = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vhomogeneous=False)
+        wahl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        knopf = nlui.klassen(Gtk.Button(label="Holen", sensitive=False), "suggested-action")
+        aa = appauswahl.AppAuswahl(hoehe=150, bei_aenderung=lambda an, _w: knopf.set_sensitive(bool(an)))
+        wahl.pack_start(aa, True, True, 0)
+        unten = Gtk.Box(spacing=8)
+        if not appauswahl.speichert():
+            unten.pack_start(nlui.label("⚠️ Ohne Persistenz sind neue Apps nach dem Neustart wieder weg.",
+                                        "nl-zeile-text"), True, True, 0)
+        unten.pack_end(knopf, False, False, 0)
+        wahl.pack_start(unten, False, False, 0)
+        stapel.add_named(wahl, "wahl")
+        lauf = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=40)
+        inst = appauswahl.Installation()
+        lauf.pack_start(inst, False, False, 0)
+        nochmal = Gtk.Button(label="Weitere Apps holen", halign=Gtk.Align.END)
+        nochmal.set_no_show_all(True)
+        nochmal.connect("clicked", lambda *_: self.neu_bauen("apps", self.s_apps))
+        lauf.pack_start(nochmal, False, False, 0)
+        stapel.add_named(lauf, "lauf")
+
+        def holen(*_):
+            stapel.set_visible_child_name("lauf")
+            inst.starten(aa.auswahl(), [], lambda _ok, _t: nochmal.show())
+        knopf.connect("clicked", holen)
+        box.pack_start(stapel, True, True, 0)
 
     def s_fertig(self, box):
         self.einleitung(box, "nordlicht",

@@ -4,3 +4,10 @@
 # „inode/directory“ für sich beansprucht.
 [Default Applications]
 inode/directory=thunar.desktop
+# 0.9.4: Textdateien öffnen sich im schlichten Editor „Text“ (Mousepad ist nicht mehr dabei)
+text/plain=nordlicht-text.desktop
+text/markdown=nordlicht-text.desktop
+text/x-log=nordlicht-text.desktop
+application/x-shellscript=nordlicht-text.desktop
+text/x-python3=nordlicht-text.desktop
+application/json=nordlicht-text.desktop

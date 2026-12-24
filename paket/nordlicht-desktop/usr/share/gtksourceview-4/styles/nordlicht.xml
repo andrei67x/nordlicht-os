@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nordlicht: nur Syntaxfarben – Hintergrund, Schrift und Auswahl kommen vom GTK-Look (hell und dunkel) -->
+<style-scheme id="nordlicht" name="Nordlicht" version="1.0">
+  <author>Nordlicht OS</author>
+  <description>Farben für Code, sonst wie der Look</description>
+  <color name="grau" value="#8a93a6"/>
+  <color name="gruen" value="#2f9e62"/>
+  <color name="lila" value="#8b6ff0"/>
+  <color name="orange" value="#d9822b"/>
+  <color name="blau" value="#2f8fd0"/>
+  <color name="rosa" value="#c2509b"/>
+  <color name="gelb" value="#f5c542"/>
+  <style name="def:comment" foreground="grau" italic="true"/>
+  <style name="def:shebang" foreground="grau" bold="true"/>
+  <style name="def:doc-comment-element" foreground="grau" bold="true"/>
+  <style name="def:string" foreground="gruen"/>
+  <style name="def:special-char" foreground="orange"/>
+  <style name="def:keyword" foreground="lila" bold="true"/>
+  <style name="def:builtin" foreground="lila"/>
+  <style name="def:type" foreground="blau" bold="true"/>
+  <style name="def:function" foreground="blau"/>
+  <style name="def:number" foreground="orange"/>
+  <style name="def:floating-point" foreground="orange"/>
+  <style name="def:decimal" foreground="orange"/>
+  <style name="def:base-n-integer" foreground="orange"/>
+  <style name="def:boolean" foreground="orange"/>
+  <style name="def:constant" foreground="orange"/>
+  <style name="def:identifier" foreground="blau"/>
+  <style name="def:preprocessor" foreground="rosa"/>
+  <style name="def:statement" foreground="lila" bold="true"/>
+  <style name="def:heading" foreground="blau" bold="true"/>
+  <style name="def:emphasis" italic="true"/>
+  <style name="def:strong-emphasis" bold="true"/>
+  <style name="def:link-destination" foreground="blau" underline="single"/>
+  <style name="def:error" underline="error" underline-color="#e01b24"/>
+  <style name="bracket-match" bold="true" background="#8a93a644"/>
+  <style name="search-match" foreground="#000000" background="gelb"/>
+  <style name="line-numbers" foreground="grau"/>
+</style-scheme>

@@ -14,7 +14,7 @@ for d in "${wege[@]}" /usr/bin /opt/Claude /usr/lib/claude-desktop; do
   if [[ -x "$k" && "$(readlink -f "$k")" != "$selbst" ]]; then echt="$k"; break; fi
 done
 if [[ -z "$echt" ]]; then
-  echo "Claude Desktop ist nicht installiert – im Kontor unter „KI“ installieren." >&2
+  echo "Claude Desktop ist nicht installiert – unter Einstellungen → Apps holen installieren." >&2
   exit 127
 fi
 for a in "$@"; do

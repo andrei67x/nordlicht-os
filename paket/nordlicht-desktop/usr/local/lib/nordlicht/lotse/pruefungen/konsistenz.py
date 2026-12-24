@@ -1,4 +1,5 @@
 """Konsistenz – passt alles zum aktiven Look und zueinander (Themes, Modus, Dock, Starter, Kürzel)."""
+import os
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -27,8 +28,10 @@ def look(ktx):
         "GTK-Theme (Fenster)": (ktx.xfconf("xsettings", "/Net/ThemeName"), L.get("GTK_THEME")),
         "Fensterrahmen (xfwm4)": (ktx.xfconf("xfwm4", "/general/theme"), L.get("WM_THEME")),
         "Symbole": (ktx.xfconf("xsettings", "/Net/IconThemeName"), L.get("ICON_THEME")),
+        # ab 0.9.4 folgen die Banner (nordlicht-mitteilungen) dem GTK-Theme von selbst
         "Mitteilungen": (ktx.xfconf("xfce4-notifyd", "/theme"),
-                         L.get("GTK_THEME") if theme_da(L.get("GTK_THEME"), "xfce-notify-4.0") else None),
+                         L.get("GTK_THEME") if theme_da(L.get("GTK_THEME"), "xfce-notify-4.0")
+                         and not os.path.exists("/usr/local/bin/nordlicht-mitteilungen") else None),
         "Fensterknöpfe": (ktx.xfconf("xfwm4", "/general/button_layout"), L.get("FENSTERKNOEPFE")),
         "Menüleiste/Popups (dark-mode)": (ktx.xfconf("xfce4-panel", "/panels/dark-mode"),
                                           "true" if soll_dunkel else "false"),

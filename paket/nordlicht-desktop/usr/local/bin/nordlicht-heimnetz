@@ -48,7 +48,7 @@ class Heimnetz(nlui.Fenster):
             text = f"Freigegeben werden nur {' und '.join(a)} – und nur für Geräte in diesem einen Netz."
         else:
             text = ("Im Moment ist keine App installiert, die das braucht (LocalSend, Syncthing). "
-                    "Die Markierung wirkt erst, wenn du eine davon im Kontor holst.")
+                    "Die Markierung wirkt erst, wenn du eine davon unter „Apps holen“ installierst.")
         self.inhalt.pack_start(nlui.hinweis("Was bedeutet „Zuhause“?", text), False, False, 8)
         self.knopf("Fertig", self.close, haupt=True)
         self.fuellen()
@@ -60,7 +60,7 @@ class Heimnetz(nlui.Fenster):
         if not n:
             self.liste.add(nlui.zeile("network-offline", "Kein Netz verbunden", "Erst mit einem WLAN verbinden."))
         for uuid, name, art, zuhause in n:
-            schalter = Gtk.Switch(active=zuhause)
+            schalter = Gtk.Switch(active=zuhause, valign=Gtk.Align.CENTER)
             schalter.connect("state-set", self.umschalten, uuid, name)
             self.liste.add(nlui.zeile("user-home" if zuhause else "network-wireless", name,
                                       f"{art} · {'Zuhause – Geräte hier dürfen verbinden' if zuhause else 'fremdes Netz – alles zu'}",

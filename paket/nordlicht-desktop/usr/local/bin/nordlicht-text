@@ -1,0 +1,323 @@
+#!/usr/bin/python3 -I
+# nordlicht-text – schlichter Texteditor: ein Fenster, eine Datei (0.9.4, ersetzt Mousepad).
+#
+# Öffnet .txt-, Konfigurations- und Code-Dateien. Wie TextEdit beim Mac: keine Menüleiste, nur
+# Öffnen · Speichern · Suchen. Rückgängig mit Strg+Z, Farben für Code-Dateien, warnt vor ungespeicherten
+# Änderungen. Für eigene Notizen gibt es die App „Notizen“.
+#
+#   nordlicht-text [DATEI …]   jede Datei bekommt ein eigenes Fenster
+import locale
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+import nlui  # noqa: E402
+from nlui import Gdk, GLib, Gtk, Pango  # noqa: E402
+
+import gi  # noqa: E402
+from gi.repository import Gio, GObject  # noqa: E402
+
+try:
+    gi.require_version("GtkSource", "4")
+    from gi.repository import GtkSource  # noqa: E402
+except (ValueError, ImportError):
+    GtkSource = None
+
+FLIESSTEXT = {".txt", ".md", ".markdown", ".text", ""}
+CSS = b"""
+.nl-text-leiste { padding: 6px 10px; }
+.nl-text-feld text { background-color: transparent; }
+.nl-text-status { opacity: 0.6; font-size: 9pt; padding: 2px 12px 4px 12px; }
+"""
+FENSTER = []
+
+
+def lesen(pfad):
+    roh = pfad.read_bytes()
+    for kod in ("utf-8", "latin-1"):
+        try:
+            return roh.decode(kod), kod
+        except UnicodeDecodeError:
+            continue
+    return roh.decode("utf-8", "replace"), "utf-8"
+
+
+class Text(Gtk.Window):
+    def __init__(self, pfad=None):
+        super().__init__()
+        nlui.stil()
+        self.set_icon_name("nordlicht-text")
+        self.set_default_size(820, 620)
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.pfad = None
+        self.kodierung = "utf-8"
+        self.geaendert = False
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.add(box)
+        leiste = nlui.klassen(Gtk.Box(spacing=6), "nl-text-leiste")
+        for icon, tipp, fn in (("document-open-symbolic", "Öffnen (Strg+O)", self.oeffnen_dialog),
+                               ("document-save-symbolic", "Speichern (Strg+S)", self.speichern),
+                               ("document-save-as-symbolic", "Speichern unter … (Strg+Umschalt+S)", self.speichern_unter)):
+            b = Gtk.Button.new_from_icon_name(icon, Gtk.IconSize.BUTTON)
+            b.set_tooltip_text(tipp)
+            b.connect("clicked", lambda *_x, f=fn: f())
+            leiste.pack_start(b, False, False, 0)
+        self.umbruch = Gtk.ToggleButton()
+        self.umbruch.add(Gtk.Image.new_from_icon_name("format-justify-left-symbolic", Gtk.IconSize.BUTTON))
+        self.umbruch.set_tooltip_text("Lange Zeilen umbrechen")
+        self.umbruch.set_active(True)
+        self.umbruch.connect("toggled", lambda b: self.feld.set_wrap_mode(
+            Gtk.WrapMode.WORD_CHAR if b.get_active() else Gtk.WrapMode.NONE))
+        leiste.pack_end(self.umbruch, False, False, 0)
+        such = Gtk.ToggleButton()
+        such.add(Gtk.Image.new_from_icon_name("edit-find-symbolic", Gtk.IconSize.BUTTON))
+        such.set_tooltip_text("Suchen (Strg+F)")
+        leiste.pack_end(such, False, False, 0)
+        box.pack_start(leiste, False, False, 0)
+
+        # Suchleiste
+        self.suchleiste = Gtk.SearchBar(show_close_button=True)
+        sbox = Gtk.Box(spacing=6)
+        self.such_eingabe = Gtk.SearchEntry(placeholder_text="Suchen", width_chars=28)
+        self.such_eingabe.connect("search-changed", self._suchen)
+        self.such_eingabe.connect("activate", lambda *_: self._weiter(1))
+        sbox.pack_start(self.such_eingabe, False, False, 0)
+        for icon, r in (("go-up-symbolic", -1), ("go-down-symbolic", 1)):
+            b = Gtk.Button.new_from_icon_name(icon, Gtk.IconSize.BUTTON)
+            b.connect("clicked", lambda *_x, r=r: self._weiter(r))
+            sbox.pack_start(b, False, False, 0)
+        self.treffer_lab = nlui.label("", "nl-klein", umbruch=False)
+        sbox.pack_start(self.treffer_lab, False, False, 6)
+        self.suchleiste.add(sbox)
+        self.suchleiste.connect_entry(self.such_eingabe)
+        such.bind_property("active", self.suchleiste, "search-mode-enabled",
+                           GObject.BindingFlags.BIDIRECTIONAL)
+        box.pack_start(self.suchleiste, False, False, 0)
+
+        if GtkSource:
+            self.puffer = GtkSource.Buffer()
+            schema = GtkSource.StyleSchemeManager.get_default().get_scheme("nordlicht")
+            if schema:
+                self.puffer.set_style_scheme(schema)
+            self.feld = GtkSource.View(buffer=self.puffer, auto_indent=True, tab_width=4,
+                                       highlight_current_line=False)
+            self.such_einst = GtkSource.SearchSettings(wrap_around=True)
+            self.such_ctx = GtkSource.SearchContext(buffer=self.puffer, settings=self.such_einst)
+        else:
+            self.puffer = Gtk.TextBuffer()
+            self.feld = Gtk.TextView(buffer=self.puffer)
+            self.such_ctx = None
+        nlui.klassen(self.feld, "nl-text-feld")
+        self.feld.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.feld.set_left_margin(16)
+        self.feld.set_right_margin(16)
+        self.feld.set_top_margin(10)
+        self.feld.set_bottom_margin(30)
+        self.puffer.connect("modified-changed", lambda *_: self._titel())
+        self.puffer.connect("changed", lambda *_: self._status())
+        self.puffer.connect("mark-set", lambda *_: self._status())
+        sw = Gtk.ScrolledWindow()
+        sw.add(self.feld)
+        box.pack_start(sw, True, True, 0)
+        self.status = nlui.label("", "nl-text-status", umbruch=False)
+        box.pack_start(self.status, False, False, 0)
+
+        self.connect("key-press-event", self._taste)
+        self.connect("delete-event", self._zu)
+        if pfad:
+            self.laden(Path(pfad))
+        else:
+            self._titel()
+        FENSTER.append(self)
+
+    # ------------------------------------------------------------ Datei
+    def laden(self, pfad):
+        try:
+            text, self.kodierung = lesen(pfad) if pfad.exists() else ("", "utf-8")
+        except OSError as e:
+            self._fehler("Datei lässt sich nicht öffnen", f"{pfad}\n{e.strerror or e}")
+            return
+        self.pfad = pfad.resolve() if pfad.exists() else pfad.absolute()
+        if GtkSource:
+            self.puffer.begin_not_undoable_action()
+        self.puffer.set_text(text)
+        if GtkSource:
+            self.puffer.end_not_undoable_action()
+            sprache = GtkSource.LanguageManager.get_default().guess_language(str(pfad), None)
+            self.puffer.set_language(sprache)
+        self.puffer.set_modified(False)
+        self.puffer.place_cursor(self.puffer.get_start_iter())
+        code = pfad.suffix.lower() not in FLIESSTEXT
+        self.feld.set_monospace(code)
+        if GtkSource:
+            self.feld.set_show_line_numbers(code)
+        self._titel()
+        self._status()
+
+    def _schreiben(self, ziel):
+        text = self.puffer.get_text(self.puffer.get_start_iter(), self.puffer.get_end_iter(), True)
+        try:
+            tmp = ziel.with_name(f".{ziel.name}.nordlicht-text")
+            tmp.write_text(text, encoding=self.kodierung, errors="replace")
+            if ziel.exists():
+                os.chmod(tmp, ziel.stat().st_mode & 0o7777)
+            os.replace(tmp, ziel)
+        except OSError as e:
+            if e.errno in (13, 1):   # keine Rechte – z. B. Systemdatei
+                self._fehler("Keine Berechtigung", f"„{ziel}“ darf nur der Administrator ändern.\n"
+                             "Speichere eine Kopie unter einem anderen Namen oder öffne die Datei im Terminal "
+                             f"mit: sudoedit {ziel}")
+            else:
+                self._fehler("Speichern hat nicht geklappt", f"{ziel}\n{e.strerror or e}")
+            return False
+        self.pfad = ziel
+        self.puffer.set_modified(False)
+        self._titel()
+        return True
+
+    def speichern(self):
+        return self._schreiben(self.pfad) if self.pfad else self.speichern_unter()
+
+    def speichern_unter(self):
+        dlg = Gtk.FileChooserNative.new("Speichern unter", self, Gtk.FileChooserAction.SAVE, "Speichern", "Abbrechen")
+        dlg.set_do_overwrite_confirmation(True)
+        if self.pfad:
+            dlg.set_current_folder(str(self.pfad.parent))
+            dlg.set_current_name(self.pfad.name)
+        else:
+            dlg.set_current_folder(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) or str(Path.home()))
+            dlg.set_current_name("Unbenannt.txt")
+        ok = dlg.run() == Gtk.ResponseType.ACCEPT and self._schreiben(Path(dlg.get_filename()))
+        dlg.destroy()
+        return bool(ok)
+
+    def oeffnen_dialog(self):
+        dlg = Gtk.FileChooserNative.new("Öffnen", self, Gtk.FileChooserAction.OPEN, "Öffnen", "Abbrechen")
+        if self.pfad:
+            dlg.set_current_folder(str(self.pfad.parent))
+        if dlg.run() == Gtk.ResponseType.ACCEPT:
+            ziel = Path(dlg.get_filename())
+            if self.pfad is None and not self.puffer.get_modified() and self.puffer.get_char_count() == 0:
+                self.laden(ziel)                      # leeres Fenster wiederverwenden
+            else:
+                Text(ziel).show_all()
+        dlg.destroy()
+
+    # ------------------------------------------------------------ Anzeige
+    def _titel(self):
+        name = self.pfad.name if self.pfad else "Unbenannt"
+        punkt = " •" if self.puffer.get_modified() else ""
+        self.set_title(f"{name}{punkt} – Text")
+
+    def _status(self):
+        it = self.puffer.get_iter_at_mark(self.puffer.get_insert())
+        ort = str(self.pfad.parent) if self.pfad else "noch nicht gespeichert"
+        self.status.set_text(f"Zeile {it.get_line() + 1}, Spalte {it.get_line_offset() + 1}   ·   {ort}")
+
+    def _fehler(self, titel, text):
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.ERROR,
+                              buttons=Gtk.ButtonsType.OK, text=titel)
+        d.format_secondary_text(text)
+        d.run()
+        d.destroy()
+
+    # ------------------------------------------------------------ Suchen
+    def _suchen(self, *_):
+        if not self.such_ctx:
+            return
+        self.such_einst.set_search_text(self.such_eingabe.get_text() or None)
+        GLib.timeout_add(80, self._treffer_zeigen)
+        self._weiter(1, ab_cursor=True)
+
+    def _treffer_zeigen(self):
+        n = self.such_ctx.get_occurrences_count() if self.such_ctx else -1
+        q = self.such_eingabe.get_text()
+        self.treffer_lab.set_text("" if not q or n < 0 else ("Nichts gefunden" if n == 0 else f"{n} Treffer"))
+        return False
+
+    def _weiter(self, richtung, ab_cursor=False):
+        if not self.such_ctx or not self.such_eingabe.get_text():
+            return
+        anfang, ende = self.puffer.get_selection_bounds() or (None, None)
+        it = self.puffer.get_iter_at_mark(self.puffer.get_insert())
+        if richtung > 0:
+            start = anfang if (ab_cursor and anfang) else (ende or it)
+            ok, a, e, _w = self.such_ctx.forward(start)
+        else:
+            ok, a, e, _w = self.such_ctx.backward(anfang or it)
+        if ok:
+            self.puffer.select_range(a, e)
+            self.feld.scroll_to_iter(a, 0.2, False, 0, 0)
+
+    # ------------------------------------------------------------ Bedienung
+    def _taste(self, _w, ev):
+        strg = bool(ev.state & Gdk.ModifierType.CONTROL_MASK)
+        umsch = bool(ev.state & Gdk.ModifierType.SHIFT_MASK)
+        k = Gdk.keyval_to_lower(ev.keyval)
+        if strg and k == Gdk.KEY_s:
+            self.speichern_unter() if umsch else self.speichern()
+            return True
+        if strg and k == Gdk.KEY_o:
+            self.oeffnen_dialog()
+            return True
+        if strg and k == Gdk.KEY_n:
+            Text().show_all()
+            return True
+        if strg and k == Gdk.KEY_f:
+            self.suchleiste.set_search_mode(True)
+            self.such_eingabe.grab_focus()
+            return True
+        if strg and k in (Gdk.KEY_w, Gdk.KEY_q):
+            self.close()
+            return True
+        if ev.keyval == Gdk.KEY_Escape and self.suchleiste.get_search_mode():
+            self.suchleiste.set_search_mode(False)
+            self.feld.grab_focus()
+            return True
+        return False
+
+    def _zu(self, *_):
+        if self.puffer.get_modified():
+            name = self.pfad.name if self.pfad else "diese Datei"
+            d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
+                                  buttons=Gtk.ButtonsType.NONE, text=f"Änderungen an „{name}“ speichern?")
+            d.format_secondary_text("Sonst gehen sie verloren.")
+            d.add_button("Nicht speichern", Gtk.ResponseType.REJECT)
+            d.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
+            nlui.klassen(d.add_button("Speichern", Gtk.ResponseType.ACCEPT), "suggested-action")
+            d.set_default_response(Gtk.ResponseType.ACCEPT)
+            antwort = d.run()
+            d.destroy()
+            if antwort == Gtk.ResponseType.CANCEL or antwort == Gtk.ResponseType.DELETE_EVENT:
+                return True
+            if antwort == Gtk.ResponseType.ACCEPT and not self.speichern():
+                return True
+        FENSTER.remove(self)
+        if not FENSTER:
+            Gtk.main_quit()
+        return False
+
+
+def main():
+    try:
+        locale.setlocale(locale.LC_ALL, "")
+    except locale.Error:
+        pass
+    GLib.set_prgname("nordlicht-text")
+    pfade = []
+    for a in sys.argv[1:]:
+        if a.startswith("file://"):
+            a = Gio.File.new_for_uri(a).get_path() or a
+        if not a.startswith("-"):
+            pfade.append(a)
+    for p in pfade or [None]:
+        Text(p).show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

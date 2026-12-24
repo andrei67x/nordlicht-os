@@ -44,7 +44,7 @@ class Anzeige(nlui.Fenster):
             radio.set_active(wert == skal)
             self.lb.add(r)
         self.inhalt.pack_start(self.lb, False, False, 0)
-        self.vm = Gtk.Switch(active=vm)
+        self.vm = Gtk.Switch(active=vm, valign=Gtk.Align.CENTER)
         if in_vm():
             weitere = nlui.liste(Gtk.SelectionMode.NONE)
             weitere.add(nlui.zeile("computer", "In der VM der Fenstergröße folgen",

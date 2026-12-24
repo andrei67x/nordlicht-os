@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# dateien-einrichten – Thunar aufgeräumt wie der Finder (0.9.4).
+#
+#  * Werkzeugleiste: ‹ › · Pfad · Symbole/Liste · Suche · Menü – statt Menüleiste (Menü bleibt über ☰ und F10)
+#  * Seitenleiste: Favoriten als Lesezeichen (Programme, Dokumente, Downloads, Bilder, Musik, Videos).
+#    Lesezeichen lassen sich per Ziehen umsortieren, per Rechtsklick umbenennen oder entfernen, und eigene
+#    Ordner kommen dazu, indem man sie in die Leiste zieht.
+#  * „Rechner“ und „Dateisystem“ ausgeblendet (Rechtsklick in der Leiste holt sie zurück)
+#  * leerer englischer „Desktop“-Ordner neben „Schreibtisch“ wird entfernt
+#
+# Lässt eigene Lesezeichen in Ruhe und fügt nur hinzu, was fehlt.
+set -u
+xq() { xfconf-query -c thunar "$@" 2>/dev/null; }
+
+# --- Werkzeugleiste & Ansicht ---
+xq -p /last-menubar-visible -n -t bool -s false
+xq -p /last-toolbar-items -n -t string -s \
+  "back:1,forward:1,location-bar:1,view-as-icons:1,view-as-detailed-list:1,search:1,menu:1,open-parent:0,open-home:0,new-tab:0,new-window:0,toggle-split-view:0,undo:0,redo:0,zoom-out:0,zoom-in:0,zoom-reset:0,view-as-compact-list:0,view-switcher:0,reload:0"
+xq -p /misc-folders-first -n -t bool -s true
+xq -p /last-statusbar-visible -n -t bool -s true
+xq -p /misc-remember-geometry -n -t bool -s true
+
+# --- Seitenleiste: Rechner und Dateisystem ausblenden ---
+xq -p /hidden-bookmarks -n -a -t string -s "computer:///" -t string -s "file:///"
+
+# --- Favoriten als Lesezeichen ---
+bm="$HOME/.config/gtk-3.0/bookmarks"
+mkdir -p "${bm%/*}"
+touch "$bm"
+nutzerordner() {   # xdg-user-dir, notfalls direkt aus user-dirs.dirs
+  local d
+  d="$(xdg-user-dir "$1" 2>/dev/null)" && [[ -n "$d" ]] && { echo "$d"; return; }
+  d="$(sed -n "s/^XDG_$1_DIR=\"\(.*\)\"/\1/p" "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs" 2>/dev/null)"
+  [[ -n "$d" ]] && echo "${d/\$HOME/$HOME}"
+}
+uri() { python3 -c 'import sys, pathlib; print(pathlib.Path(sys.argv[1]).as_uri())' "$1"; }
+neu=()
+for art in DOCUMENTS DOWNLOAD PICTURES MUSIC VIDEOS; do
+  d="$(nutzerordner "$art")"
+  [[ -n "$d" && -d "$d" && "$d" != "$HOME" ]] || continue
+  u="$(uri "$d")"
+  grep -q "^$u\( \|$\)" "$bm" || neu+=("$u")
+done
+if (( ${#neu[@]} )); then
+  # „Programme“ (falls da) bleibt oben, danach die neuen Favoriten, dann alles Eigene
+  {
+    grep '/.local/share/nordlicht/Programme' "$bm"
+    printf '%s\n' "${neu[@]}"
+    grep -v '/.local/share/nordlicht/Programme' "$bm"
+    true   # grep ohne Treffer ist kein Fehler
+  } > "$bm.neu" && mv "$bm.neu" "$bm"
+fi
+
+# --- „Desktop“ und „Schreibtisch“ doppelt? Den leeren englischen Ordner entfernen ---
+schreibtisch="$(nutzerordner DESKTOP)"
+if [[ -n "$schreibtisch" && "$schreibtisch" != "$HOME/Desktop" && -d "$HOME/Desktop" && ! -L "$HOME/Desktop" ]]; then
+  rmdir "$HOME/Desktop" 2>/dev/null || true   # nur wenn leer
+fi
+exit 0

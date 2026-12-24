@@ -1,9 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Kontor
-GenericName=Apps installieren
-Comment=Open-Source-Apps (und Claude) an Bord holen
+Name=Apps holen
+Comment=Seit Nordlicht 0.9.4 unter Einstellungen → System → Apps holen
 Exec=/usr/local/bin/nordlicht-kontor
 Icon=nordlicht-kontor
+NoDisplay=true
 Categories=System;Settings;PackageManager;
-StartupWMClass=NordlichtKontor

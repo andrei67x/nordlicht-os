@@ -1,0 +1,6 @@
+# Nordlicht 0.9.4: Mitteilungen kommen vom eigenen Dienst. /usr/local/share steht in XDG_DATA_DIRS vor
+# /usr/share und gewinnt deshalb gegen den Eintrag von xfce4-notifyd. Stürzt der Dienst ab, startet ihn
+# die nächste Mitteilung von selbst wieder.
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/usr/local/bin/nordlicht-mitteilungen

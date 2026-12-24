@@ -2,6 +2,49 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.4",
+   "datum": "Dezember 2026",
+   "titel": "Alltag",
+   "einleitung": "Weniger halbgar, mehr Alltag: aufgeräumtes Dock, eigene Notizen und Mitteilungen, Apps holen ohne Kontor.",
+   "punkte": [
+    {
+     "icon": "plank",
+     "titel": "Dock bleibt stehen",
+     "text": "Fenster schieben das Dock nicht mehr weg – maximierte Fenster enden darüber. Nur im Vollbild verschwindet es, und die Maus am unteren Rand holt es zurück."
+    },
+    {
+     "icon": "preferences-system-notifications",
+     "titel": "Mitteilungszentrum",
+     "text": "Eigene Banner im Nordlicht-Design, höchstens drei gleichzeitig. Die Glocke oben rechts zeigt alle Mitteilungen, mit Nicht stören."
+    },
+    {
+     "icon": "nordlicht-notizen",
+     "titel": "Notizen & Text",
+     "text": "Notizen wie beim Mac – speichern sich von selbst in ~/Notizen. Textdateien öffnen sich im schlichten Editor „Text“. Mousepad ist raus."
+    },
+    {
+     "icon": "nordlicht-kontor",
+     "titel": "Apps holen",
+     "text": "Das Kontor ist in Einstellungen, Willkommen und Einrichtung aufgegangen: Kacheln antippen, holen oder entfernen – mit Fortschritt statt Terminal."
+    },
+    {
+     "icon": "system-file-manager",
+     "titel": "Dateien wie im Finder",
+     "text": "Favoriten in der Seitenleiste lassen sich verschieben und entfernen, oben eine schlanke Leiste statt Menüs."
+    },
+    {
+     "icon": "view-app-grid",
+     "titel": "Launchpad nur mit Apps",
+     "text": "Einstellungen und Systemwerkzeuge stehen jetzt in den Einstellungen – unter ihrem Bereich oder unter „Werkzeuge“."
+    },
+    {
+     "icon": "network-wireless",
+     "titel": "Feinschliff",
+     "text": "WLAN-Symbol passend zum Rest, ein Ordnerknopf weniger in der Kamera, runde Schalter bei den Widgets, neues Startbild, „Auf die Mac-SSD installieren“ verschwindet nach der Installation."
+    }
+   ]
+  },
+  {
    "version": "0.9.3.5",
    "datum": "Dezember 2026",
    "titel": "Lüfter, diesmal richtig",

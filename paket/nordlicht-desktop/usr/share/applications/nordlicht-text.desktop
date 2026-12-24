@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Text
+GenericName=Texteditor
+Comment=Textdateien öffnen und bearbeiten
+Exec=/usr/local/bin/nordlicht-text %F
+Icon=nordlicht-text
+Terminal=false
+StartupWMClass=nordlicht-text
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-log;text/csv;text/x-csrc;text/x-chdr;text/x-python;text/x-python3;text/x-shellscript;application/x-shellscript;text/x-script.python;application/json;application/xml;text/xml;text/x-ini;application/x-desktop;text/x-makefile;text/x-yaml;application/x-yaml;text/x-toml;text/css;text/html;text/javascript;application/javascript;
+Keywords=editor;text;txt;bearbeiten;konfiguration;

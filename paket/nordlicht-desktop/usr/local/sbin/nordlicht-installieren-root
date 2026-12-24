@@ -347,6 +347,11 @@ EOF
 im passwd -l root >/dev/null 2>&1 || true
 # Bildschirmsperre an (auf dem Stick war sie ohne Passwort abgeschaltet)
 rm -f "$ZIEL/etc/skel/.config/autostart/light-locker.desktop"
+# 0.9.4: Auf der SSD gibt es nichts mehr zu installieren – den Starter dort ausblenden
+# (/usr/local/share kommt vor /usr/share und verdeckt den Starter des Pakets)
+mkdir -p "$ZIEL/usr/local/share/applications"
+printf '[Desktop Entry]\nType=Application\nName=Auf die Mac-SSD installieren\nHidden=true\n' \
+  > "$ZIEL/usr/local/share/applications/nordlicht-installieren.desktop"
 mkdir -p "$ZIEL/etc/nordlicht" "$ZIEL/var/lib/nordlicht"
 if (( EINRICHTUNG )); then
   # Ersteinrichtung beim ersten Start: Einrichtungskonto ohne Passwort, das nur den

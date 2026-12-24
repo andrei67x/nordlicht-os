@@ -11,8 +11,8 @@ from pathlib import Path
 
 from kern import Fund, pruefung
 
-from .oberflaeche import (_fenster_pruefen, anzeige, beenden, foto, hauptfenster, nebenfenster, Pixel,
-                          warte_neues_fenster)
+from .oberflaeche import (_fenster_pruefen, anzeige, beenden, foto, hauptfenster, mitteilungsfenster,
+                          nebenfenster, Pixel, warte_neues_fenster)
 
 Z = "zufall"
 SITZUNG = "/usr/local/lib/nordlicht/sitzung-pruefen"
@@ -25,6 +25,17 @@ TABU_EXEC = re.compile(r"conky|plank|xfdesktop|xfce4-panel|nordlicht-widgets|nor
                        r"nordlicht-einrichtung|xfce4-session|xdg-open|\bsh -c\b", re.I)
 TABU_NAME = re.compile(r"abmeld|ausschalt|neustart|neu starten|sperr|lock|log ?out|shut ?down|install|"
                        r"bildschirmfoto|screenshot|aufnahme|ruhezustand|suspend", re.I)
+
+
+def mitteilungsdienst_da():
+    """Hält gerade irgendein Dienst den D-Bus-Namen für Mitteilungen?"""
+    try:
+        r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.DBus", "--object-path", "/",
+                            "--method", "org.freedesktop.DBus.NameHasOwner", "org.freedesktop.Notifications"],
+                           capture_output=True, text=True, timeout=5)
+        return "true" in r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return laeuft("xfce4-notifyd")
 
 
 def _warten(proz, frist=3):
@@ -187,7 +198,8 @@ def zufaellige_apps(ktx):
 @pruefung("Zufall: Fenster schubsen", "ui", gruppe=Z, dauer=120)
 def fenster_schubsen(ktx):
     z = ktx.zufall_fuer("fenster_schubsen")
-    befehl = next((c for c in (["mousepad"], ["xfce4-terminal", "--disable-server"]) if shutil.which(c[0])), None)
+    befehl = next((c for c in (["nordlicht-text"], ["mousepad", "--disable-server"], ["xfce4-terminal", "--disable-server"])
+                   if shutil.which(c[0])), None)
     if not befehl or not os.environ.get("DISPLAY"):
         return
     anz = anzeige()
@@ -264,8 +276,10 @@ def _look_stimmt(ktx):
     ktx.look_daten()
     L, dunkel = ktx.L, ktx.L.get("DUNKEL", "false") == "true"
     soll = {"xsettings /Net/ThemeName": L.get("GTK_THEME"), "xfwm4 /general/theme": L.get("WM_THEME"),
-            "xfce4-notifyd /theme": L.get("GTK_THEME"), "xfwm4 /general/button_layout": L.get("FENSTERKNOEPFE"),
+            "xfwm4 /general/button_layout": L.get("FENSTERKNOEPFE"),
             "xfce4-panel /panels/dark-mode": "true" if dunkel else "false"}
+    if not os.path.exists("/usr/local/bin/nordlicht-mitteilungen"):   # bis 0.9.3: Banner von xfce4-notifyd
+        soll["xfce4-notifyd /theme"] = L.get("GTK_THEME")
     ab = []
     for k, erwartet in soll.items():
         kanal, prop = k.split()
@@ -311,9 +325,9 @@ def hell_dunkel(ktx):
 @pruefung("Zufall: Starten & Schließen im Takt", "zuverlaessigkeit", gruppe=Z, dauer=180)
 def start_stopp(ktx):
     z = ktx.zufall_fuer("start_stopp")
-    # --disable-server: jede Instanz für sich. Sonst übergibt ein neuer Mousepad an die eben abgewürgte
-    # Instanz, die den D-Bus-Namen noch hält, und endet mit Code 1 – ein Rennen im Test, kein Absturz
-    kandidaten = [c for c in (["mousepad", "--disable-server"], ["thunar"], ["xfce4-terminal", "--disable-server"])
+    # Jede Instanz für sich (kein D-Bus-Einzelprozess): sonst übergibt ein neuer Start an die eben
+    # abgewürgte Instanz, die ihren D-Bus-Namen noch hält, und endet mit Code 1 – ein Rennen im Test (0.9.3.4)
+    kandidaten = [c for c in (["nordlicht-text"], ["thunar"], ["xfce4-terminal", "--disable-server"])
                   if shutil.which(c[0])]
     frueh = set()
     if not kandidaten or not os.environ.get("DISPLAY"):
@@ -440,16 +454,16 @@ def mitteilungsflut(ktx):
                            timeout=5, capture_output=True)
             time.sleep(z.uniform(0.0, 0.15))
         time.sleep(1)
-        gleichzeitig = len(anz.finde_klasse("notifyd"))
-        if not laeuft("xfce4-notifyd") and not anz.finde_klasse("notifyd"):
+        gleichzeitig = len(mitteilungsfenster(anz))
+        if not mitteilungsdienst_da() and not mitteilungsfenster(anz):
             yield Fund("mittel", "Mitteilungsdienst stürzt bei vielen Mitteilungen ab",
                        beleg=f"{n} Mitteilungen in kurzer Folge, Startwert {ktx.seed}", kategorie="fehler",
                        bereich="Menüleiste & Dock")
             return
         t0 = time.monotonic()
-        while time.monotonic() - t0 < 25 and anz.finde_klasse("notifyd"):
+        while time.monotonic() - t0 < 25 and mitteilungsfenster(anz):
             time.sleep(0.5)
-        if anz.finde_klasse("notifyd"):
+        if mitteilungsfenster(anz):
             yield Fund("niedrig", "Mitteilungen bleiben nach einer Flut stehen",
                        "Nach 25 s waren noch nicht alle verschwunden (Zeitlimit war 2,5 s).",
                        beleg=f"{n} Mitteilungen", bereich="Menüleiste & Dock")

@@ -13,6 +13,7 @@ import shutil
 import sys
 
 sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+import appsorte  # noqa: E402
 import nlui  # noqa: E402
 import seiten  # noqa: E402
 from nlui import Gdk, Gtk, Pango  # noqa: E402
@@ -47,7 +48,7 @@ BEREICHE = [
     ]),
     ("system", "System", "preferences-system", [
         ("Aktualisieren", "nordlicht-aktualisieren", ["nordlicht-aktualisieren"], "update upgrade"),
-        ("Apps (Kontor)", "nordlicht-kontor", ["nordlicht-kontor"], "installieren programme claude"),
+        ("Apps holen", "nordlicht-apps", ["nordlicht-einstellungen"], "installieren entfernen programme kontor claude store"),
         ("Standard-Apps", "org.xfce.settings.default-applications", ["xfce4-mime-settings"], "browser mail dateitypen pdf bilder musik videos terminal öffnen mit"),
         ("Mitteilungen", "org.xfce.notification", ["xfce4-notifyd-config"], "benachrichtigungen nicht stören"),
         ("Sitzung & Start", "org.xfce.session", ["xfce4-session-settings"], "autostart abmelden beim start apps wiederherstellen"),
@@ -72,7 +73,7 @@ BEREICHE = [
 ]
 
 # Kacheln mit eigener Seite (statt Xfce-Dialog)
-SEITE = {"Tastatur": "tastatur", "Maus & Trackpad": "maus", "Energie": "energie", "Leiste & Dock": "leiste",
+SEITE = {"Apps holen": "programme", "Tastatur": "tastatur", "Maus & Trackpad": "maus", "Energie": "energie", "Leiste & Dock": "leiste",
          "Mitteilungen": "mitteilungen", "Fenster": "fenster", "Schreibtisch": "schreibtisch",
          "Standard-Apps": "apps", "Sitzung & Start": "sitzung", "Barrierefreiheit": "barrierefreiheit",
          "Wechselmedien": "wechselmedien"}
@@ -92,6 +93,33 @@ def da(befehl):
     return shutil.which(befehl[0]) is not None
 
 
+def werkzeuge(bereiche):
+    """Werkzeuge aus dem Launchpad (appsorte), die noch keine Kachel haben – als eigener Bereich.
+    Kachel = (Name, Icon, Befehl, Stichworte); gestartet wird die .desktop-Datei selbst (gio launch)."""
+    from gi.repository import Gio
+    schon = {os.path.basename(e[2][0]) for *_x, ee in bereiche for e in ee}
+    schon |= {os.path.basename(e[2][-1]) for *_x, ee in bereiche for e in ee}   # „xfce4-terminal … sudo X“
+    eigene = {"nordlicht-einstellungen.desktop", "nordlicht-apps.desktop"}
+    liste = []
+    for a in Gio.AppInfo.get_all():
+        if not a.should_show() or not appsorte.ist_werkzeug(a) or a.get_id() in eigene:
+            continue
+        if a.get_id() in appsorte.NUR_LIVE and not LIVE:
+            continue
+        cmd = (a.get_commandline() or "").split()
+        prog = os.path.basename(cmd[0].strip('"')) if cmd else ""
+        if prog in ("pkexec", "env") and len(cmd) > 1:
+            prog = os.path.basename(cmd[-1].strip('"')) if cmd[1].startswith("-") or "=" in cmd[1] else os.path.basename(cmd[1])
+        if not prog or prog in schon or not a.get_filename():
+            continue
+        ic = a.get_icon()
+        name = ic.to_string() if ic else "application-x-executable"
+        liste.append((a.get_display_name(), name, ["gio", "launch", a.get_filename()],
+                      " ".join([(a.get_description() or ""), (a.get_generic_name() or ""),
+                                ";".join(a.get_keywords() or [])]).lower()))
+    return sorted(liste, key=lambda e: e[0].casefold())
+
+
 class Einstellungen(nlui.Fenster):
     def __init__(self, start=None):
         super().__init__("Einstellungen", "preferences-system", "Alles an einem Ort – nach Bereichen sortiert.",
@@ -108,6 +136,10 @@ class Einstellungen(nlui.Fenster):
 
         self.bereiche = [(bid, titel, ic, [e for e in eintraege if da(e[2]) and (len(e) < 5 or LIVE)])
                          for bid, titel, ic, eintraege in BEREICHE]
+        # 0.9.4: Werkzeuge, die nicht mehr im Launchpad stehen und keine eigene Kachel haben
+        weitere = werkzeuge(self.bereiche)
+        if weitere:
+            self.bereiche.insert(len(self.bereiche) - 1, ("werkzeuge", "Werkzeuge", "applications-utilities", weitere))
         self.bereiche = [b for b in self.bereiche if b[3]]
 
         haupt = Gtk.Box(spacing=18)

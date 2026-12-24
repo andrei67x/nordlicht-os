@@ -490,8 +490,10 @@ def seite_leiste(_f):
     except ValueError:
         stark = 130
     regler(g, "Lupe", 110, 200, 5, stark, lambda v: dconf_setze("zoom-percent", int(v)), anzeige=lambda v: f"{int(v)} %")
-    wahl(g, "Ausblenden", [("none", "Nie"), ("window-dodge", "Bei Fenstern"), ("auto-hide", "Immer")],
-         dconf_lies("hide-mode", "window-dodge") if dconf_lies("hide-mode") in ("none", "window-dodge", "auto-hide") else "window-dodge",
+    # „Nur im Vollbild“: Dock bleibt stehen und hält seinen Platz frei; im Vollbild holt es die Maus am
+    # unteren Rand nach vorn (dock-waechter)
+    wahl(g, "Ausblenden", [("none", "Nur im Vollbild"), ("window-dodge", "Bei Fenstern"), ("auto-hide", "Immer")],
+         dconf_lies("hide-mode", "none") if dconf_lies("hide-mode") in ("none", "window-dodge", "auto-hide") else "none",
          lambda v: dconf_setze("hide-mode", v))
     wahl(g, "Position", [("bottom", "Unten"), ("left", "Links"), ("right", "Rechts")], dconf_lies("position", "bottom"),
          lambda v: dconf_setze("position", v))
@@ -583,9 +585,11 @@ def seite_mitteilungen(_f):
         xf_setze(NOTIFY, "/expire-timeout-enabled", "bool", True)
         xf_setze(NOTIFY, "/expire-timeout", "int", int(v))
     regler(g, "Anzeigen für", 3, 20, 1, zeit, dauer, anzeige=lambda v: f"{int(v)} s")
-    schalter(g, "Töne stumm", xf_bool(NOTIFY, "/mute-sounds"), lambda v: xf_setze(NOTIFY, "/mute-sounds", "bool", v))
-    schalter(g, "Verlauf speichern", xf_bool(NOTIFY, "/notification-log"),
-             lambda v: xf_setze(NOTIFY, "/notification-log", "bool", v))
+    schalter(g, "Verlauf im Mitteilungszentrum", xf_bool(NOTIFY, "/notification-log", True),
+             lambda v: xf_setze(NOTIFY, "/notification-log", "bool", v), text="Glocke oben rechts in der Menüleiste")
+    zentrum = Gtk.Button(label="Öffnen")
+    zentrum.connect("clicked", lambda *_: nlui.befehl("nordlicht-mitteilungen", "--zentrum"))
+    zeile(g, "Mitteilungszentrum", zentrum)
     probe = Gtk.Button(label="Probe-Mitteilung")
     probe.connect("clicked", lambda *_: nlui.befehl("notify-send", "-i", "nordlicht", "Moin! 👋",
                                                     "So sehen Mitteilungen jetzt aus."))
@@ -602,7 +606,6 @@ def seite_mitteilungen(_f):
             xf_setze(NOTIFY, "/applications/muted_applications", "string", sorted(m))
         for app in sorted(bekannt, key=str.lower)[:30]:
             schalter(g, app, app not in stumm, lambda v, a=app: umschalten(a, v))
-    s.xfce("Alle Optionen …", "xfce4-notifyd-config")
     return s
 
 # ======================================================================== Fenster ===
@@ -1176,7 +1179,51 @@ def seite_wechselmedien(_f):
     return s
 
 
+def seite_programme(f):
+    """Apps holen und entfernen (0.9.4, löst das Kontor ab) – Kacheln aus appauswahl.py."""
+    import appauswahl
+    s = Seite("nordlicht-apps", "Apps holen", "Geprüfte Open-Source-Apps – auf Wunsch auch Claude. "
+              "Auswählen, dann „Anwenden“.")
+    stapel = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vhomogeneous=False)
+    wahl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    knopf = nlui.klassen(Gtk.Button(label="Anwenden", sensitive=False), "suggested-action")
+
+    def geaendert(an, weg):
+        knopf.set_sensitive(bool(an or weg))
+        knopf.set_label("Holen" if an and not weg else "Entfernen" if weg and not an else "Anwenden")
+    aa = appauswahl.AppAuswahl(verwalten=True, bei_aenderung=geaendert, hoehe=340)
+    wahl.pack_start(aa, True, True, 0)
+    unten = Gtk.Box(spacing=8)
+    if not appauswahl.speichert():
+        unten.pack_start(nlui.label("⚠️ Persistenz ist aus – nach dem Neustart wären neue Apps wieder weg.",
+                                    "nl-zeile-text"), True, True, 0)
+    unten.pack_end(knopf, False, False, 0)
+    wahl.pack_start(unten, False, False, 0)
+    stapel.add_named(wahl, "wahl")
+
+    lauf = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin_top=30)
+    inst = appauswahl.Installation()
+    lauf.pack_start(inst, False, False, 0)
+    zurueck = Gtk.Button(label="Fertig", halign=Gtk.Align.END)
+    zurueck.set_no_show_all(True)
+    zurueck.connect("clicked", lambda *_: f.seite_zeigen("programme"))   # Seite neu – zeigt den neuen Stand
+    lauf.pack_start(zurueck, False, False, 0)
+    stapel.add_named(lauf, "lauf")
+
+    def fertig(_ok, _text):
+        zurueck.show()
+        zurueck.grab_focus()
+
+    def anwenden(*_):
+        stapel.set_visible_child_name("lauf")
+        inst.starten(aa.auswahl(), aa.entfernen(), fertig)
+    knopf.connect("clicked", anwenden)
+    s.pack_start(stapel, True, True, 0)
+    return s
+
+
 SEITEN = {
+    "programme": seite_programme,
     "tastatur": seite_tastatur,
     "maus": seite_maus,
     "energie": seite_energie,

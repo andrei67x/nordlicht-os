@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""dock-waechter – das Dock im Vollbild wie beim Mac.
+
+Normal ist das Dock immer da und hält seinen Platz frei (Plank „Nie ausblenden“ reserviert den Streifen,
+maximierte Fenster enden darüber). Nur ein Vollbildfenster deckt es zu. Fährt die Maus dann an den
+unteren Rand, holt der Wächter das Dock nach vorn (Zustand „immer oben“) und lässt es wieder
+zurücktreten, sobald die Maus den Bereich verlässt oder das Vollbild endet.
+
+Leicht: ohne Vollbild schaut er zweimal pro Sekunde nach dem aktiven Fenster, nur im Vollbild auch nach
+der Maus. Läuft einmal pro Sitzung (Sperrdatei), startet mit dock-starten.
+"""
+import fcntl
+import os
+import sys
+import time
+
+sys.path.insert(0, "/usr/local/lib/nordlicht/lotse")
+from x11 import Anzeige  # noqa: E402
+
+LOG = os.environ.get("NL_DOCK_LOG")
+RAND = 3          # px am unteren Rand, die das Dock holen
+LOSLASSEN = 24    # px Luft über dem Dock, bevor es wieder zurücktritt
+
+
+def sperre():
+    ordner = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    f = open(os.path.join(ordner, f"nordlicht-dock-waechter-{os.environ.get('DISPLAY', ':0')}.lock"), "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit(0)   # läuft schon
+    return f
+
+
+def plank_fenster(a):
+    for w in a.fenster_liste():
+        if any(k.lower() == "plank" for k in a.klasse(w)) and a.typ(w) == "dock":
+            return w
+    return 0
+
+
+def vollbild(a, w):
+    return bool(w) and a.atom("_NET_WM_STATE_FULLSCREEN") in a.zahlen(w, "_NET_WM_STATE")
+
+
+def main():
+    _lock = sperre()  # noqa: F841 – offen halten
+    a = Anzeige()
+    vorn, dock, naechste_suche, vollbild_fenster = False, 0, 0.0, 0
+    while True:
+        jetzt = time.monotonic()
+        if not dock or jetzt >= naechste_suche:
+            dock = plank_fenster(a)
+            naechste_suche = jetzt + 10
+        aktiv = (a.zahlen(a.root, "_NET_ACTIVE_WINDOW") or [0])[0]
+        if aktiv == dock and vorn:      # Klick aufs Dock: das Vollbildfenster bleibt gemeint
+            aktiv = vollbild_fenster
+        fs = dock and aktiv != dock and vollbild(a, aktiv)
+        if LOG and (fs or vorn):
+            with open(LOG, "a") as f:
+                print(f"aktiv={aktiv} dock={dock} fs={fs} vorn={vorn} zeiger={a.zeiger()} lage={a.lage(dock)}", file=f)
+        if fs or vorn:
+            lage = a.lage(dock) if dock else None
+            if lage:
+                dx, dy, db, dh = lage
+                unten = dy + dh
+                mx, my = a.zeiger()
+                if fs and not vorn and my >= unten - RAND:
+                    a.zustand(dock, 1, "_NET_WM_STATE_ABOVE")
+                    vorn, vollbild_fenster = True, aktiv
+                elif vorn and (not fs or my < dy - LOSLASSEN):
+                    a.zustand(dock, 0, "_NET_WM_STATE_ABOVE")
+                    vorn = False
+                    # xfwm4 legt das Vollbild erst wieder obenauf, wenn es (erneut) aktiv wird
+                    if fs and vollbild_fenster in a.fenster_liste():
+                        a.aktivieren(vollbild_fenster)
+                a.sync()
+            elif vorn:
+                vorn = False
+            time.sleep(0.1)
+        else:
+            time.sleep(0.5)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nordlicht Mitteilungen
+Comment=Mitteilungen und Mitteilungszentrum
+Exec=/usr/local/bin/nordlicht-mitteilungen
+Icon=preferences-system-notifications
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-XFCE-Autostart-Override=true

@@ -552,7 +552,7 @@ class Fenster(Gtk.Window):
             box.pack_start(self._logo(64, "dialog-warning"), False, False, 0)
             box.pack_start(self._label("Das Update hat nicht geklappt", "nl-titel", 0.5), False, False, 4)
             gruende = {2: "Keine Internetverbindung – bitte WLAN prüfen und erneut versuchen.",
-                       3: "Zu wenig freier Speicher. Apps im Kontor entfernen oder Downloads aufräumen.",
+                       3: "Zu wenig freier Speicher. Apps unter Einstellungen → Apps holen entfernen oder Downloads aufräumen.",
                        4: "Es läuft schon ein Update. Bitte warten, bis es fertig ist."}
             box.pack_start(self._label(gruende.get(rc, f"Fehlercode {rc}. Unter „Details“ steht, was schiefging."),
                                        "nl-untertitel", 0.5), False, False, 0)

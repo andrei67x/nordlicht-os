@@ -98,7 +98,7 @@ einrichten() {   # $1 = erststart?
   if [[ "$sp" == TRUE ]]; then sperre an "$min"; else sperre aus; fi
   rm -f "$SPAETER"
   "${YAD[@]}" --title="Abgesichert" --image=security-high --width=460 \
-    --text="<b>Fertig – dein Nordlicht ist abgesichert. ✅</b>\n\n$(sed 's/&/\&amp;/g; s/</\&lt;/g' "$log")\n\nAb jetzt: Passwort bei Anmeldung, Sperrbildschirm, sudo, Updates und Kontor." \
+    --text="<b>Fertig – dein Nordlicht ist abgesichert. ✅</b>\n\n$(sed 's/&/\&amp;/g; s/</\&lt;/g' "$log")\n\nAb jetzt: Passwort bei Anmeldung, Sperrbildschirm, sudo, Updates und Apps holen." \
     --button="OK:0" 2>/dev/null
   rm -f "$log"
 }

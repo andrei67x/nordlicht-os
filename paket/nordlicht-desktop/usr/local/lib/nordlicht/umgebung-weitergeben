@@ -27,5 +27,5 @@ dbus-update-activation-environment --systemd "${namen[@]}" >/dev/null 2>&1 \
 
 # Was eben mit der falschen Umgebung gescheitert ist, darf es gleich noch einmal versuchen
 systemctl --user reset-failed bamfdaemon.service xdg-desktop-portal-gtk.service xdg-desktop-portal.service \
-  xfce4-notifyd.service >/dev/null 2>&1
+  xfce4-notifyd.service >/dev/null 2>&1   # (bis 0.9.3; seit 0.9.4 Mitteilungen über nordlicht-mitteilungen)
 exit 0

@@ -256,6 +256,77 @@ if [[ ! -f "$STATE/ordner-0932" ]]; then
   fi
 fi
 
+# --- Einmalig (0.9.4): Dock bleibt stehen, nur im Vollbild weg (der Dock-Wächter holt es per Maus) ---
+if [[ ! -f "$STATE/dock-094" ]]; then
+  touch "$STATE/dock-094"
+  d=/net/launchpad/plank/docks/dock1/hide-mode
+  case "$(dconf read "$d" 2>/dev/null)" in ""|"'window-dodge'"|"'intelligent'"|"'dodge-maximized'") dconf write "$d" "'none'" 2>/dev/null ;; esac
+  # Wächter gleich starten (sonst erst nach dem nächsten Anmelden über dock-starten)
+  (/usr/local/lib/nordlicht/dock-waechter >/dev/null 2>&1 &)
+fi
+
+# --- Einmalig (0.9.4): Dateien (Thunar) wie der Finder – Favoriten, Werkzeugleiste ohne Menüleiste ---
+if [[ ! -f "$STATE/dateien-094" ]]; then
+  touch "$STATE/dateien-094"
+  (sleep 6; /usr/local/lib/nordlicht/dateien-einrichten >/dev/null 2>&1) &   # nach „Programme“ (sitzung-pruefen)
+fi
+
+# --- Einmalig (0.9.4): Notizen statt Mousepad im Dock, Textdateien öffnen sich in „Text“ ---
+if [[ ! -f "$STATE/text-094" ]]; then
+  touch "$STATE/text-094"
+  for f in "$HOME"/.config/plank/dock1/launchers/*.dockitem; do
+    [[ -f "$f" ]] && grep -qE 'applications/(org\.xfce\.)?mousepad\.desktop' "$f" && \
+      sed -i -E 's#applications/(org\.xfce\.)?mousepad\.desktop#applications/nordlicht-notizen.desktop#' "$f"
+  done
+  for t in text/plain text/markdown text/x-log application/x-shellscript text/x-python3 application/json; do
+    case "$(xdg-mime query default "$t" 2>/dev/null)" in
+      ""|*mousepad*) xdg-mime default nordlicht-text.desktop "$t" 2>/dev/null ;;
+    esac
+  done
+fi
+
+# --- Einmalig (0.9.4): Kontor ist abgelöst (Einstellungen → Apps holen) – Kachel aus dem Dock nehmen ---
+if [[ ! -f "$STATE/kontor-094" ]]; then
+  touch "$STATE/kontor-094"
+  for f in "$HOME"/.config/plank/dock1/launchers/*.dockitem; do
+    [[ -f "$f" ]] && grep -q 'applications/nordlicht-kontor.desktop' "$f" && rm -f "$f"
+  done
+  d=/net/launchpad/plank/docks/dock1/dock-items
+  alt="$(dconf read "$d" 2>/dev/null)"
+  if [[ "$alt" == *nordlicht-kontor.dockitem* ]]; then
+    neu="$(printf '%s' "$alt" | sed "s/, *'nordlicht-kontor.dockitem'//; s/'nordlicht-kontor.dockitem', *//")"
+    dconf write "$d" "$neu" 2>/dev/null
+  fi
+fi
+
+# --- Einmalig (0.9.4): eigenes Mitteilungszentrum statt xfce4-notifyd ---
+if [[ ! -f "$STATE/mitteilungen-094" ]]; then
+  touch "$STATE/mitteilungen-094"
+  a="$HOME/.config/autostart/xfce4-notifyd.desktop"
+  if [[ ! -f "$a" ]]; then
+    mkdir -p "${a%/*}"
+    printf '[Desktop Entry]\nType=Application\nName=Xfce Notification Daemon\nExec=/usr/lib/x86_64-linux-gnu/xfce4/notifyd/xfce4-notifyd\nHidden=true\n' > "$a"
+  fi
+  # Glocke von xfce4-notifyd aus der Menüleiste – die neue sitzt im Statusbereich
+  for panel in $(xfconf-query -c xfce4-panel -p /panels 2>/dev/null | grep -E '^[0-9]+$'); do
+    behalten=(); weg=0
+    for p in $(xfconf-query -c xfce4-panel -p "/panels/panel-$panel/plugin-ids" 2>/dev/null | grep -E '^[0-9]+$'); do
+      if [[ "$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$p" 2>/dev/null)" == notification-plugin ]]; then
+        xfconf-query -c xfce4-panel -p "/plugins/plugin-$p" -r -R 2>/dev/null; weg=1
+      else
+        behalten+=(-t int -s "$p")
+      fi
+    done
+    if (( weg && ${#behalten[@]} )); then
+      xfconf-query -c xfce4-panel -p "/panels/panel-$panel/plugin-ids" --force-array "${behalten[@]}" 2>/dev/null
+      panel_neu=1
+    fi
+  done
+  # laufenden xfce4-notifyd ablösen (der neue Dienst übernimmt den D-Bus-Namen)
+  ( systemctl --user stop xfce4-notifyd.service >/dev/null 2>&1; pkill -u "$(id -u)" -x xfce4-notifyd 2>/dev/null
+    sleep 1; setsid /usr/local/bin/nordlicht-mitteilungen >/dev/null 2>&1 & ) &
+fi
+
 # Apps-Kachel im Dock und „Programme“ in Thunar: prüft sitzung-pruefen (bis es einmal geklappt hat)
 # Fenstermanager höchstens einmal neu starten – und danach nachsehen, dass er läuft
 if (( wm_neu )); then (/usr/local/lib/nordlicht/sitzung-pruefen --wm-neustart >/dev/null 2>&1 &)

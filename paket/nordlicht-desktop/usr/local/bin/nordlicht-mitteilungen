@@ -1,0 +1,735 @@
+#!/usr/bin/python3 -I
+# nordlicht-mitteilungen – Mitteilungen und Mitteilungszentrum im Nordlicht-Design (0.9.4, ersetzt xfce4-notifyd).
+#
+#   nordlicht-mitteilungen            Dienst (org.freedesktop.Notifications) – startet mit der Sitzung
+#   nordlicht-mitteilungen --zentrum  Mitteilungszentrum ein-/ausblenden (Glocke in der Menüleiste)
+#   nordlicht-mitteilungen --leeren   Verlauf löschen
+#
+# Banner oben rechts (Position wie eingestellt), höchstens drei gleichzeitig – weitere warten kurz und
+# landen in jedem Fall im Zentrum. „Nicht stören“ hält Banner zurück (dringende ausgenommen).
+# Einstellungen liest der Dienst aus dem xfconf-Kanal „xfce4-notifyd“, damit Einstellungen → Mitteilungen
+# unverändert funktioniert: /do-not-disturb, /notify-location, /expire-timeout(-enabled),
+# /applications/muted_applications, /notification-log. Verlauf: ~/.local/share/nordlicht/mitteilungen.json
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
+
+NAME = "org.freedesktop.Notifications"
+PFAD = "/org/freedesktop/Notifications"
+EIGEN = "org.nordlicht.Mitteilungen"
+EIGEN_PFAD = "/org/nordlicht/Mitteilungen"
+VERLAUF = Path(GLib.get_user_data_dir()) / "nordlicht" / "mitteilungen.json"
+MAX_BANNER = 3
+MAX_VERLAUF = 100
+BREITE = 360
+
+XML = """<node>
+ <interface name="org.freedesktop.Notifications">
+  <method name="GetCapabilities"><arg direction="out" type="as"/></method>
+  <method name="Notify">
+   <arg direction="in" type="s"/><arg direction="in" type="u"/><arg direction="in" type="s"/>
+   <arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="as"/>
+   <arg direction="in" type="a{sv}"/><arg direction="in" type="i"/><arg direction="out" type="u"/>
+  </method>
+  <method name="CloseNotification"><arg direction="in" type="u"/></method>
+  <method name="GetServerInformation">
+   <arg direction="out" type="s"/><arg direction="out" type="s"/><arg direction="out" type="s"/><arg direction="out" type="s"/>
+  </method>
+  <signal name="NotificationClosed"><arg type="u"/><arg type="u"/></signal>
+  <signal name="ActionInvoked"><arg type="u"/><arg type="s"/></signal>
+ </interface>
+ <interface name="org.nordlicht.Mitteilungen">
+  <method name="Zentrum"/>
+  <method name="Leeren"/>
+ </interface>
+</node>"""
+
+CSS = """
+.nl-banner { background-color: alpha(@theme_bg_color, 0.97); border-radius: 16px;
+             border: 1px solid alpha(@theme_fg_color, 0.10); box-shadow: 0 8px 24px alpha(black, 0.28);
+             padding: 12px 14px; margin: 10px; }
+.nl-banner:hover { background-color: @theme_bg_color; }
+.nl-m-app { font-size: 8.5pt; opacity: 0.65; }
+.nl-m-titel { font-weight: 700; }
+.nl-m-text { font-size: 9.5pt; opacity: 0.88; }
+.nl-m-zu { min-width: 20px; min-height: 20px; padding: 0; border-radius: 999px; }
+.nl-zentrum { background-color: alpha(@theme_bg_color, 0.98); border-left: 1px solid alpha(@theme_fg_color, 0.10); }
+.nl-zentrum-kopf { padding: 14px 16px 8px 16px; }
+.nl-zentrum-titel { font-size: 15pt; font-weight: 700; }
+.nl-zentrum-leer { opacity: 0.55; }
+.nl-eintrag { background-color: alpha(@theme_fg_color, 0.05); border-radius: 14px; padding: 10px 12px; margin: 4px 12px; }
+.nl-eintrag:hover { background-color: alpha(@theme_fg_color, 0.09); }
+"""
+
+DRINGEND = 2
+
+
+def xfconf(pfad, vorgabe=None):
+    try:
+        r = subprocess.run(["xfconf-query", "-c", "xfce4-notifyd", "-p", pfad], capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return vorgabe
+    return r.stdout.strip() if r.returncode == 0 else vorgabe
+
+
+class Einstellungen:
+    """Liest die xfconf-Werte höchstens alle zwei Sekunden neu."""
+
+    def __init__(self):
+        self.zeit = 0.0
+        self.werte = {}
+
+    def get(self):
+        if time.monotonic() - self.zeit > 2:
+            stumm = xfconf("/applications/muted_applications", "") or ""
+            self.werte = {
+                "dnd": xfconf("/do-not-disturb", "false") == "true",
+                "ort": xfconf("/notify-location", "top-right") or "top-right",
+                "zeit": int(xfconf("/expire-timeout", "6") or 6) if xfconf("/expire-timeout-enabled", "true") != "false" else 0,
+                "stumm": {z.strip() for z in stumm.splitlines()[2:] if z.strip()} if "\n" in stumm else set(),
+                "verlauf": xfconf("/notification-log", "true") != "false",
+            }
+            self.zeit = time.monotonic()
+        return self.werte
+
+
+def ort_zahl(ort):
+    """xfce4-notifyd speichert die Ecke als Zahl (alt) oder als Namen."""
+    return {"0": "top-left", "1": "bottom-left", "2": "top-right", "3": "bottom-right",
+            "4": "top-center", "5": "bottom-center"}.get(str(ort), str(ort))
+
+
+def markup(text):
+    """Text der Mitteilung als Pango-Markup – erlaubt <b> <i> <u> und Links, alles andere wird zu Text."""
+    text = (text or "").strip()
+    if not text:
+        return ""
+    sicher = re.sub(r"<(?!/?(b|i|u)>)[^>]*>", "", text)
+    sicher = re.sub(r"&(?!(amp|lt|gt|quot|apos|#\d+);)", "&amp;", sicher)
+    try:
+        Pango.parse_markup(sicher, -1, "\0")
+        return sicher
+    except GLib.Error:
+        return html.escape(re.sub(r"<[^>]*>", "", text))
+
+
+def bild(app_icon, hints, groesse=36):
+    """Gtk.Image aus image-data/image-path/app_icon/desktop-entry."""
+    daten = hints.get("image-data") or hints.get("image_data") or hints.get("icon_data")
+    if daten:
+        try:
+            b, h, zeile, alpha, bits, kanaele, roh = daten
+            pb = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(roh)), GdkPixbuf.Colorspace.RGB, alpha,
+                                                 bits, b, h, zeile)
+            f = min(groesse / max(1, b), groesse / max(1, h))
+            return Gtk.Image.new_from_pixbuf(pb.scale_simple(max(1, int(b * f)), max(1, int(h * f)),
+                                                             GdkPixbuf.InterpType.BILINEAR))
+        except (ValueError, TypeError, GLib.Error):
+            pass
+    for quelle in (hints.get("image-path"), hints.get("image_path"), app_icon):
+        if not quelle:
+            continue
+        pfad = quelle[7:] if quelle.startswith("file://") else quelle
+        if pfad.startswith("/") and os.path.isfile(pfad):
+            try:
+                return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(pfad, groesse, groesse, True))
+            except GLib.Error:
+                continue
+        if Gtk.IconTheme.get_default().has_icon(quelle):
+            return Gtk.Image.new_from_icon_name(quelle, Gtk.IconSize.DND)
+    de = hints.get("desktop-entry")
+    if de:
+        try:
+            info = Gio.DesktopAppInfo.new(de if de.endswith(".desktop") else de + ".desktop")
+            if info and info.get_icon():
+                img = Gtk.Image.new_from_gicon(info.get_icon(), Gtk.IconSize.DND)
+                img.set_pixel_size(groesse)
+                return img
+        except TypeError:
+            pass
+    img = Gtk.Image.new_from_icon_name("dialog-information", Gtk.IconSize.DND)
+    img.set_pixel_size(groesse)
+    return img
+
+
+def icon_name(app_icon, hints):
+    """Für den Verlauf: ein dauerhaft gültiger Icon-Name oder Dateipfad (Bilddaten sind zu groß)."""
+    for q in (hints.get("image-path"), app_icon):
+        if q and (q.startswith("/") and os.path.isfile(q) or not q.startswith(("/", "file:"))):
+            return q
+    de = hints.get("desktop-entry")
+    if de:
+        try:
+            info = Gio.DesktopAppInfo.new(de if de.endswith(".desktop") else de + ".desktop")
+            if info and info.get_icon():
+                return info.get_icon().to_string()
+        except TypeError:
+            pass
+    return "dialog-information"
+
+
+class Banner(Gtk.Window):
+    def __init__(self, dienst, m):
+        super().__init__(type=Gtk.WindowType.POPUP)
+        self.dienst, self.m = dienst, m
+        self.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+        self.set_wmclass("nordlicht-mitteilung", "NordlichtMitteilung")
+        self.set_title("Mitteilung")
+        visual = self.get_screen().get_rgba_visual()
+        if visual and self.get_screen().is_composited():   # runde Ecken und Schatten nur mit Compositor
+            self.set_app_paintable(True)
+            self.set_visual(visual)
+            self.connect("draw", self._durchsichtig)
+        self.set_default_size(BREITE, -1)
+        self.ev = Gtk.EventBox()
+        self.add(self.ev)
+        self.timer = 0
+        self.bauen()
+        self.ev.connect("enter-notify-event", lambda *_: self._pause(True))
+        self.ev.connect("leave-notify-event", lambda *_: self._pause(False))
+        self.ev.connect("button-release-event", self._klick)
+
+    @staticmethod
+    def _durchsichtig(_w, cr):
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.set_operator(0)   # CLEAR
+        cr.paint()
+        cr.set_operator(2)   # OVER
+        return False
+
+    def bauen(self):
+        m = self.m
+        alt = self.ev.get_child()
+        if alt:
+            self.ev.remove(alt)
+        box = Gtk.Box(spacing=12)
+        box.get_style_context().add_class("nl-banner")
+        box.set_size_request(BREITE - 20, -1)
+        i = bild(m["app_icon"], m["hints"])
+        i.set_valign(Gtk.Align.START)
+        box.pack_start(i, False, False, 0)
+        texte = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        kopf = Gtk.Box(spacing=6)
+        app = Gtk.Label(label=m["app"] or "Mitteilung", xalign=0)
+        app.get_style_context().add_class("nl-m-app")
+        kopf.pack_start(app, True, True, 0)
+        zu = Gtk.Button.new_from_icon_name("window-close-symbolic", Gtk.IconSize.MENU)
+        zu.set_relief(Gtk.ReliefStyle.NONE)
+        zu.get_style_context().add_class("nl-m-zu")
+        zu.connect("clicked", lambda *_: self.dienst.schliessen(m["id"], 2))
+        kopf.pack_end(zu, False, False, 0)
+        texte.pack_start(kopf, False, False, 0)
+        if m["summary"]:
+            t = Gtk.Label(xalign=0, wrap=True, max_width_chars=34)
+            t.set_markup(markup(m["summary"]))
+            t.get_style_context().add_class("nl-m-titel")
+            texte.pack_start(t, False, False, 0)
+        if m["body"]:
+            t = Gtk.Label(xalign=0, wrap=True, max_width_chars=38, lines=4, ellipsize=Pango.EllipsizeMode.END)
+            t.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            t.set_markup(markup(m["body"]))
+            t.get_style_context().add_class("nl-m-text")
+            texte.pack_start(t, False, False, 0)
+        wert = m["hints"].get("value")
+        if isinstance(wert, int):   # Pegel (Lautstärke, Helligkeit …)
+            pb = Gtk.ProgressBar(fraction=max(0, min(100, wert)) / 100)
+            pb.set_margin_top(6)
+            texte.pack_start(pb, False, False, 0)
+        knoepfe = [(k, t) for k, t in zip(m["actions"][::2], m["actions"][1::2]) if k != "default"]
+        if knoepfe:
+            leiste = Gtk.Box(spacing=6, homogeneous=True, margin_top=6)
+            for k, t in knoepfe[:3]:
+                b = Gtk.Button(label=t)
+                b.connect("clicked", lambda _b, k=k: self.dienst.aktion(m["id"], k))
+                leiste.pack_start(b, True, True, 0)
+            texte.pack_start(leiste, False, False, 0)
+        box.pack_start(texte, True, True, 0)
+        self.ev.add(box)
+        self.ev.show_all()
+
+    def zeitgeber(self, ms):
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
+        self.ms = ms
+        if ms > 0:
+            self.timer = GLib.timeout_add(ms, self._ablauf)
+
+    def _ablauf(self):
+        self.timer = 0
+        self.dienst.schliessen(self.m["id"], 1)
+        return False
+
+    def _pause(self, an):
+        if an and self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
+        elif not an and self.ms > 0 and not self.timer:
+            self.timer = GLib.timeout_add(2500, self._ablauf)
+        return False
+
+    def _klick(self, _w, ev):
+        if ev.button != 1:
+            return False
+        if "default" in self.m["actions"][::2]:
+            self.dienst.aktion(self.m["id"], "default")
+        else:
+            self.dienst.schliessen(self.m["id"], 2)
+        return True
+
+
+class Zentrum(Gtk.Window):
+    """Seitenleiste rechts mit dem Verlauf, „Nicht stören“ und „Alle löschen“."""
+
+    def __init__(self, dienst):
+        super().__init__(title="Mitteilungen")
+        self.dienst = dienst
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+        self.set_wmclass("nordlicht-zentrum", "NordlichtZentrum")
+        self.connect("focus-out-event", lambda *_: GLib.timeout_add(150, self._weg_wenn_unfokussiert))
+        self.connect("key-press-event", lambda _w, e: e.keyval == Gdk.KEY_Escape and self.hide())
+        self.connect("delete-event", lambda *_: self.hide() or True)
+        aussen = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        aussen.get_style_context().add_class("nl-zentrum")
+        self.add(aussen)
+        kopf = Gtk.Box(spacing=8)
+        kopf.get_style_context().add_class("nl-zentrum-kopf")
+        t = Gtk.Label(label="Mitteilungen", xalign=0)
+        t.get_style_context().add_class("nl-zentrum-titel")
+        kopf.pack_start(t, True, True, 0)
+        self.leeren = Gtk.Button(label="Alle löschen")
+        self.leeren.set_relief(Gtk.ReliefStyle.NONE)
+        self.leeren.connect("clicked", lambda *_: self.dienst.verlauf_leeren())
+        kopf.pack_end(self.leeren, False, False, 0)
+        aussen.pack_start(kopf, False, False, 0)
+        dnd = Gtk.Box(spacing=8, margin_start=16, margin_end=16, margin_bottom=8)
+        dnd.pack_start(Gtk.Image.new_from_icon_name("notification-disabled-symbolic", Gtk.IconSize.BUTTON), False, False, 0)
+        dnd.pack_start(Gtk.Label(label="Nicht stören", xalign=0), True, True, 0)
+        self.dnd = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.dnd.connect("notify::active", self._dnd)
+        dnd.pack_end(self.dnd, False, False, 0)
+        aussen.pack_start(dnd, False, False, 0)
+        self.liste = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, margin_bottom=12)
+        sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        sw.add(self.liste)
+        aussen.pack_start(sw, True, True, 0)
+        fuss = Gtk.Button(label="Einstellungen für Mitteilungen …", margin=12)
+        fuss.set_relief(Gtk.ReliefStyle.NONE)
+        fuss.connect("clicked", lambda *_: (self.hide(), subprocess.Popen(["nordlicht-einstellungen", "mitteilungen"])))
+        aussen.pack_end(fuss, False, False, 0)
+        self._setze_dnd = False
+
+    def _weg_wenn_unfokussiert(self):
+        if not self.is_active():
+            self.hide()
+        return False
+
+    def _dnd(self, sw, _p):
+        if self._setze_dnd:
+            return
+        subprocess.Popen(["xfconf-query", "-c", "xfce4-notifyd", "-p", "/do-not-disturb", "-n", "-t", "bool",
+                          "-s", "true" if sw.get_active() else "false"])
+        self.dienst.einst.zeit = 0
+        GLib.timeout_add(300, lambda: self.dienst.glocke_zeigen() or False)
+
+    def umschalten(self):
+        if self.get_visible():
+            self.hide()
+            return
+        self.fuellen()
+        geo = self.dienst.flaeche()
+        self.set_size_request(380, geo.height)
+        self.resize(380, geo.height)
+        self.move(geo.x + geo.width - 380, geo.y)
+        self.show_all()
+        self.present()
+        self.dienst.ungelesen = 0
+        self.dienst.glocke_zeigen()
+
+    def fuellen(self):
+        self._setze_dnd = True
+        self.dnd.set_active(self.dienst.einst.get()["dnd"])
+        self._setze_dnd = False
+        for k in self.liste.get_children():
+            self.liste.remove(k)
+        eintraege = self.dienst.verlauf
+        self.leeren.set_sensitive(bool(eintraege))
+        if not eintraege:
+            leer = Gtk.Label(label="Keine Mitteilungen", margin_top=40)
+            leer.get_style_context().add_class("nl-zentrum-leer")
+            self.liste.pack_start(leer, False, False, 0)
+        heute = time.strftime("%Y-%m-%d")
+        for e in eintraege:
+            box = Gtk.Box(spacing=10)
+            box.get_style_context().add_class("nl-eintrag")
+            ic = e.get("icon") or "dialog-information"
+            if ic.startswith("/") and os.path.isfile(ic):
+                try:
+                    img = Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(ic, 32, 32, True))
+                except GLib.Error:
+                    img = Gtk.Image.new_from_icon_name("dialog-information", Gtk.IconSize.DND)
+            else:
+                img = Gtk.Image.new_from_icon_name(ic, Gtk.IconSize.DND)
+                img.set_pixel_size(32)
+            img.set_valign(Gtk.Align.START)
+            box.pack_start(img, False, False, 0)
+            texte = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            k = Gtk.Box(spacing=6)
+            a = Gtk.Label(label=e.get("app") or "Mitteilung", xalign=0)
+            a.get_style_context().add_class("nl-m-app")
+            k.pack_start(a, True, True, 0)
+            z = time.localtime(e.get("zeit", 0))
+            zt = time.strftime("%H:%M" if time.strftime("%Y-%m-%d", z) == heute else "%d.%m. %H:%M", z)
+            zl = Gtk.Label(label=zt)
+            zl.get_style_context().add_class("nl-m-app")
+            k.pack_end(zl, False, False, 0)
+            texte.pack_start(k, False, False, 0)
+            if e.get("summary"):
+                t = Gtk.Label(xalign=0, wrap=True, max_width_chars=34)
+                t.set_markup(markup(e["summary"]))
+                t.get_style_context().add_class("nl-m-titel")
+                texte.pack_start(t, False, False, 0)
+            if e.get("body"):
+                t = Gtk.Label(xalign=0, wrap=True, max_width_chars=36, lines=3, ellipsize=Pango.EllipsizeMode.END)
+                t.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+                t.set_markup(markup(e["body"]))
+                t.get_style_context().add_class("nl-m-text")
+                texte.pack_start(t, False, False, 0)
+            box.pack_start(texte, True, True, 0)
+            weg = Gtk.Button.new_from_icon_name("window-close-symbolic", Gtk.IconSize.MENU)
+            weg.set_relief(Gtk.ReliefStyle.NONE)
+            weg.set_valign(Gtk.Align.START)
+            weg.get_style_context().add_class("nl-m-zu")
+            weg.connect("clicked", lambda _b, eid=e.get("nr"): self.dienst.verlauf_weg(eid))
+            box.pack_end(weg, False, False, 0)
+            self.liste.pack_start(box, False, False, 0)
+        self.liste.show_all()
+
+
+class Dienst:
+    def __init__(self):
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS.encode())
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.einst = Einstellungen()
+        self.naechste_id = 1
+        self.banner = {}         # id -> Banner (sichtbar)
+        self.warteschlange = []  # Mitteilungen, die auf einen freien Platz warten
+        self.verlauf = self._laden()
+        self.ungelesen = 0
+        self.zentrum = Zentrum(self)
+        self.verbindung = None
+        self.knoten = Gio.DBusNodeInfo.new_for_xml(XML)
+        self.speichern_timer = 0
+        self.glocke = None
+        GLib.idle_add(self._glocke_anlegen)
+        # Ohne D-Bus-Namen ist der Dienst nutzlos – dann sauber beenden (ein anderer Dienst läuft)
+        # Hält noch ein anderer Dienst (xfce4-notifyd) den Namen, warten wir in der Schlange und übernehmen,
+        # sobald er geht. Wer uns den Namen später wegnimmt, beendet uns (dann läuft eben der andere).
+        self.hat_namen = False
+        Gio.bus_own_name(Gio.BusType.SESSION, NAME, Gio.BusNameOwnerFlags.REPLACE,
+                         self._bus, self._erhalten, self._verloren)
+
+    # ------------------------------------------------------------ D-Bus
+    def _bus(self, verbindung, _name):
+        self.verbindung = verbindung
+        for iface in self.knoten.interfaces:
+            pfad = PFAD if iface.name == "org.freedesktop.Notifications" else EIGEN_PFAD
+            verbindung.register_object(pfad, iface, self._aufruf, None, None)
+
+    def _erhalten(self, _verbindung, _name):
+        self.hat_namen = True
+
+    def _verloren(self, verbindung, _name):
+        if verbindung is None or self.hat_namen:
+            print("nordlicht-mitteilungen: D-Bus-Name verloren – beende", file=sys.stderr)
+            Gtk.main_quit()
+        else:
+            print("nordlicht-mitteilungen: ein anderer Mitteilungsdienst läuft noch – warte", file=sys.stderr)
+
+    def _aufruf(self, _verb, _sender, _pfad, _iface, methode, param, aufruf):
+        try:
+            if methode == "GetCapabilities":
+                aufruf.return_value(GLib.Variant("(as)", (["body", "body-markup", "actions", "persistence",
+                                                           "icon-static", "body-hyperlinks"],)))
+            elif methode == "GetServerInformation":
+                aufruf.return_value(GLib.Variant("(ssss)", ("Nordlicht Mitteilungen", "Nordlicht OS", "0.9.4", "1.2")))
+            elif methode == "Notify":
+                nid = self.neu(*param.unpack())
+                aufruf.return_value(GLib.Variant("(u)", (nid,)))
+            elif methode == "CloseNotification":
+                self.schliessen(param.unpack()[0], 3)
+                aufruf.return_value(None)
+            elif methode == "Zentrum":
+                self.zentrum.umschalten()
+                aufruf.return_value(None)
+            elif methode == "Leeren":
+                self.verlauf_leeren()
+                aufruf.return_value(None)
+            else:
+                aufruf.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", methode)
+        except Exception as e:  # noqa: BLE001 – ein kaputter Aufruf darf den Dienst nicht beenden
+            aufruf.return_dbus_error("org.freedesktop.DBus.Error.Failed", str(e))
+
+    def _signal(self, name, wert):
+        if self.verbindung:
+            try:
+                self.verbindung.emit_signal(None, PFAD, "org.freedesktop.Notifications", name, wert)
+            except GLib.Error:
+                pass
+
+    # ------------------------------------------------------------ Mitteilungen
+    def neu(self, app, ersetzt, app_icon, summary, body, actions, hints, timeout):
+        e = self.einst.get()
+        dringend = hints.get("urgency") == DRINGEND
+        nid = ersetzt if ersetzt and (ersetzt in self.banner or any(x["id"] == ersetzt for x in self.warteschlange)) \
+            else self.naechste_id
+        if nid == self.naechste_id:
+            self.naechste_id += 1
+        m = dict(id=nid, app=app, app_icon=app_icon, summary=summary, body=body, actions=list(actions),
+                 hints=hints, timeout=timeout)
+        if app:
+            self._app_merken(app)
+        if app and app in e["stumm"] and not dringend:
+            return nid
+        # Verlauf (flüchtige und Pegel-Mitteilungen nicht)
+        if e["verlauf"] and not hints.get("transient") and "value" not in hints and not ersetzt:
+            self.verlauf.insert(0, dict(nr=f"{time.time():.6f}", app=app, icon=icon_name(app_icon, hints),
+                                        summary=summary, body=body, zeit=int(time.time())))
+            del self.verlauf[MAX_VERLAUF:]
+            self._speichern_spaeter()
+            if not self.zentrum.get_visible():
+                self.ungelesen += 1
+                self.glocke_zeigen()
+            else:
+                self.zentrum.fuellen()
+        if e["dnd"] and not dringend:
+            return nid
+        if nid in self.banner:              # ersetzt: vorhandenes Banner neu befüllen
+            b = self.banner[nid]
+            b.m = m
+            b.bauen()
+            b.zeitgeber(self._dauer(m))
+            self._anordnen()
+            return nid
+        for i, w in enumerate(self.warteschlange):
+            if w["id"] == nid:
+                self.warteschlange[i] = m
+                return nid
+        if len(self.banner) >= MAX_BANNER:
+            self.warteschlange.append(m)
+        else:
+            self._zeigen(m)
+        return nid
+
+    def _app_merken(self, app):
+        """Neue Apps in /applications/known_applications eintragen – dort lassen sie sich stumm schalten."""
+        if not hasattr(self, "bekannt"):
+            roh = xfconf("/applications/known_applications", "") or ""
+            self.bekannt = {z.strip() for z in roh.splitlines()[2:] if z.strip()} if "\n" in roh else set()
+        if app in self.bekannt or len(self.bekannt) > 200:
+            return
+        self.bekannt.add(app)
+        args = ["xfconf-query", "-c", "xfce4-notifyd", "-p", "/applications/known_applications", "-n", "--force-array"]
+        for a in sorted(self.bekannt):
+            args += ["-t", "string", "-s", a]
+        try:
+            subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+
+    def _dauer(self, m):
+        if m["hints"].get("urgency") == DRINGEND or m["hints"].get("resident"):
+            return 0
+        if m["timeout"] == 0:
+            return 0
+        if m["timeout"] > 0:
+            return max(2000, min(m["timeout"], 30000))
+        s = self.einst.get()["zeit"] or 6
+        return int(s) * 1000
+
+    def _zeigen(self, m):
+        b = Banner(self, m)
+        self.banner[m["id"]] = b
+        b.zeitgeber(self._dauer(m))
+        self._anordnen()
+        b.set_opacity(0.0)
+        b.show_all()
+        self._einblenden(b, 0)
+
+    def _einblenden(self, b, schritt):
+        b.set_opacity(min(1.0, (schritt + 1) / 6))
+        if schritt < 5:
+            GLib.timeout_add(16, self._einblenden, b, schritt + 1)
+        return False
+
+    def flaeche(self):
+        anz = Gdk.Display.get_default()
+        mon = anz.get_primary_monitor() or anz.get_monitor(0)
+        return mon.get_workarea()
+
+    def _anordnen(self):
+        geo = self.flaeche()
+        ort = ort_zahl(self.einst.get()["ort"])
+        oben = ort.startswith("top")
+        y = geo.y + 4 if oben else geo.y + geo.height - 4
+        for b in list(self.banner.values()):
+            b.resize(BREITE, 1)
+            _min, nat = b.get_preferred_height()
+            h = max(nat, 60)
+            if ort.endswith("left"):
+                x = geo.x + 4
+            elif ort.endswith("center"):
+                x = geo.x + (geo.width - BREITE) // 2
+            else:
+                x = geo.x + geo.width - BREITE - 4
+            if oben:
+                b.move(x, y)
+                y += h - 6
+            else:
+                y -= h - 6
+                b.move(x, y)
+
+    def schliessen(self, nid, grund):
+        b = self.banner.pop(nid, None)
+        if b:
+            if b.timer:
+                GLib.source_remove(b.timer)
+            b.destroy()
+            self._signal("NotificationClosed", GLib.Variant("(uu)", (nid, grund)))
+            while self.warteschlange and len(self.banner) < MAX_BANNER:
+                self._zeigen(self.warteschlange.pop(0))
+            self._anordnen()
+        else:
+            self.warteschlange = [w for w in self.warteschlange if w["id"] != nid]
+
+    def aktion(self, nid, schluessel):
+        self._signal("ActionInvoked", GLib.Variant("(us)", (nid, schluessel)))
+        b = self.banner.get(nid)
+        if not (b and b.m["hints"].get("resident")):
+            self.schliessen(nid, 2)
+
+    # ------------------------------------------------------------ Verlauf
+    def _laden(self):
+        try:
+            d = json.loads(VERLAUF.read_text(encoding="utf-8"))
+            return d if isinstance(d, list) else []
+        except (OSError, ValueError):
+            return []
+
+    def _speichern_spaeter(self):
+        if not self.speichern_timer:
+            self.speichern_timer = GLib.timeout_add(1500, self._speichern)
+
+    def _speichern(self):
+        self.speichern_timer = 0
+        try:
+            VERLAUF.parent.mkdir(parents=True, exist_ok=True)
+            tmp = VERLAUF.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.verlauf, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, VERLAUF)
+        except OSError:
+            pass
+        return False
+
+    def verlauf_leeren(self):
+        self.verlauf = []
+        self.ungelesen = 0
+        self._speichern()
+        self.zentrum.fuellen()
+        self.glocke_zeigen()
+
+    def verlauf_weg(self, nr):
+        self.verlauf = [e for e in self.verlauf if e.get("nr") != nr]
+        self._speichern_spaeter()
+        self.zentrum.fuellen()
+
+    # ------------------------------------------------------------ Glocke in der Menüleiste
+    def _glocke_anlegen(self):
+        try:
+            import warnings
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                self.glocke = Gtk.StatusIcon()
+            self.glocke.set_title("Mitteilungen")
+            self.glocke.connect("activate", lambda *_: self.zentrum.umschalten())
+            self.glocke.connect("popup-menu", lambda *_: self.zentrum.umschalten())
+            self.glocke_zeigen()
+        except Exception:  # noqa: BLE001 – ohne Systray geht es auch (Kürzel/Befehl)
+            self.glocke = None
+        return False
+
+    def glocke_zeigen(self):
+        if not self.glocke:
+            return
+        if self.einst.get()["dnd"]:
+            name, tipp = "notification-disabled-symbolic", "Mitteilungen – Nicht stören ist an"
+        elif self.ungelesen:
+            name, tipp = "notification-new-symbolic", f"Mitteilungen – {self.ungelesen} neu"
+        else:
+            name, tipp = "notification-symbolic", "Mitteilungen"
+        if not Gtk.IconTheme.get_default().has_icon(name):
+            name = "preferences-system-notifications" if not self.ungelesen else "mail-unread"
+        self.glocke.set_from_icon_name(name)
+        self.glocke.set_tooltip_text(tipp)
+
+
+def an_dienst(methode):
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        bus.call_sync(EIGEN, EIGEN_PFAD, EIGEN, methode, None, None, Gio.DBusCallFlags.NONE, 3000, None)
+        return 0
+    except GLib.Error as e:
+        print(f"nordlicht-mitteilungen: Dienst nicht erreichbar ({e.message})", file=sys.stderr)
+        return 1
+
+
+_BUS = None   # Verbindung festhalten – sonst schließt Python sie, und der Name ist wieder frei
+
+
+def einzig():
+    """Nur ein Dienst je Sitzung: Autostart und D-Bus-Aktivierung können gleichzeitig starten.
+    Wer org.nordlicht.Mitteilungen nicht sofort bekommt, ist der zweite und geht wieder."""
+    global _BUS
+    try:
+        bus = _BUS = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        erg = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                            GLib.Variant("(su)", (EIGEN, 4)),   # 4 = DO_NOT_QUEUE
+                            GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, 5000, None)
+        return erg.unpack()[0] in (1, 4)    # 1 = jetzt Eigentümer, 4 = war es schon
+    except GLib.Error as e:
+        print(f"nordlicht-mitteilungen: kein D-Bus ({e.message})", file=sys.stderr)
+        return False
+
+
+def main():
+    if "--zentrum" in sys.argv:
+        sys.exit(an_dienst("Zentrum"))
+    if "--leeren" in sys.argv:
+        sys.exit(an_dienst("Leeren"))
+    GLib.set_prgname("nordlicht-mitteilungen")
+    if not einzig():
+        sys.exit(0)
+    Dienst()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

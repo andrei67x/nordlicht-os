@@ -126,13 +126,10 @@ class Kamera(Gtk.Window):
         self.vorschau.add(self.vorschau_bild)
         self.vorschau.connect("clicked", self.letztes_oeffnen)
         self.vorschau.set_valign(Gtk.Align.CENTER)
+        # Ein Knopf wie beim iPhone: zeigt die letzte Aufnahme und öffnet sie; ohne Aufnahme den Ordner
         links = Gtk.Box(spacing=8)
         links.pack_start(self.vorschau, False, False, 0)
-        ordner_knopf = Gtk.Button.new_from_icon_name("folder-open-symbolic", Gtk.IconSize.BUTTON)
-        ordner_knopf.set_tooltip_text("Ordner öffnen")
-        ordner_knopf.set_valign(Gtk.Align.CENTER)
-        ordner_knopf.connect("clicked", lambda *_: nlui.befehl("xdg-open", str(ordner(self.modus))))
-        links.pack_start(ordner_knopf, False, False, 0)
+        GLib.idle_add(self.letzte_suchen)
         leiste.set_center_widget(self.ausloeser_bauen())
         leiste.pack_start(links, False, False, 0)
 
@@ -504,6 +501,29 @@ class Kamera(Gtk.Window):
                                     nlui.GdkPixbuf.InterpType.BILINEAR)
             self.vorschau_bild.set_from_pixbuf(klein)
         self.vorschau.set_tooltip_text(f"{ziel.name} – öffnen")
+
+    def letzte_suchen(self):
+        """Beim Start die jüngste Aufnahme aus Bilder/Kamera bzw. Videos/Kamera als Vorschau zeigen."""
+        dateien = []
+        for art, muster in (("foto", "*.jpg"), ("video", "*.webm")):
+            try:
+                dateien += [p for p in ordner(art).glob(muster) if p.is_file()]
+            except OSError:
+                pass
+        if not dateien:
+            self.vorschau.set_tooltip_text("Noch keine Aufnahme – Ordner öffnen")
+            return False
+        neueste = max(dateien, key=lambda p: p.stat().st_mtime)
+        pb = None
+        if neueste.suffix == ".jpg":
+            try:
+                pb = nlui.GdkPixbuf.Pixbuf.new_from_file_at_scale(str(neueste), 104, 104, True)
+            except GLib.Error:
+                pb = None
+        else:
+            self.vorschau_bild.set_from_icon_name("folder-videos", Gtk.IconSize.DIALOG)
+        self.gemerkt(neueste, pb)
+        return False
 
     def letztes_oeffnen(self, *_):
         if self.zuletzt and self.zuletzt.exists():

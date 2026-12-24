@@ -34,6 +34,12 @@ _lib.XQueryTree.argtypes = [ctypes.c_void_p, Window, ctypes.POINTER(Window), cty
                             ctypes.POINTER(ctypes.POINTER(Window)), ctypes.POINTER(ctypes.c_uint)]
 
 
+_lib.XQueryPointer.argtypes = [ctypes.c_void_p, Window, ctypes.POINTER(Window), ctypes.POINTER(Window),
+                              ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int),
+                              ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int),
+                              ctypes.POINTER(ctypes.c_uint)]
+
+
 class _XWindowAttributes(ctypes.Structure):
     _fields_ = [("x", ctypes.c_int), ("y", ctypes.c_int), ("width", ctypes.c_int), ("height", ctypes.c_int),
                 ("border_width", ctypes.c_int), ("depth", ctypes.c_int), ("visual", ctypes.c_void_p),
@@ -188,6 +194,14 @@ class Anzeige:
         _lib.XTranslateCoordinates(self.d, fenster, self.root, 0, 0, ctypes.byref(x), ctypes.byref(y),
                                    ctypes.byref(kind))
         return x.value, y.value, attr.width, attr.height
+
+    def zeiger(self):
+        """(x, y) des Mauszeigers auf dem Bildschirm."""
+        w1, w2 = Window(), Window()
+        x, y, wx, wy, m = ctypes.c_int(), ctypes.c_int(), ctypes.c_int(), ctypes.c_int(), ctypes.c_uint()
+        _lib.XQueryPointer(self.d, self.root, ctypes.byref(w1), ctypes.byref(w2), ctypes.byref(x), ctypes.byref(y),
+                           ctypes.byref(wx), ctypes.byref(wy), ctypes.byref(m))
+        return x.value, y.value
 
     def sichtbar(self, fenster):
         attr = _XWindowAttributes()

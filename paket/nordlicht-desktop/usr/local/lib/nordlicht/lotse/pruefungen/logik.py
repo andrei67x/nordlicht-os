@@ -3,6 +3,7 @@ die sich widersprechen (z.B. http- und https-Links in verschiedenen Browsern). S
 import os
 import re
 import shutil
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -55,7 +56,7 @@ NORDLICHT_GEGENSTUECKE = {
 
 # Rollen in der Sitzung – zwei gleichzeitig kommen sich in die Quere
 ROLLEN = {
-    "Mitteilungsdienste": ["xfce4-notifyd", "dunst", "notification-daemon", "mako", "notify-osd", "swaync"],
+    "Mitteilungsdienste": ["nordlicht-mitteilungen", "xfce4-notifyd", "dunst", "notification-daemon", "mako", "notify-osd", "swaync"],
     "Passwort-Abfragen (Polkit)": ["polkit-mate-authentication-agent-1", "polkit-gnome-authentication-agent-1",
                                    "lxpolkit", "xfce-polkit", "polkit-kde-authentication-agent-1"],
     "Energieverwaltungen": ["xfce4-power-manager", "mate-power-manager", "gnome-power-manager"],
@@ -154,11 +155,16 @@ def eigene_prozesse(uid):
         try:
             if os.stat(f"/proc/{p}").st_uid != uid:
                 continue
-            roh = Path(f"/proc/{p}/cmdline").read_bytes().split(b"\0")[0]
+            teile = [t.decode(errors="replace") for t in Path(f"/proc/{p}/cmdline").read_bytes().split(b"\0") if t]
         except OSError:
             continue
-        if roh:
-            namen.add(os.path.basename(roh.decode(errors="replace")))
+        if not teile:
+            continue
+        name = os.path.basename(teile[0])
+        if re.match(r"python3?(\.\d+)?$", name):   # Python-Programme: das Skript zählt, nicht python3
+            skript = next((t for t in teile[1:] if not t.startswith("-")), "")
+            name = os.path.basename(skript) or name
+        namen.add(name)
     return namen
 
 
@@ -176,7 +182,15 @@ def _im_terminal(app):
 def gleiche_aufgabe(ktx):
     # Kommandozeilen-Werkzeuge (htop, btop, mc …) laufen im Terminal und machen den grafischen Apps keine
     # Konkurrenz; conky ist die Widget-Technik und kein Systemmonitor zum Öffnen
-    apps = [a for a in sichtbare_apps() if not _im_terminal(a) and a.get_id() not in KEINE_KONKURRENZ]
+    # Von Nordlicht ausgeblendete Apps (Mousepad nach 0.9.4, Xfce-Helfer) stehen nirgends – keine Konkurrenz
+    try:
+        sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+        import appsorte
+        versteckt = appsorte.ausgeblendet
+    except ImportError:
+        versteckt = lambda _a: False  # noqa: E731
+    apps = [a for a in sichtbare_apps() if not _im_terminal(a) and a.get_id() not in KEINE_KONKURRENZ
+            and not versteckt(a)]
     for name, erkennen, mime in FUNKTIONEN:
         treffer = []
         for a in apps:

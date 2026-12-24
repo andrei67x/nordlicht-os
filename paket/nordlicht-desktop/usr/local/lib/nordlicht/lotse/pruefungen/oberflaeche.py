@@ -150,7 +150,7 @@ def beenden(proz):
 # Apps, die geöffnet und vermessen werden: (Name, Befehl, Bereich, Hell/Dunkel prüfen)
 APPS = [
     ("Dateien", ["thunar", "{home}"], "Kontor & Apps", True),
-    ("Texteditor", ["mousepad"], "Kontor & Apps", True),
+    ("Texteditor", ["nordlicht-text"], "Kontor & Apps", True),
     ("Einstellungen", ["nordlicht-einstellungen"], "Desktop & Looks", True),
     ("Willkommen", ["nordlicht-willkommen"], "Anderes", True),
     ("Nordlicht Looks", ["nordlicht-look"], "Desktop & Looks", True),
@@ -342,13 +342,22 @@ def titelleisten(ktx):
                    kategorie="konsistenz", bereich="Desktop & Looks")
 
 
+def mitteilungsfenster(anz):
+    """Sichtbare Mitteilungs-Banner – von nordlicht-mitteilungen (ab 0.9.4) oder xfce4-notifyd."""
+    return anz.finde_klasse("nordlicht-mitteilung") + anz.finde_klasse("notifyd")
+
+
+def nicht_stoeren(ktx):
+    return ktx.xfconf("xfce4-notifyd", "/do-not-disturb") == "true"
+
+
 @pruefung("Oberfläche: Mitteilung", "ui", aktiv=True, dauer=20)
 def mitteilung(ktx):
     if not shutil.which("notify-send") or not os.environ.get("DISPLAY"):
         return
     anz = anzeige()
     try:
-        vorher = set(anz.finde_klasse("notifyd"))
+        vorher = set(mitteilungsfenster(anz))
         rc, _ = ktx.lauf("notify-send", "-a", "Lotse", "-i", "nordlicht-lotse", "-t", "4500",
                          "Lotse-Test: Mitteilung", "So sieht eine Mitteilung aus – gleich wieder weg.")
         if rc != 0:
@@ -357,13 +366,13 @@ def mitteilung(ktx):
             return
         w, t0 = None, time.monotonic()
         while time.monotonic() - t0 < 4:
-            neu = [x for x in anz.finde_klasse("notifyd") if x not in vorher]
+            neu = [x for x in mitteilungsfenster(anz) if x not in vorher]
             if neu:
                 w = neu[0]
                 break
             time.sleep(0.1)
         if w is None:
-            if ktx.xfconf("xfce4-notifyd", "/do-not-disturb") != "true":
+            if not nicht_stoeren(ktx):
                 yield Fund("mittel", "Mitteilung erscheint nicht", "Gesendet, aber kein Mitteilungsfenster gesehen.",
                            kategorie="fehler", bereich="Menüleiste & Dock")
             return

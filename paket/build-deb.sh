@@ -223,7 +223,7 @@ Maintainer: Nordlicht OS <andrei67x@users.noreply.github.com>
 Section: x11
 Priority: optional
 Installed-Size: $GROESSE
-Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit, python3-gi, gir1.2-gtk-3.0, xinput, x11-xkb-utils, python3-gi-cairo, gir1.2-pango-1.0, gnome-keyring, libpam-gnome-keyring, seahorse, libsecret-tools, ffmpeg, xclip, gir1.2-wnck-3.0, dpkg-repack, xserver-xorg-core, wireless-regdb, gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-gtk3, curl, xz-utils, cpio, mbpfan
+Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit, python3-gi, gir1.2-gtk-3.0, xinput, x11-xkb-utils, python3-gi-cairo, gir1.2-pango-1.0, gnome-keyring, libpam-gnome-keyring, seahorse, libsecret-tools, ffmpeg, xclip, gir1.2-wnck-3.0, dpkg-repack, xserver-xorg-core, wireless-regdb, gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-gtk3, curl, xz-utils, cpio, mbpfan, gir1.2-gtksource-4
 Recommends: network-manager, libnotify-bin, flatpak, spice-vdagent
 Homepage: https://github.com/andrei67x/nordlicht-os
 Description: Nordlicht OS – Desktop, Looks, Widgets und Werkzeuge
@@ -259,6 +259,19 @@ if [ "$1" = configure ]; then
     # 0.8.6.1: Kernel-Härtung sofort setzen (sonst erst beim nächsten Start)
     sysctl -e -q -p /etc/sysctl.d/90-nordlicht.conf >/dev/null 2>&1 || true
     nmcli general reload conf >/dev/null 2>&1 || true
+    # 0.9.4: Auf einem fest installierten System den Starter „Auf die Mac-SSD installieren“ ausblenden
+    # (nur im laufenden System, nicht beim ISO-Bau – und nie auf dem Stick)
+    if [ ! -d /run/live/medium ] && [ ! -e /usr/local/share/applications/nordlicht-installieren.desktop ]; then
+      mkdir -p /usr/local/share/applications
+      printf '[Desktop Entry]\nType=Application\nName=Auf die Mac-SSD installieren\nHidden=true\n' \
+        > /usr/local/share/applications/nordlicht-installieren.desktop
+    fi
+    # 0.9.4: Startbild auch für schon installierte Macs (der Installer setzt es erst ab 0.9.4)
+    if [ ! -d /run/live/medium ] && [ -f /etc/default/grub ] && ! grep -q '^GRUB_BACKGROUND=' /etc/default/grub \
+       && [ -f /usr/share/backgrounds/nordlicht/grub.png ] && command -v update-grub >/dev/null; then
+      echo 'GRUB_BACKGROUND="/usr/share/backgrounds/nordlicht/grub.png"' >> /etc/default/grub
+      update-grub >/dev/null 2>&1 || true
+    fi
     # 0.9.3.4: Lüfterregelung (mbpfan) – die Bedingung entscheidet, ob sie auf diesem Mac läuft
     systemctl restart mbpfan.service >/dev/null 2>&1 || true
     # 0.8.5.5/0.8.5.9: T2-Tastatur und Grafiktreiber im initramfs – einmalig neu bauen

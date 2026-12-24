@@ -44,7 +44,7 @@ class Widgets(nlui.Fenster):
         self.an = {a[0]: a[0] in aktiv for a in ALLE}
 
         oben = nlui.liste(Gtk.SelectionMode.NONE)
-        self.haupt = Gtk.Switch(active=self.c["AN"] == "true")
+        self.haupt = Gtk.Switch(active=self.c["AN"] == "true", valign=Gtk.Align.CENTER)
         oben.add(nlui.zeile("nordlicht-widgets", "Widgets auf dem Schreibtisch",
                             "Aus: alle Widgets ausblenden (Einstellungen bleiben)", self.haupt))
         self.inhalt.pack_start(oben, False, False, 0)
@@ -65,11 +65,11 @@ class Widgets(nlui.Fenster):
             self.seite.append(s, s.capitalize())
         self.seite.set_active_id(self.c.get("SEITE", "rechts"))
         ein.add(nlui.zeile("view-app-grid", "Neu stapeln an der Seite", "Wohin „Neu anordnen“ die Widgets legt", self.seite, 28))
-        self.feiertage = Gtk.Switch(active=self.c.get("FEIERTAGE", "HH") != "aus")
+        self.feiertage = Gtk.Switch(active=self.c.get("FEIERTAGE", "HH") != "aus", valign=Gtk.Align.CENTER)
         ein.add(nlui.zeile("org.gnome.Calendar", "Feiertage im Kalender", "Hamburger Feiertage markieren", self.feiertage, 28))
-        self.m_wetter = Gtk.Switch(active=self.c.get("MENUE_WETTER") == "true")
+        self.m_wetter = Gtk.Switch(active=self.c.get("MENUE_WETTER") == "true", valign=Gtk.Align.CENTER)
         ein.add(nlui.zeile("org.xfce.panel", "Wetter in der Menüleiste", "", self.m_wetter, 28))
-        self.m_last = Gtk.Switch(active=self.c.get("MENUE_LAST") == "true")
+        self.m_last = Gtk.Switch(active=self.c.get("MENUE_LAST") == "true", valign=Gtk.Align.CENTER)
         ein.add(nlui.zeile("utilities-system-monitor", "CPU und RAM in der Menüleiste", "", self.m_last, 28))
         self.inhalt.pack_start(ein, False, False, 0)
 
@@ -93,7 +93,7 @@ class Widgets(nlui.Fenster):
                 b.set_sensitive(0 <= i + schritt < len(self.reihe))
                 b.connect("clicked", self.schieben, wid, schritt)
                 rechts.pack_start(b, False, False, 0)
-            s = Gtk.Switch(active=self.an[wid])
+            s = Gtk.Switch(active=self.an[wid], valign=Gtk.Align.CENTER)
             s.connect("notify::active", lambda sw, _p, w=wid: self.an.__setitem__(w, sw.get_active()))
             rechts.pack_start(s, False, False, 6)
             self.lb.add(nlui.zeile(ic, name, text, rechts, 32))

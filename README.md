@@ -12,7 +12,8 @@ du beim Start, welches System hochfährt.
 | **Basis** | Debian 13 (stable), ohne „Recommends“, also nur das Nötigste |
 | **Kernel** | t2linux-Kernel (LTS), läuft auf T2-Macs (2018–2020) **und** älteren Intel-Macs (2012–2017) |
 | **Oberfläche** | XFCE 4.20 mit zwei eigenen Designsprachen: **Kai** (nah an Debian) und **Seezeichen** (nah an Ubuntu), je hell und dunkel – mit eigenem Icon-Pack, Plank-Dock und eigenen Hintergründen |
-| **Apps** | Das **Kontor** bietet bei der ersten Anmeldung über 50 Open-Source-Apps zur Auswahl an, dazu optional **Claude** |
+| **Apps** | **Apps holen**: über 50 geprüfte Open-Source-Apps als Kacheln – bei der Einrichtung, im Willkommen-Fenster und unter Einstellungen → System, dazu optional **Claude**. Eigene Apps **Notizen** (speichert von selbst als .txt in ~/Notizen) und **Text** (schlichter Editor) |
+| **Alltag** | Dock bleibt stehen (nur im Vollbild weg, Maus an den unteren Rand holt es zurück), eigenes **Mitteilungszentrum** (Glocke in der Menüleiste, höchstens drei Banner, Nicht stören), Dateimanager mit Favoriten wie im Finder, Launchpad nur mit Programmen |
 | **Größe** | ca. 1 GB ISO, startet ab 2 GB RAM, flüssig ab 4 GB |
 | **WLAN** | Broadcom-`wl` fest eingebaut (MacBook Air 2013–2017, MacBook Pro 2012–2015). T2-Macs: Firmware per Willkommen-Fenster |
 | **Tastaturlicht & Lüfter (Macs ohne T2)** | Klassischer `applesmc` aus Linux als eigenes Modul (`applesmc_klassisch`) – die T2-Fassung lässt auf älteren Macs das Tastaturlicht dunkel. F5/F6 stellen es in zehn Stufen. `mbpfan` regelt die Lüfter (nur auf Macs ohne T2) |
@@ -134,7 +135,7 @@ erledigte Schritte bekommen ein Häkchen. Später öffnet es das N-Symbol im Doc
 | 🔒 **Absichern** | Eigenes Passwort für Anmeldung, Sperrbildschirm und Admin-Rechte |
 | 📶 **WLAN & Bluetooth** *(nur T2-Macs)* | Firmware einmalig aus macOS holen |
 | 🎨 **Dein Look** | Kai oder Seezeichen, hell/dunkel/automatisch – wirkt sofort |
-| ⚓ **Apps an Bord** | Das Kontor öffnen |
+| ⚓ **Apps an Bord** | Apps als Kacheln antippen und gleich holen |
 
 Alles Weitere (Widgets, Heimnetz, Bildschirm, Updates, *Fehler melden* …) steckt in den **Einstellungen**:
 eine aufgeräumte Übersicht nach Bereichen (Aussehen, Bildschirm & Geräte, Netz & Sicherheit, System, Hilfe & Info)
@@ -171,20 +172,20 @@ Wie bei macOS nach dem Auspacken führt ein Assistent im Vollbild Schritt für S
 | 🌍 **Sprache** | Deutsch, Englisch, Rumänisch, Französisch, Spanisch, Italienisch, Niederländisch, Polnisch – auch der Assistent selbst wechselt auf Englisch |
 | ⌨️ **Tastatur & Trackpad** | Layout (Mac-Varianten zuerst), Tippen zum Klicken, natürliches Scrollen, Tempo – wirkt sofort zum Ausprobieren |
 | 📶 **WLAN** | Netz wählen, Passwort eingeben; auf T2-Macs ohne WLAN-Firmware gibt es den Knopf zum Holen |
-| 👤 **Konto** *(SSD)* / 🔑 **Passwort** *(Stick)* | Auf der SSD legst du hier dein Admin-Konto an, auf dem Stick das Passwort für Anmeldung & `sudo`. Ein Passwort ist Pflicht; wer mag, meldet sich trotzdem automatisch an – `sudo`, Updates und Kontor fragen dann weiter nach dem Passwort |
+| 👤 **Konto** *(SSD)* / 🔑 **Passwort** *(Stick)* | Auf der SSD legst du hier dein Admin-Konto an, auf dem Stick das Passwort für Anmeldung & `sudo`. Ein Passwort ist Pflicht; wer mag, meldet sich trotzdem automatisch an – `sudo`, Updates und Apps holen fragen dann weiter nach dem Passwort |
 | 🎨 **Look** | Alle Looks mit Vorschau, dazu hell/dunkel/automatisch |
 | 🔒 **Updates & Datenschutz** | Automatische Sicherheitsupdates, Widgets und Wetter-Ort |
-| ⚓ **Apps** | Auswahl aus dem Kontor-Katalog mit den Vorlagen Jolle, Kutter und Lotse |
+| ⚓ **Apps** | Kacheln aus dem Katalog, Startpakete Jolle, Kutter und Lotse |
 
 - **Stick:** erscheint einmal beim ersten Start mit Persistenz (ersetzt Absichern-Dialog und Willkommen-Fenster).
 - **SSD:** nach der Installation startet Nordlicht direkt im Assistenten. Erst danach gibt es ein
   Benutzerkonto; das vorübergehende Einrichtungskonto wird anschließend gelöscht.
-- Alles lässt sich später ändern: Looks, Widgets, Kontor und Einstellungen findest du im Menü.
+- Alles lässt sich später ändern: Looks, Widgets, Apps und alle anderen Einstellungen findest du im Menü.
 
 ### Systemmenü & Apps
 
 Wie beim Mac: Das **Logo oben links** ist das Systemmenü – *Über Nordlicht* (Version, Mac-Modell,
-Prozessor, Speicher), Systemeinstellungen, Kontor, Updates, *Was ist neu*, *Fehler melden*, Bildschirm sperren, Benutzer
+Prozessor, Speicher), Systemeinstellungen, Updates, *Was ist neu*, *Fehler melden*, Bildschirm sperren, Benutzer
 wechseln, Abmelden, Ruhezustand, Neu starten und Ausschalten. Abmelden, Neu starten und Ausschalten fragen
 kurz nach (nach 60 Sekunden passiert es von selbst).
 
@@ -298,7 +299,7 @@ Beim Einschalten wählst du mit gedrückter **⌥ (Option)**-Taste; ohne ⌥ sta
 2. Ein Passwort für die Verschlüsselung festlegen – du gibst es bei jedem Start ein.
    **Vergessen = Daten weg.**
 3. Auf Wunsch nimmt der Installer deine Dateien & Einstellungen vom Stick mit (samt WLAN-Zugängen und
-   Kontor-Apps). Das Kopieren dauert 10–30 Minuten.
+   nachinstallierte Apps). Das Kopieren dauert 10–30 Minuten.
 
 **3. Starten:** Neu starten, **⌥** halten und den Eintrag **„EFI Boot“ der internen SSD** wählen
 (nicht den des Sticks). Nach dem Verschlüsselungs-Passwort startet der
@@ -371,6 +372,7 @@ ausgeführt), das Format steht in `usr/share/nordlicht/looks/LIESMICH`.
 | Sprache: GTK 3/4, Fensterleisten (1×/1,5×/2×), Dock, Mitteilungen | `usr/local/lib/nordlicht/design/sprachen-gen.py` |
 | Icon-Packs `Nordlicht-Kai`, `-Kai-Dunkel`, `-Seezeichen`, `-Seezeichen-Dunkel` | `usr/local/lib/nordlicht/design/icon-pakete.py` + SVG-Vorlagen in `design/icon-pakete/<sprache>/` |
 | Hintergründe (im Code gezeichnet, pycairo) | `paket/quellen/tapeten-gen.py` → `usr/share/backgrounds/nordlicht/` |
+| Startbild (GRUB auf Stick und SSD) | `paket/quellen/splash-gen.py` → `config/nordlicht-splash.png` (800×600) und `usr/share/backgrounds/nordlicht/grub.png` (1600×1000) |
 
 Ein neues Icon-Motiv ist eine SVG-Vorlage plus eine Zeile in `NAMEN`; `icon-pakete.py --vorschau bild.svg` zeigt alle
 Motive auf einen Blick. Die Motive sind auf dem Design-Canvas „Nordlicht Designsprachen – Kai & Seezeichen“ entstanden.
@@ -429,27 +431,22 @@ nordlicht-widgets --aus | --an | --status
 
 Technik: Jedes Widget ist ein eigenes, rahmenloses GTK-Fenster, gezeichnet mit Cairo/Pango (`/usr/local/lib/nordlicht/widgets/host.py`). Lage, Größe und Stil stehen in `~/.config/nordlicht/widgets.json`, die Daten holt `daten.py` im Hintergrund nach `~/.cache/nordlicht/widgets/`. Die Grundfarben pro Look stehen als `WIDGET_*`-Schlüssel in der `.look`-Datei.
 
-## ⚓ Das Kontor – Apps an Bord holen
+## ⚓ Apps holen
 
-Beim ersten Start **mit Persistenz** wählst du Apps direkt im Einrichtungsassistenten. Später findest du das Kontor im Dock oder im Willkommen-Fenster.
+Seit 0.9.4 gibt es kein eigenes Kontor-Fenster mehr: Dieselben Kacheln stecken im Einrichtungsassistenten, im Willkommen-Fenster und unter **Einstellungen → System → Apps holen** (dort auch **Entfernen**). Antippen wählt aus, „Holen“ installiert mit Fortschrittsbalken (Passwort per Dialog). Technik: `usr/local/lib/nordlicht/ui/appauswahl.py` → `pkexec nordlicht-kontor-install --fortschritt [--entfernen …]`.
 
-1. **Ladung wählen:**
+Die Startpakete (früher „Ladungen“):
 
-   | Ladung | Für wen | Inhalt |
+   | Startpaket | Für wen | Inhalt |
    |---|---|---|
    | ⛵ **Jolle** | Klein & flink | PDF, Passwörter, VLC, LocalSend, btop |
    | 🚤 **Kutter** | Der Alltag | Jolle + Thunderbird, LibreOffice, GIMP, Signal, Scanner … |
    | 🧭 **Lotse** | IT & Admins | Remmina, PuTTY, Wireshark, Nmap, Podman, VSCodium, Git, draw.io … |
-   | 🚢 **Containerschiff** | Alles | Der komplette Open-Source-Katalog |
-   | ✍️ **Selbst packen** | | Leere Liste |
 
-2. **Anpassen:** Haken setzen oder entfernen. Bereits installierte Apps sind mit „✓ an Bord“ markiert.
-3. **„Leinen los!“** Die Installation läuft sichtbar im Terminal.
-
-**🛒 App-Store:** Wer lieber stöbert als ankreuzt, holt sich im Kontor den Eintrag **„App-Store“** (GNOME Software, ca. 230 Pakete). Danach gibt es einen grafischen Store mit Suche, Screenshots und Updates für Debian- und Flathub-Apps. Er ist optional, damit das Grundsystem schlank bleibt.
+**🛒 App-Store:** Wer lieber stöbert als ankreuzt, holt sich unter *Apps holen* den Eintrag **„App-Store“** (GNOME Software, ca. 230 Pakete). Danach gibt es einen grafischen Store mit Suche, Screenshots und Updates für Debian- und Flathub-Apps. Er ist optional, damit das Grundsystem schlank bleibt.
 
 Quellen: Debian (apt) und, für Signal, Element, Telegram, LocalSend, VSCodium und draw.io, **Flathub**.
-Ohne Persistenz warnt das Kontor, weil alles nach dem Neustart wieder weg wäre.
+Ohne Persistenz kommt ein Hinweis, weil alles nach dem Neustart wieder weg wäre.
 
 **Eigene Apps ergänzen:** eine Zeile in `…/usr/share/nordlicht/kontor/katalog.tsv` (Felder mit Tab getrennt):
 ```
@@ -458,7 +455,7 @@ id   Kategorie   Name   Beschreibung   apt|flatpak   Pakete-oder-Flatpak-ID   J/
 Ohne GUI geht's auch: `sudo nordlicht-kontor-install vlc keepassxc` bzw. `nordlicht-kontor-install --liste`.
 
 ### 🤖 Claude
-Im Kontor gibt es unter „KI · nicht Open Source“ die **offiziellen** Anthropic-Pakete. Keins davon ist vorausgewählt:
+Unter *Apps holen* gibt es in der Kategorie „KI“ (nicht Open Source) die **offiziellen** Anthropic-Pakete. Keins davon ist vorausgewählt:
 
 | Eintrag | Was | Hinweis |
 |---|---|---|
@@ -500,10 +497,10 @@ Ein Modul kann außerdem ein `hook.chroot`-Skript (läuft beim Build im System) 
 | Desktop-Look (Panel, Fenster, Theme) | `config/includes.chroot_after_packages/etc/skel/.config/xfce4/…` |
 | Dock-Inhalt | `…/etc/dconf/db/local.d/00-nordlicht` + `…/etc/skel/.config/plank/dock1/launchers/` |
 | Hintergrundbilder | `paket/nordlicht-desktop/usr/share/backgrounds/nordlicht/` (Standard: `kai-dunkel.jpg`, gezeichnet von `paket/quellen/tapeten-gen.py`) |
-| App-Katalog fürs Kontor | `paket/nordlicht-desktop/usr/share/nordlicht/kontor/katalog.tsv` |
+| App-Katalog (Apps holen) | `paket/nordlicht-desktop/usr/share/nordlicht/kontor/katalog.tsv` |
 | Looks & Theme-Farben | `paket/nordlicht-desktop/usr/share/nordlicht/looks/`, `…/themes/`, `…/designsprache/rollen.json`, `…/usr/local/lib/nordlicht/design/` |
 | Widgets | `paket/nordlicht-desktop/usr/local/lib/nordlicht/widgets/` |
-| Nordlicht-Fenster (Willkommen, Kontor, Looks, Widgets, Bildschirm) | `paket/nordlicht-desktop/usr/local/lib/nordlicht/ui/` – gemeinsame GTK-Bausteine in `nlui.py` |
+| Nordlicht-Fenster (Willkommen, Apps holen, Looks, Widgets, Bildschirm, Notizen, Text, Mitteilungen) | `paket/nordlicht-desktop/usr/local/lib/nordlicht/ui/` – gemeinsame GTK-Bausteine in `nlui.py` |
 | Einmalige Umstellungen nach Updates | `paket/nordlicht-desktop/usr/local/lib/nordlicht/umstellen.sh` (läuft nur, wenn sich die Paketversion geändert hat) |
 | Bootmenü (Bild, Einträge, Timeout) | `config/nordlicht-splash.png` + `config/hooks/normal/0200-nordlicht-boot.hook.binary` |
 | Boot-Parameter (Sprache, Tastatur, Benutzer) | `BOOTAPPEND` in `build.sh` |
@@ -523,7 +520,7 @@ offen ist, weist das Willkommen-Fenster darauf hin und bietet „Jetzt absichern
 | Schutz | Was passiert |
 |---|---|
 | 🔐 **Verschlüsselte Persistenz** | „Persistenz einrichten“ legt die Partition mit **LUKS2** an. Beim Start fragt Nordlicht nach der Passphrase (deutsche Mac-Tastatur, auch die interne T2-Tastatur). Ohne sie ist ein verlorener Stick nicht lesbar. **Vergessen = Daten weg.** |
-| 🔑 **Passwort** | Beim ersten Start mit Persistenz fragt der Einrichtungsassistent danach (später: *Passwort & Bildschirmsperre*): danach fragen Anmeldung, `sudo`, Updates und Kontor nach dem Passwort. |
+| 🔑 **Passwort** | Beim ersten Start mit Persistenz fragt der Einrichtungsassistent danach (später: *Passwort & Bildschirmsperre*): danach fragen Anmeldung, `sudo`, Updates und Apps holen nach dem Passwort. |
 | 🔐 **Schlüsselbund** | GNOME Keyring ist Standard: Passwörter von Browsern, WLAN, Mail & Co. liegen verschlüsselt im Schlüsselbund und werden bei der Anmeldung mit deinem Passwort entsperrt. Verwalten: Apps-Kachel im Dock → *Passwörter und Schlüssel* (Seahorse). Passwort ändern mit `passwd`, dann zieht der Schlüsselbund mit. |
 | 🖥️ **Bildschirmsperre** | sperrt beim Zuklappen, im Ruhezustand und nach 5–30 Minuten Inaktivität. |
 | 🧱 **Firewall** | eingehend zu, ausgehend offen. LocalSend & Syncthing sind nur erreichbar, wenn die App installiert ist **und** du das Netz unter *Heimnetz* (`nordlicht-heimnetz`) als „Zuhause“ markiert hast – und auch dann nur aus dem eigenen Subnetz. Eigene Freigaben: `/etc/nordlicht/firewall.d/*.nft` |
@@ -555,7 +552,7 @@ selbst nach und zeigt einen Hinweis „Updates verfügbar“ mit dem Knopf *Jetz
 | Debian 13, Sicherheitsupdates | deb.debian.org, security.debian.org | apt |
 | T2-Pakete (Audio, Touch Bar, Lüfter, Firmware-Tool) | t2linux-Paketquelle | apt |
 | Claude Desktop / Claude Code (falls installiert) | Anthropic-Paketquellen | apt |
-| **Nordlicht selbst** (Looks, Themes, Widgets, Kontor, Willkommen, Updater) | **https://andrei67x.github.io/nordlicht-os/apt** | apt, Paket `nordlicht-desktop` |
+| **Nordlicht selbst** (Looks, Themes, Widgets, Apps holen, Willkommen, Updater) | **https://andrei67x.github.io/nordlicht-os/apt** | apt, Paket `nordlicht-desktop` |
 | **Kernel** (T2-Kernel + passender Broadcom-WLAN-Treiber) | **dieselbe Nordlicht-Paketquelle** | apt, Paket `nordlicht-kernel` |
 | Flatpak-Apps | Flathub | flatpak |
 
@@ -651,7 +648,7 @@ nordlicht-os/
 │   ├── includes.chroot_before_packages/   # T2-Module ins initramfs
 │   └── includes.chroot_after_packages/    # Systemvorgaben (Panel, Dock, Anmeldung, udev)
 ├── paket/                   # Paket nordlicht-desktop + Update-Paketquelle
-│   ├── nordlicht-desktop/   # Looks, Themes, Widgets, Kontor, Updater, Wallpaper …
+│   ├── nordlicht-desktop/   # Looks, Themes, Widgets, Apps holen, Notizen, Mitteilungen, Updater …
 │   ├── build-deb.sh         # baut das .deb (erzeugt dabei Themes, Icon-Packs, Fensterleisten)
 │   ├── quellen/             # Quellen, die nicht ins Paket gehören (tapeten-gen.py zeichnet die Hintergründe)
 │   ├── kernel-pakete.sh     # baut nordlicht-kernel + WLAN-Treiber wl + applesmc_klassisch + facetimehd

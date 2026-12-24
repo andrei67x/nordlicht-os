@@ -48,7 +48,8 @@ NAMEN = {
     "ordner-schreibtisch": ("places", ["user-desktop", "folder-desktop", "desktop"]),
     "terminal": ("apps", ["org.xfce.terminal", "org.xfce.terminalemulator", "org.xfce.terminal-settings", "utilities-terminal",
                           "terminal", "xfce4-terminal", "org.gnome.Terminal", "xterm"]),
-    "editor": ("apps", ["org.xfce.mousepad", "mousepad", "accessories-text-editor", "text-editor", "org.gnome.TextEditor",
+    "notizen": ("apps", ["nordlicht-notizen", "accessories-notes", "notes", "org.gnome.Notes", "xpad", "knotes"]),
+    "editor": ("apps", ["nordlicht-text", "org.xfce.mousepad", "mousepad", "accessories-text-editor", "text-editor", "org.gnome.TextEditor",
                         "gedit", "org.gnome.gedit"]),
     "einstellungen": ("apps", ["nordlicht-einstellungen", "org.xfce.settings.manager", "preferences-system", "preferences-desktop", "xfce4-settings-manager",
                                "systemsettings", "org.gnome.Settings", "gnome-control-center", "nordlicht-einrichtung"]),
@@ -79,6 +80,21 @@ NAMEN = {
     "usb_app": ("apps", ["nordlicht-persistenz", "org.xfce.volman", "usb-creator", "mintstick"]),
     "papierkorb": ("places", ["user-trash", "trashcan_empty", "user-trash-empty", "user-trash-full", "trashcan_full"]),
 }
+# Menüleiste: nm-applet bringt eigene, bunte Balken-Icons in hicolor/apps mit – die würden über „Nordlicht-
+# Originale“ vor Papirus gewinnen und passen nicht zu den übrigen Symbolen. Darum zeigen die Namen von
+# nm-applet auf die gleichwertigen, einfarbigen Papirus-Symbole der Menüleiste (22x22/panel).
+NM_STATUS = {f"nm-signal-{s}": f"network-wireless-{z}" for s, z in
+             (("00", 0), ("25", 20), ("50", 60), ("75", 80), ("100", 100))}
+NM_STATUS.update({f"nm-signal-{s}-secure": f"network-wireless-{z}-locked" for s, z in
+                  (("00", 0), ("25", 20), ("50", 60), ("75", 80), ("100", 100))})
+NM_STATUS.update({"nm-no-connection": "network-offline", "nm-device-wired": "network-wired",
+                  "nm-device-wired-secure": "network-wired", "nm-device-wired-autoip": "network-wired",
+                  "nm-device-wwan": "network-cellular-connected", "nm-vpn-active-lock": "network-vpn",
+                  "nm-vpn-standalone-lock": "network-vpn", "nm-wwan-tower": "network-cellular-connected"})
+for _st in (1, 2, 3):
+    for _b in range(1, 12):
+        NM_STATUS[f"nm-stage0{_st}-connecting{_b:02d}"] = "network-wireless-acquiring"
+
 # Motive, die eine andere Vorlage mitbenutzen
 VORLAGE = {"laufwerk_app": "laufwerk", "usb_app": "usb"}
 KONTEXTE = {"apps": "Applications", "places": "Places", "devices": "Devices"}
@@ -136,13 +152,16 @@ def icon(stil, modus, motiv, daten):
             f'<defs>{fuellen(defs, farbe, kennung)}{filt}</defs>{gruppe}</svg>\n')
 
 
-def index_theme(name, kommentar, erbt, kontexte):
+def index_theme(name, kommentar, erbt, kontexte, status=False):
     z = ["[Icon Theme]", f"Name={name}", f"Comment={kommentar}"]
     if erbt:
         z.append(f"Inherits={erbt}")
-    z += ["Example=folder", "Directories=" + ",".join(f"scalable/{k}" for k in kontexte), ""]
+    ordner = [f"scalable/{k}" for k in kontexte] + (["22x22/status"] if status else [])
+    z += ["Example=folder", "Directories=" + ",".join(ordner), ""]
     for k in kontexte:
         z += [f"[scalable/{k}]", f"Context={KONTEXTE[k]}", "Size=128", "MinSize=8", "MaxSize=512", "Type=Scalable", ""]
+    if status:   # Menüleisten-Symbole (Vektoren, darum für 16–48 px gültig)
+        z += ["[22x22/status]", "Context=Status", "Size=22", "MinSize=16", "MaxSize=48", "Type=Scalable", ""]
     return "\n".join(z)
 
 
@@ -212,10 +231,18 @@ def bauen(ziel_root, rollen, logo=None):
                     p.unlink()
                 p.symlink_to(f"{namen[0]}.svg")
             n += len(namen)
+        # nm-applet-Symbole → Papirus-Menüleistensymbole derselben Helligkeit (siehe NM_STATUS)
+        status = ziel / "22x22" / "status"
+        status.mkdir(parents=True, exist_ok=True)
+        for nm, papirus in NM_STATUS.items():
+            p = status / f"{nm}.svg"
+            if p.exists() or p.is_symlink():
+                p.unlink()
+            p.symlink_to(f"../../../{r['papirus']}/22x22/panel/{papirus}.svg")
         erbt = f"{ORIGINALE},{r['papirus']},Adwaita,hicolor"
         (ziel / "index.theme").write_text(index_theme(
             name, f"Nordlicht Icons {titel} ({'Nacht' if modus == 'nacht' else 'Tag'}) – {text}", erbt,
-            sorted(kontexte)), encoding="utf-8")
+            sorted(kontexte), status=True), encoding="utf-8")
         print(f"  {name}: {n} Icon-Namen ({titel}, {modus})")
     if logo:   # hicolor/nordlicht.svg: Anmeldebild, Rückfall für fremde Icon-Themes
         Path(logo).write_text(icon("kai", "tag", "logo", daten["kai"]), encoding="utf-8")

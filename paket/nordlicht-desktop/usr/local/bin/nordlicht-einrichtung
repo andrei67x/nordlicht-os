@@ -129,9 +129,9 @@ T = {
     "widgets": ("Wetter- und Tide-Widgets auf dem Schreibtisch", "Weather and tide widgets on the desktop"),
     "ort": ("Ort fürs Wetter", "Location for the weather"),
     "apps": ("Apps", "Apps"),
-    "apps_text": ("Was soll gleich mit an Bord? Alles Open Source – mehr gibt's später im Kontor.",
-                  "What should come aboard right away? All open source – more later in the Kontor."),
-    "apps_offline": ("Ohne Internet: Apps später im Kontor installieren.", "Offline: install apps later from the Kontor."),
+    "apps_text": ("Was soll gleich mit an Bord? Alles Open Source – mehr gibt's später unter Einstellungen → Apps holen.",
+                  "What should come aboard right away? All open source – more later in Settings → Get apps."),
+    "apps_offline": ("Ohne Internet: Apps später unter Einstellungen → Apps holen installieren.", "Offline: install apps later in Settings → Get apps."),
     "jolle": ("Jolle (schlank)", "Dinghy (lean)"),
     "kutter": ("Kutter (Alltag)", "Cutter (everyday)"),
     "lotse": ("Lotse (alles)", "Pilot (everything)"),
@@ -867,49 +867,24 @@ class Assistent(Gtk.Window):
 
     # Apps -----------------------------------------------------------------------
     def seite_apps(self):
+        # 0.9.4: dieselben Kacheln wie in Einstellungen → Apps (appauswahl.py), hier nur auswählen –
+        # installiert wird am Ende der Einrichtung
+        sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+        import appauswahl
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        apps = katalog()
-        self.app_knoepfe = {}
-        vor = Gtk.Box(spacing=8)
-        for kz, key in (("J", "jolle"), ("K", "kutter"), ("L", "lotse"), ("", "keine")):
-            k = Gtk.Button(label=t(key))
-            k.connect("clicked", lambda _b, kz=kz: self._apps_paket(kz))
-            vor.pack_start(k, False, False, 0)
-        b.pack_start(vor, False, False, 0)
-        liste = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        kat = None
-        for a in apps:
-            if a["kat"] != kat:
-                kat = a["kat"]
-                lab = Gtk.Label(xalign=0)
-                lab.set_markup(f"<b>{GLib.markup_escape_text(kat)}</b>")
-                lab.set_margin_top(8)
-                liste.pack_start(lab, False, False, 0)
-            c = Gtk.CheckButton(label=f'{a["name"]} – {a["text"]}')
-            c.get_child().set_ellipsize(Pango.EllipsizeMode.END)
-            c.set_active(a["id"] in self.wahl["apps"])
-            c.connect("toggled", lambda c, i=a["id"]: (self.wahl["apps"].add(i) if c.get_active()
-                                                        else self.wahl["apps"].discard(i)))
-            self.app_knoepfe[a["id"]] = (c, a["pakete"])
-            liste.pack_start(c, False, False, 0)
-        sw = Gtk.ScrolledWindow(vexpand=True)
-        sw.set_size_request(-1, 260)
-        sw.add(liste)
-        b.pack_start(sw, True, True, 0)
+        aa = appauswahl.AppAuswahl(gewaehlt=self.wahl["apps"], hell=True, hoehe=260,
+                                   bei_aenderung=lambda an, _weg: self.wahl.__setitem__("apps", an))
+        b.pack_start(aa, True, True, 0)
         self.apps_hinweis = Gtk.Label(xalign=0, wrap=True)
         self.apps_hinweis.get_style_context().add_class("klein")
         b.pack_start(self.apps_hinweis, False, False, 0)
 
         def pruefen():
             ok = online()
-            GLib.idle_add(lambda: (self.apps_hinweis.set_text("" if ok else t("apps_offline")), sw.set_sensitive(ok),
-                                   vor.set_sensitive(ok), False)[3])
+            GLib.idle_add(lambda: (self.apps_hinweis.set_text("" if ok else t("apps_offline")), aa.set_sensitive(ok),
+                                   False)[2])
         threading.Thread(target=pruefen, daemon=True).start()
         return b
-
-    def _apps_paket(self, kz):
-        for aid, (c, pakete) in self.app_knoepfe.items():
-            c.set_active(bool(kz) and kz in pakete)
 
     # Einrichten -------------------------------------------------------------------
     def seite_einrichten(self):

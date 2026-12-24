@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Notizen
+GenericName=Notizen
+Comment=Schnelle Notizen – speichern sich von selbst
+Exec=/usr/local/bin/nordlicht-notizen
+Icon=nordlicht-notizen
+Terminal=false
+StartupWMClass=nordlicht-notizen
+Categories=Utility;Office;
+Keywords=notiz;notizen;notes;text;liste;merken;
+Actions=neu;
+
+[Desktop Action neu]
+Name=Neue Notiz
+Exec=/usr/local/bin/nordlicht-notizen --neu

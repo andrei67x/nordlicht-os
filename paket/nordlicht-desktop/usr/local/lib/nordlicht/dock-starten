@@ -3,4 +3,6 @@
 # Plank weckt beim Start bamfdaemon (Punkte unter laufenden Apps); kennt systemd die Anzeige
 # noch nicht, scheitert bamfdaemon sechsmal hintereinander und bleibt aus (0.9.3.2).
 /usr/local/lib/nordlicht/umgebung-weitergeben
+# 0.9.4: holt das Dock im Vollbild nach vorn, wenn die Maus an den unteren Rand fährt (läuft nur einmal)
+(/usr/local/lib/nordlicht/dock-waechter >/dev/null 2>&1 &)
 exec plank "$@"

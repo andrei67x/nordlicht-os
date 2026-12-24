@@ -1,0 +1,433 @@
+#!/usr/bin/python3 -I
+# nordlicht-notizen – Notizen wie beim Mac: Liste links, Text rechts, speichert von selbst (0.9.4).
+#
+# Jede Notiz ist eine normale Textdatei in ~/Notizen (Dateiname = erste Zeile). Man kann sie also auch
+# mit jedem anderen Programm öffnen, sichern oder synchronisieren. Gelöschte Notizen landen im Papierkorb.
+#
+#   nordlicht-notizen            öffnet die Notizen
+#   nordlicht-notizen --neu      öffnet sie mit einer neuen, leeren Notiz
+import locale
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/nordlicht/ui")
+import nlui  # noqa: E402
+from nlui import Gdk, GLib, Gtk, Pango  # noqa: E402
+
+import gi  # noqa: E402
+from gi.repository import Gio  # noqa: E402
+
+try:
+    gi.require_version("GtkSource", "4")
+    from gi.repository import GtkSource  # noqa: E402
+except (ValueError, ImportError):
+    GtkSource = None
+
+ORDNER = Path(os.environ.get("NL_NOTIZEN") or Path.home() / "Notizen")
+ENDUNGEN = (".txt", ".md")
+OHNE_TITEL = "Neue Notiz"
+
+CSS = b"""
+.nl-notizen-liste { background-color: transparent; }
+.nl-notizen-liste row { padding: 8px 10px; border-radius: 10px; margin: 1px 6px; }
+.nl-notiz-titel { font-weight: 700; }
+.nl-notiz-vorschau { opacity: 0.65; font-size: 9pt; }
+.nl-notizen-seite { border-right: 1px solid alpha(currentColor, 0.10); }
+.nl-notizen-leiste { padding: 8px 10px; }
+.nl-notiz-text { font-size: 12pt; }
+.nl-notiz-text text { background-color: transparent; }
+.nl-notiz-leer { opacity: 0.55; font-size: 12pt; }
+"""
+
+
+def titel_von(text):
+    for z in text.splitlines():
+        z = z.strip().lstrip("#").strip()
+        if z:
+            return z
+    return ""
+
+
+def dateiname(titel):
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", titel)
+    name = re.sub(r"\s+", " ", name).strip(" .")[:60].strip()
+    return name or OHNE_TITEL
+
+
+def zeit_text(ts):
+    jetzt = time.localtime()
+    t = time.localtime(ts)
+    if t.tm_yday == jetzt.tm_yday and t.tm_year == jetzt.tm_year:
+        return time.strftime("%H:%M", t)
+    if time.time() - ts < 6 * 86400:
+        return ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][t.tm_wday]
+    return time.strftime("%d.%m.%y", t)
+
+
+def lesen(pfad):
+    roh = pfad.read_bytes()
+    for kod in ("utf-8", "latin-1"):
+        try:
+            return roh.decode(kod)
+        except UnicodeDecodeError:
+            continue
+    return roh.decode("utf-8", "replace")
+
+
+class Notizen(Gtk.Window):
+    def __init__(self, neu=False):
+        super().__init__(title="Notizen")
+        nlui.stil()
+        GLib.set_prgname("nordlicht-notizen")
+        self.set_icon_name("nordlicht-notizen")
+        self.set_default_size(980, 640)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        ORDNER.mkdir(parents=True, exist_ok=True)
+
+        self.aktuell = None          # Path der offenen Notiz (None = neu, noch nicht gespeichert)
+        self.geaendert = False
+        self.speicher_timer = 0
+        self.laden_laeuft = False
+        self.eigene_schreibzeit = 0.0
+
+        haupt = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, position=290)
+        self.add(haupt)
+
+        # ---- links: Leiste, Suche, Liste
+        links = nlui.klassen(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "nl-notizen-seite")
+        leiste = nlui.klassen(Gtk.Box(spacing=6), "nl-notizen-leiste")
+        self.suche = Gtk.SearchEntry(placeholder_text="Suchen")
+        self.suche.connect("search-changed", lambda *_: self.liste.invalidate_filter())
+        leiste.pack_start(self.suche, True, True, 0)
+        neu_knopf = Gtk.Button.new_from_icon_name("list-add-symbolic", Gtk.IconSize.BUTTON)
+        neu_knopf.set_tooltip_text("Neue Notiz (Strg+N)")
+        neu_knopf.connect("clicked", lambda *_: self.neue_notiz())
+        leiste.pack_start(neu_knopf, False, False, 0)
+        links.pack_start(leiste, False, False, 0)
+        self.liste = nlui.klassen(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), "nl-notizen-liste")
+        self.liste.set_filter_func(self._filter)
+        self.liste.connect("row-selected", self._gewaehlt)
+        self.liste.connect("button-press-event", self._rechtsklick)
+        sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        sw.add(self.liste)
+        links.pack_start(sw, True, True, 0)
+        haupt.pack1(links, False, False)
+
+        # ---- rechts: Kopf (Datum, Löschen) und Text
+        rechts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        kopf = nlui.klassen(Gtk.Box(spacing=6), "nl-notizen-leiste")
+        self.datum = nlui.label("", "nl-klein", xalign=0.5, umbruch=False)
+        kopf.set_center_widget(self.datum)
+        ordner_knopf = Gtk.Button.new_from_icon_name("folder-open-symbolic", Gtk.IconSize.BUTTON)
+        ordner_knopf.set_tooltip_text("Ordner „Notizen“ öffnen")
+        ordner_knopf.connect("clicked", lambda *_: nlui.befehl("xdg-open", str(ORDNER)))
+        kopf.pack_end(ordner_knopf, False, False, 0)
+        self.weg_knopf = Gtk.Button.new_from_icon_name("user-trash-symbolic", Gtk.IconSize.BUTTON)
+        self.weg_knopf.set_tooltip_text("Notiz in den Papierkorb")
+        self.weg_knopf.connect("clicked", lambda *_: self.loeschen())
+        kopf.pack_end(self.weg_knopf, False, False, 0)
+        rechts.pack_start(kopf, False, False, 0)
+
+        self.stapel = Gtk.Stack()
+        if GtkSource:
+            self.puffer = GtkSource.Buffer()
+            schema = GtkSource.StyleSchemeManager.get_default().get_scheme("nordlicht")
+            if schema:
+                self.puffer.set_style_scheme(schema)
+            self.text = GtkSource.View(buffer=self.puffer)
+        else:
+            self.puffer = Gtk.TextBuffer()
+            self.text = Gtk.TextView(buffer=self.puffer)
+        nlui.klassen(self.text, "nl-notiz-text")
+        self.text.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        for seite in ("left", "right"):
+            getattr(self.text, f"set_{seite}_margin")(42)
+        self.text.set_top_margin(18)
+        self.text.set_bottom_margin(40)
+        self.text.set_pixels_below_lines(4)
+        self.titel_tag = self.puffer.create_tag("titel", scale=1.55, weight=Pango.Weight.BOLD, pixels_below_lines=10)
+        self.puffer.connect("changed", self._geaendert)
+        tsw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        tsw.add(self.text)
+        self.stapel.add_named(tsw, "text")
+        leer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.CENTER)
+        leer.pack_start(nlui.icon("nordlicht-notizen", 96), False, False, 0)
+        leer.pack_start(nlui.label("Noch keine Notizen", "nl-notiz-leer", xalign=0.5), False, False, 0)
+        los = nlui.klassen(Gtk.Button(label="Neue Notiz", halign=Gtk.Align.CENTER), "suggested-action")
+        los.connect("clicked", lambda *_: self.neue_notiz())
+        leer.pack_start(los, False, False, 0)
+        self.stapel.add_named(leer, "leer")
+        rechts.pack_start(self.stapel, True, True, 0)
+        haupt.pack2(rechts, True, False)
+
+        self.connect("key-press-event", self._taste)
+        self.connect("delete-event", self._zu)
+
+        # Ordner beobachten: Notizen aus anderen Programmen oder vom Sync tauchen sofort auf
+        self.waechter = Gio.File.new_for_path(str(ORDNER)).monitor_directory(Gio.FileMonitorFlags.NONE, None)
+        self.waechter.connect("changed", self._ordner_geaendert)
+        self.neu_laden_timer = 0
+
+        self.liste_laden()
+        if neu or not self.dateien():
+            self.neue_notiz()
+        else:
+            self.liste.select_row(self.liste.get_row_at_index(0))
+            GLib.idle_add(lambda: self.text.grab_focus() and False)   # gleich weiterschreiben, nicht suchen
+
+    # ------------------------------------------------------------ Liste
+    def dateien(self):
+        try:
+            fs = [p for p in ORDNER.iterdir() if p.suffix.lower() in ENDUNGEN and p.is_file() and not p.name.startswith(".")]
+        except OSError:
+            return []
+        return sorted(fs, key=lambda p: p.stat().st_mtime, reverse=True)
+
+    def liste_laden(self, waehlen=None):
+        waehlen = waehlen or self.aktuell
+        for r in self.liste.get_children():
+            self.liste.remove(r)
+        ziel = None
+        for p in self.dateien():
+            try:
+                text = lesen(p)
+            except OSError:
+                continue
+            zeilen = [z.strip() for z in text.splitlines() if z.strip()]
+            titel = titel_von(text) or p.stem
+            rest = " ".join(zeilen[1:])[:80] or "Kein weiterer Text"
+            row = Gtk.ListBoxRow()
+            row.pfad = p
+            row.suchtext = (p.stem + " " + text).casefold()
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            t = nlui.label(titel, "nl-notiz-titel", umbruch=False)
+            t.set_ellipsize(Pango.EllipsizeMode.END)
+            box.pack_start(t, False, False, 0)
+            v = nlui.label(f"{zeit_text(p.stat().st_mtime)}   {rest}", "nl-notiz-vorschau", umbruch=False)
+            v.set_ellipsize(Pango.EllipsizeMode.END)
+            box.pack_start(v, False, False, 0)
+            row.add(box)
+            self.liste.add(row)
+            if waehlen and p == waehlen:
+                ziel = row
+        self.liste.show_all()
+        if ziel:
+            self.liste.handler_block_by_func(self._gewaehlt)
+            self.liste.select_row(ziel)
+            self.liste.handler_unblock_by_func(self._gewaehlt)
+        self._leer_pruefen()
+
+    def _leer_pruefen(self):
+        leer = not self.liste.get_children() and self.aktuell is None and not self._text()
+        self.stapel.set_visible_child_name("leer" if leer and not self.text.has_focus() else "text")
+        self.weg_knopf.set_sensitive(self.aktuell is not None or bool(self._text()))
+
+    def _filter(self, row):
+        q = self.suche.get_text().strip().casefold()
+        return not q or all(w in row.suchtext for w in q.split())
+
+    def _gewaehlt(self, _l, row):
+        if row is None or row.pfad == self.aktuell:
+            return
+        self.speichern()
+        self.oeffnen(row.pfad)
+
+    # ------------------------------------------------------------ Öffnen / Neu / Löschen
+    def _text(self):
+        return self.puffer.get_text(self.puffer.get_start_iter(), self.puffer.get_end_iter(), True)
+
+    def _puffer_setzen(self, text):
+        self.laden_laeuft = True
+        if GtkSource:
+            self.puffer.begin_not_undoable_action()
+        self.puffer.set_text(text)
+        if GtkSource:
+            self.puffer.end_not_undoable_action()
+        self.laden_laeuft = False
+        self._titel_auszeichnen()
+        self.geaendert = False
+
+    def oeffnen(self, pfad):
+        try:
+            text = lesen(pfad)
+        except OSError as e:
+            self.datum.set_text(f"Lässt sich nicht öffnen: {e.strerror or e}")
+            return
+        self.aktuell = pfad
+        self._puffer_setzen(text)
+        self.puffer.place_cursor(self.puffer.get_end_iter())
+        self._datum_zeigen()
+        self.stapel.set_visible_child_name("text")
+        self._leer_pruefen()
+
+    def neue_notiz(self):
+        self.speichern()
+        self.aktuell = None
+        self._puffer_setzen("")
+        self.liste.unselect_all()
+        self.suche.set_text("")
+        self.stapel.set_visible_child_name("text")
+        self.datum.set_text("Neue Notiz – die erste Zeile wird zum Titel")
+        self.text.grab_focus()
+        self._leer_pruefen()
+
+    def loeschen(self):
+        if self.speicher_timer:
+            GLib.source_remove(self.speicher_timer)
+            self.speicher_timer = 0
+        if self.aktuell and self.aktuell.exists():
+            try:
+                Gio.File.new_for_path(str(self.aktuell)).trash(None)
+            except GLib.Error:
+                self.aktuell.unlink(missing_ok=True)   # ohne Papierkorb (z. B. anderes Laufwerk)
+        self.aktuell = None
+        self._puffer_setzen("")
+        self.liste_laden()
+        erste = self.liste.get_row_at_index(0)
+        if erste:
+            self.liste.select_row(erste)
+        else:
+            self.datum.set_text("")
+            self._leer_pruefen()
+
+    # ------------------------------------------------------------ Speichern
+    def _geaendert(self, *_):
+        self._titel_auszeichnen()
+        if self.laden_laeuft:
+            return
+        self.geaendert = True
+        if self.speicher_timer:
+            GLib.source_remove(self.speicher_timer)
+        self.speicher_timer = GLib.timeout_add(700, self._speichern_timer)
+
+    def _speichern_timer(self):
+        self.speicher_timer = 0
+        self.speichern()
+        return False
+
+    def speichern(self):
+        if self.speicher_timer:
+            GLib.source_remove(self.speicher_timer)
+            self.speicher_timer = 0
+        if not self.geaendert:
+            return
+        text = self._text()
+        self.geaendert = False
+        if not text.strip():
+            if self.aktuell and self.aktuell.exists():   # leer geräumt: wie bei Apple einfach weg
+                self.aktuell.unlink(missing_ok=True)
+                self.aktuell = None
+                self.liste_laden()
+            return
+        name = dateiname(titel_von(text))
+        endung = self.aktuell.suffix if self.aktuell else ".txt"
+        ziel = ORDNER / f"{name}{endung}"
+        if ziel != self.aktuell:
+            n = 2
+            while ziel.exists() and ziel != self.aktuell:
+                ziel = ORDNER / f"{name} {n}{endung}"
+                n += 1
+        try:
+            tmp = ziel.with_name(f".{ziel.name}.speichern")
+            tmp.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+            os.replace(tmp, ziel)
+            if self.aktuell and self.aktuell != ziel and self.aktuell.exists():
+                self.aktuell.unlink()                       # umbenannt: alter Name weg
+        except OSError as e:
+            self.datum.set_text(f"Nicht gespeichert: {e.strerror or e}")
+            self.geaendert = True
+            return
+        self.eigene_schreibzeit = time.monotonic()
+        self.aktuell = ziel
+        self.liste_laden(ziel)
+        self._datum_zeigen()
+
+    def _datum_zeigen(self):
+        if self.aktuell and self.aktuell.exists():
+            t = time.localtime(self.aktuell.stat().st_mtime)
+            self.datum.set_text(time.strftime("%-d. %B %Y um %H:%M", t))
+
+    def _titel_auszeichnen(self):
+        a, e = self.puffer.get_start_iter(), self.puffer.get_end_iter()
+        self.puffer.remove_tag(self.titel_tag, a, e)
+        ende = self.puffer.get_start_iter()
+        if not ende.ends_line():
+            ende.forward_to_line_end()
+        self.puffer.apply_tag(self.titel_tag, self.puffer.get_start_iter(), ende)
+
+    # ------------------------------------------------------------ Ordner beobachten
+    def _ordner_geaendert(self, *_):
+        if self.neu_laden_timer:
+            GLib.source_remove(self.neu_laden_timer)
+        self.neu_laden_timer = GLib.timeout_add(500, self._von_aussen)
+
+    def _von_aussen(self):
+        self.neu_laden_timer = 0
+        eigenes = time.monotonic() - self.eigene_schreibzeit < 1.5   # gerade selbst gespeichert
+        if self.aktuell and not self.aktuell.exists() and not eigenes:
+            self.aktuell = None if not self.geaendert else self.aktuell
+        elif self.aktuell and not self.geaendert and not eigenes:
+            try:
+                neu = lesen(self.aktuell)
+                if neu != self._text():
+                    self._puffer_setzen(neu)
+            except OSError:
+                pass
+        self.liste_laden()
+        return False
+
+    # ------------------------------------------------------------ Bedienung
+    def _rechtsklick(self, _w, ev):
+        if ev.button != 3:
+            return False
+        row = self.liste.get_row_at_y(int(ev.y))
+        if row is None:
+            return False
+        self.liste.select_row(row)
+        menue = Gtk.Menu()
+        for text, fn in (("Im Ordner zeigen", lambda *_: nlui.befehl("xdg-open", str(row.pfad.parent))),
+                         ("Mit anderem Programm öffnen", lambda *_: nlui.befehl("xdg-open", str(row.pfad))),
+                         ("In den Papierkorb", lambda *_: self.loeschen())):
+            m = Gtk.MenuItem(label=text)
+            m.connect("activate", fn)
+            menue.append(m)
+        menue.show_all()
+        menue.popup_at_pointer(ev)
+        return True
+
+    def _taste(self, _w, ev):
+        strg = ev.state & Gdk.ModifierType.CONTROL_MASK
+        if strg and ev.keyval in (Gdk.KEY_n, Gdk.KEY_N):
+            self.neue_notiz()
+            return True
+        if strg and ev.keyval in (Gdk.KEY_f, Gdk.KEY_F):
+            self.suche.grab_focus()
+            return True
+        if strg and ev.keyval in (Gdk.KEY_s, Gdk.KEY_S):
+            self.speichern()
+            return True
+        if strg and ev.keyval in (Gdk.KEY_q, Gdk.KEY_Q, Gdk.KEY_w, Gdk.KEY_W):
+            self.close()
+            return True
+        return False
+
+    def _zu(self, *_):
+        self.speichern()
+        Gtk.main_quit()
+        return False
+
+
+if __name__ == "__main__":
+    try:
+        locale.setlocale(locale.LC_ALL, "")   # Monatsnamen auf Deutsch
+    except locale.Error:
+        pass
+    fenster = Notizen(neu="--neu" in sys.argv)
+    fenster.show_all()
+    Gtk.main()
