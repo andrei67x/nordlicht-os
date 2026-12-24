@@ -135,8 +135,14 @@ BUILD_NR="${BUILD_NR:-0}" bash "$ROOT/paket/build-deb.sh" config/packages.chroot
   echo "cat > /tmp/kernel-pakete.sh <<'NORDLICHT_KERNEL_SKRIPT'"
   cat "$ROOT/paket/kernel-pakete.sh"
   echo 'NORDLICHT_KERNEL_SKRIPT'
+  # Quellen, die kernel-pakete.sh neben sich erwartet (applesmc_klassisch, facetimehd, T2-Schlüssel) –
+  # im chroot gibt es das Repo nicht, darum als Archiv im Hook (seit 0.9.3.2 fehlten sie im ISO-Bau)
+  echo "base64 -d <<'NORDLICHT_QUELLEN' | tar -xz -C /tmp"
+  tar -czf - -C "$ROOT/paket" quellen/applesmc-klassisch quellen/facetimehd \
+    nordlicht-desktop/usr/share/keyrings/nordlicht-t2-archive.asc | base64
+  echo 'NORDLICHT_QUELLEN'
   echo 'bash /tmp/kernel-pakete.sh /tmp/nordlicht-kernel-out --installieren'
-  echo 'rm -rf /tmp/kernel-pakete.sh /tmp/nordlicht-kernel-out'
+  echo 'rm -rf /tmp/kernel-pakete.sh /tmp/nordlicht-kernel-out /tmp/quellen /tmp/nordlicht-desktop'
   echo '# Der Kernel des ISOs bleibt immer installiert: Das Bootmenü des Sticks bietet ihn als Rückfall an.'
   printf 'apt-mark manual %q >/dev/null\n' "$KIMAGE"
 } > config/hooks/normal/0150-nordlicht-kernel.hook.chroot
