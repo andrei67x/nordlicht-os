@@ -2,6 +2,24 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.4.1",
+   "datum": "Dezember 2026",
+   "titel": "Passt aufs Bild",
+   "einleitung": "Feinschliff nach dem ersten Lotse-Bericht mit 0.9.4.",
+   "punkte": [
+    {
+     "icon": "plank",
+     "titel": "Fenster passen über das Dock",
+     "text": "Apps, die sich eine zu große Fenstergröße gemerkt haben (z.B. Firefox oder Thunderbird), werden beim Öffnen so eingepasst, dass nichts unter dem Dock verschwindet."
+    },
+    {
+     "icon": "nordlicht-lotse",
+     "titel": "Lotse",
+     "text": "Fremde Apps mit eigener Titelleiste sind nur noch ein Hinweis, und der Tipp zum Entfernen doppelter Apps zeigt auf „Apps holen“."
+    }
+   ]
+  },
+  {
    "version": "0.9.4",
    "datum": "Dezember 2026",
    "titel": "Alltag",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dock-waechter – das Dock im Vollbild wie beim Mac.
+"""dock-waechter – das Dock im Vollbild wie beim Mac, und neue Fenster passen über das Dock (0.9.4.1).
 
 Normal ist das Dock immer da und hält seinen Platz frei (Plank „Nie ausblenden“ reserviert den Streifen,
 maximierte Fenster enden darüber). Nur ein Vollbildfenster deckt es zu. Fährt die Maus dann an den
@@ -43,12 +43,58 @@ def vollbild(a, w):
     return bool(w) and a.atom("_NET_WM_STATE_FULLSCREEN") in a.zahlen(w, "_NET_WM_STATE")
 
 
+def einpassen(a, w):
+    """Neues Fenster größer als die Arbeitsfläche (z. B. gemerkte Größe von vor dem Dock-Streifen)?
+    Dann nach oben schieben und notfalls kleiner machen – wie macOS. Maximierte/Vollbild-Fenster nicht."""
+    if a.typ(w) != "normal" or a.transient_fuer(w):
+        return
+    zustand = a.zahlen(w, "_NET_WM_STATE")
+    if any(a.atom(f"_NET_WM_STATE_{z}") in zustand for z in ("FULLSCREEN", "MAXIMIZED_VERT", "HIDDEN")):
+        return
+    lage, fl = a.lage(w), a.arbeitsflaeche()
+    if not lage or not fl:
+        return
+    x, y, b, h = lage
+    l, r, o, u = a.rahmen(w) or (0, 0, 0, 0)
+    ax, ay, ab, ah = fl
+    fx, fy, fb, fh = x - l, y - o, b + l + r, h + o + u
+    if fy >= ay and fy + fh <= ay + ah and fx >= ax and fx + fb <= ax + ab:
+        return
+    mind = a.min_groesse(w) or (1, 1)
+    nb = max(min(b, ab - l - r), mind[0])
+    nh = max(min(h, ah - o - u), mind[1])
+    nfx = min(max(fx, ax), ax + ab - (nb + l + r))
+    nfy = min(max(fy, ay), ay + ah - (nh + o + u))
+    # _NET_MOVERESIZE_WINDOW: Schwerkraft „statisch“ (10) = Koordinaten des Inhalts, x/y/b/h gesetzt, Quelle 2
+    flags = 10 | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (2 << 12)
+    a.nachricht(w, "_NET_MOVERESIZE_WINDOW", [flags, max(ax, nfx + l), max(ay, nfy + o), nb, nh])
+    a.sync()
+    if LOG:
+        with open(LOG, "a") as f:
+            print(f"eingepasst {w}: {lage} -> {(nfx + l, nfy + o, nb, nh)} Fläche {fl}", file=f)
+
+
 def main():
     _lock = sperre()  # noqa: F841 – offen halten
     a = Anzeige()
     vorn, dock, naechste_suche, vollbild_fenster = False, 0, 0.0, 0
+    bekannt = set(a.fenster_liste())   # was beim Start schon offen ist, bleibt, wie es ist
+    faellig = {}                        # Fenster -> [Zeitpunkte, zu denen es geprüft wird]
     while True:
         jetzt = time.monotonic()
+        # Neue Fenster zweimal kurz nach dem Öffnen prüfen (Apps setzen ihre Größe oft erst nach dem Zeigen)
+        liste = set(a.fenster_liste())
+        for w in liste - bekannt:
+            faellig[w] = [jetzt + 0.6, jetzt + 2.0]
+        bekannt = liste
+        for w in list(faellig):
+            if w not in liste:
+                del faellig[w]
+            elif faellig[w][0] <= jetzt:
+                faellig[w].pop(0)
+                einpassen(a, w)
+                if not faellig[w]:
+                    del faellig[w]
         if not dock or jetzt >= naechste_suche:
             dock = plank_fenster(a)
             naechste_suche = jetzt + 10

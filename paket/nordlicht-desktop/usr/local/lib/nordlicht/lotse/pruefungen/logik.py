@@ -48,7 +48,7 @@ NORDLICHT_GEGENSTUECKE = {
     "nordlicht-foto.desktop": ("Bildschirmfoto", ["screenshooter", "flameshot", "gnome-screenshot", "spectacle"]),
     "nordlicht-apps.desktop": ("Launchpad", ["appfinder", "rofi", "ulauncher", "albert"]),
     "nordlicht-heimnetz.desktop": ("Heimnetz/Firewall", ["gufw", "firewall-config"]),
-    "nordlicht-kontor.desktop": ("Kontor (Apps)", ["org.gnome.software", "gnome-software", "plasma-discover",
+    "nordlicht-kontor.desktop": ("Apps holen", ["org.gnome.software", "gnome-software", "plasma-discover",
                                                     "mintinstall"]),
     "nordlicht-aktualisieren.desktop": ("Updates", ["update-manager", "software-properties-gtk", "mintupdate"]),
     "nordlicht-widgets.desktop": ("Widgets", ["conky-manager", "gnome-extensions"]),
@@ -208,12 +208,12 @@ def gleiche_aufgabe(ktx):
                    f"{len(treffer)} {name}: " + ", ".join(a.get_display_name() for a in treffer[:4]),
                    "Mehrere Apps für dieselbe Aufgabe – im Launchpad und bei „Öffnen mit“ weiß man nicht, welche "
                    "gemeint ist, und Updates kosten doppelt Platz.", beleg="\n".join(zeilen),
-                   tipp="Die überflüssige im Kontor oder mit sudo apt remove PAKET entfernen.",
+                   tipp="Die überflüssige unter Einstellungen → Apps holen entfernen (oder mit sudo apt remove PAKET).",
                    bereich="Kontor & Apps")
 
 
 def kontor_pakete():
-    """Pakete, die das Kontor selbst anbietet – wer sie dort holt, will sie bewusst zusätzlich."""
+    """Pakete aus dem Katalog von „Apps holen“ – wer sie dort holt, will sie bewusst zusätzlich."""
     raus = set()
     try:
         with open("/usr/share/nordlicht/kontor/katalog.tsv", encoding="utf-8") as f:

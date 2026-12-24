@@ -230,9 +230,12 @@ def _fenster_pruefen(ktx, anz, w, name, bereich, modus_pruefen):
 
     # Titelleiste & Rahmen
     if csd:
-        yield Fund("niedrig", f"{name} zeichnet eine eigene Titelleiste",
+        # Nordlicht-/Xfce-Apps sollen die Nordlicht-Leiste haben; fremde Apps (GNOME, Inkscape …) zeichnen ihre
+        # Leiste oft selbst – das kann Nordlicht nicht ändern, darum dort nur ein Hinweis (0.9.4.1)
+        yield Fund("niedrig" if modus_pruefen else "info", f"{name} zeichnet eine eigene Titelleiste",
                    "Statt der Nordlicht-Leiste der Designsprache (Kai oder Seezeichen) – sieht anders aus als die übrigen "
-                   "Fenster.", bild=bild, kategorie="konsistenz", bereich=bereich)
+                   "Fenster." + ("" if modus_pruefen else " Die App bringt ihre Leiste selbst mit – ohne Folgen."),
+                   bild=bild, kategorie="konsistenz", bereich=bereich)
     elif o < 8 and not eigen:
         yield Fund("hoch", f"{name}: keine Titelleiste",
                    "Ohne Titelleiste lässt sich das Fenster weder verschieben noch über die Knöpfe schließen – "
