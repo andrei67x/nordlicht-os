@@ -2,6 +2,19 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.3.5",
+   "datum": "Dezember 2026",
+   "titel": "Lüfter, diesmal richtig",
+   "einleitung": "Kleine Korrektur zu 0.9.3.4.",
+   "punkte": [
+    {
+     "icon": "temperature",
+     "titel": "Lüfterregelung startet",
+     "text": "Die neue Lüfterregelung für Macs ohne T2 kam ohne Startrecht an und blieb deshalb still aus. Jetzt läuft sie."
+    }
+   ]
+  },
+  {
    "version": "0.9.3.4",
    "datum": "Dezember 2026",
    "titel": "Kühler Kopf",

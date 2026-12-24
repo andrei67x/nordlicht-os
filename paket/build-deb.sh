@@ -187,6 +187,10 @@ done
 find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
 find "$STAGE" -type d -exec chmod 0755 {} +
 find "$STAGE" -type f -exec chmod 0644 {} +
+# Hilfsskripte mit #! ausführbar machen – eine feste Liste vergisst neue (0.9.3.5: luefter-pruefen fehlte)
+find "$STAGE/usr/local/lib/nordlicht" -type f -size -2M | while read -r f; do
+  [ "$(head -c 2 "$f")" = '#!' ] && chmod 0755 "$f"
+done
 chmod 0755 "$STAGE"/usr/local/bin/* "$STAGE"/usr/local/sbin/* "$STAGE"/etc/kernel/*/zz-nordlicht-boot "$STAGE"/etc/initramfs/post-update.d/zz-nordlicht-boot \
   "$STAGE"/usr/local/lib/nordlicht/gsk-renderer "$STAGE"/usr/local/lib/nordlicht/design/*.py \
   "$STAGE"/usr/local/lib/nordlicht/themes/* "$STAGE"/usr/local/lib/nordlicht/widgets/daten.py \
