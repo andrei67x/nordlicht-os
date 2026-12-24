@@ -62,6 +62,10 @@ def bekannt(ident, text):
     return None
 
 
+def kamera_firmware_da():
+    return any(Path(d, "facetimehd/firmware.bin").exists() for d in ("/lib/firmware", "/usr/lib/firmware"))
+
+
 def einheit_aus(text):
     m = re.search(r"Failed to start ([\w@.\-]+?)\.service|Failed to start ([\w@.\-]+)", text or "")
     return (m.group(1) or m.group(2)) if m else None
@@ -111,7 +115,16 @@ def zeile_zeigen(zeit, ident, text):
 def protokoll(ktx):
     start = getattr(ktx, "sitzung_start", None)
     gruppen, letzt, aktuell, harmlos = Counter(), {}, Counter(), Counter()
+    kamera_ohne_fw = None
     for zeit, ident, text in journal(ktx, "-p", "err"):
+        # FaceTime-Kamera: Fehler -2 heißt „Datei fehlt“ – die Firmware, die erst bei Apple geladen wird
+        if ident == "kernel" and re.search(r"facetimehd.*probe with driver facetimehd failed with error -2", text):
+            if kamera_firmware_da():
+                harmlos[(ident, "Kamera-Firmware fehlte beim Start – inzwischen eingerichtet, die Meldung "
+                                "verschwindet nach dem nächsten Neustart.")] += 1
+            else:
+                kamera_ohne_fw = zeile_zeigen(zeit, ident, text)
+            continue
         erkl = bekannt(ident, text)
         if erkl:
             harmlos[(ident, erkl)] += 1
@@ -149,6 +162,12 @@ def protokoll(ktx):
                    "Seit dem letzten Start im Systemprotokoll (Priorität „Fehler“)."
                    + ("" if ist_nl else " Kommt nicht von Nordlicht selbst – meist ein Treiber oder Debian-Dienst."),
                    beleg=beleg, tipp=f"journalctl -b -p err -t {ident}", kategorie="fehler")
+    if kamera_ohne_fw:
+        yield Fund("niedrig", "Kamera wartet auf ihre Firmware",
+                   "Der Kamera-Treiber ist da, aber die Firmware fehlt noch (Fehler -2 = Datei fehlt). Apple "
+                   "liefert sie nur mit macOS aus – die Kamera-App lädt sie mit einem Klick direkt bei Apple.",
+                   beleg=kamera_ohne_fw, tipp="Kamera-App öffnen → „Kamera einrichten“", bereich="Hardware",
+                   kategorie="fehler")
     if harmlos:
         yield Fund("info", f"{sum(harmlos.values())} bekannte, harmlose Meldungen im Protokoll",
                    "Diese Meldungen tauchen bei Macs unter Linux bzw. Debian immer auf und haben keine Folgen.",

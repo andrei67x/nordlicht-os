@@ -11,7 +11,8 @@ from pathlib import Path
 
 from kern import Fund, pruefung
 
-from .oberflaeche import _fenster_pruefen, anzeige, beenden, foto, Pixel, warte_neues_fenster
+from .oberflaeche import (_fenster_pruefen, anzeige, beenden, foto, hauptfenster, nebenfenster, Pixel,
+                          warte_neues_fenster)
 
 Z = "zufall"
 SITZUNG = "/usr/local/lib/nordlicht/sitzung-pruefen"
@@ -24,6 +25,18 @@ TABU_EXEC = re.compile(r"conky|plank|xfdesktop|xfce4-panel|nordlicht-widgets|nor
                        r"nordlicht-einrichtung|xfce4-session|xdg-open|\bsh -c\b", re.I)
 TABU_NAME = re.compile(r"abmeld|ausschalt|neustart|neu starten|sperr|lock|log ?out|shut ?down|install|"
                        r"bildschirmfoto|screenshot|aufnahme|ruhezustand|suspend", re.I)
+
+
+def _warten(proz, frist=3):
+    """Bis der Prozess wirklich weg ist – sonst stolpert der nächste Start über seine Reste."""
+    try:
+        proz.wait(timeout=frist)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proz.pid, 9)
+            proz.wait(timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def laeuft(name):
@@ -126,6 +139,19 @@ def zufaellige_apps(ktx):
                 yield Fund("niedrig", f"{name} braucht {dauer:.1f} s bis zum Fenster", kategorie="ux",
                            bereich="Kontor & Apps")
             ktx.schlafen(1.5)
+            # Startdialoge (Willkommen, Tipps, Update-Hinweis) zuerst wegklicken – wie ein Mensch auch.
+            # Sonst misst der Test den Dialog statt der App, und das Hauptfenster lässt sich nicht schließen.
+            w = hauptfenster(anz, vorher, w)
+            dialoge = nebenfenster(anz, vorher, w)
+            for d in dialoge:
+                anz.schliessen_bitten(d)
+            if dialoge:
+                t1 = time.monotonic()
+                while time.monotonic() - t1 < 3 and any(d in anz.fenster_liste() for d in dialoge):
+                    time.sleep(0.1)
+                ktx.schlafen(0.8)
+                anz.aktivieren(w)   # der Fokus springt nach dem Dialog nicht bei jeder App zurück
+                ktx.schlafen(0.3)
             # Hell/Dunkel nur bei Nordlicht-/Xfce-Apps prüfen – Bildbetrachter, Browser & Co. zeigen Inhalte
             eigene = re.match(r"(nordlicht|org\.xfce|xfce|thunar|mousepad)", (app.get_id() or "").lower())
             yield from _fenster_pruefen(ktx, anz, w, name, "Kontor & Apps", bool(eigene))
@@ -135,8 +161,16 @@ def zufaellige_apps(ktx):
             while time.monotonic() - t1 < 5 and w in anz.fenster_liste():
                 time.sleep(0.1)
             if w in anz.fenster_liste():
-                yield Fund("mittel", f"{name} lässt sich nicht schließen", kategorie="zuverlaessigkeit",
-                           bereich="Kontor & Apps")
+                # Fragt die App beim Schließen nach (Dialog davor)? Dann ist das Absicht, kein Hänger.
+                nachfrage = [x for x in anz.fenster_liste() if anz.transient_fuer(x) == w and anz.sichtbar(x)]
+                if nachfrage:
+                    yield Fund("info", f"{name} fragt beim Schließen nach",
+                               "Statt zu schließen kam ein Dialog – z.B. „Wirklich beenden?“. Kein Fehler.",
+                               beleg=anz.name(nachfrage[0]) or "", kategorie="zuverlaessigkeit",
+                               bereich="Kontor & Apps")
+                else:
+                    yield Fund("mittel", f"{name} lässt sich nicht schließen", kategorie="zuverlaessigkeit",
+                               bereich="Kontor & Apps")
             if pid and pid not in vorher_pids:   # nur eigene, neu gestartete Prozesse beenden
                 time.sleep(1)
                 try:
@@ -277,14 +311,17 @@ def hell_dunkel(ktx):
 @pruefung("Zufall: Starten & Schließen im Takt", "zuverlaessigkeit", gruppe=Z, dauer=180)
 def start_stopp(ktx):
     z = ktx.zufall_fuer("start_stopp")
-    kandidaten = [c for c in (["mousepad"], ["thunar"], ["xfce4-terminal", "--disable-server"]) if shutil.which(c[0])]
+    # --disable-server: jede Instanz für sich. Sonst übergibt ein neuer Mousepad an die eben abgewürgte
+    # Instanz, die den D-Bus-Namen noch hält, und endet mit Code 1 – ein Rennen im Test, kein Absturz
+    kandidaten = [c for c in (["mousepad", "--disable-server"], ["thunar"], ["xfce4-terminal", "--disable-server"])
+                  if shutil.which(c[0])]
     frueh = set()
     if not kandidaten or not os.environ.get("DISPLAY"):
         return
     vorher_rss = {n: rss(n) for n in ("xfwm4", "xfce4-panel", "plank")}
     vorher_pids = pids()
     anz = anzeige()
-    abstuerze, runden = [], 4 * ktx.runden
+    abstuerze, fehlercodes, runden = [], [], 4 * ktx.runden
     try:
         for i in range(runden):
             if ktx.abgebrochen():
@@ -296,15 +333,20 @@ def start_stopp(ktx):
                 time.sleep(z.uniform(0.05, 0.5))   # mittendrin wieder zu – noch vor dem Fenster
                 beenden(p)
                 frueh.add(p.pid)
+                _warten(p)
                 continue
             w, _ = warte_neues_fenster(anz, vor, frist=10)
             time.sleep(z.uniform(0.0, 0.6))
             if w:
                 anz.schliessen_bitten(w)
             time.sleep(0.6)
-            if p.poll() not in (None, 0, -15):
-                abstuerze.append(f"{befehl[0]} endete mit Code {p.returncode}")
+            rc = p.poll()
+            if rc is not None and rc < 0 and rc not in (-15, -9):     # durch ein Signal gestorben (SIGSEGV, SIGABRT …)
+                abstuerze.append(f"{befehl[0]} starb an Signal {-rc}")
+            elif rc not in (None, 0):
+                fehlercodes.append(f"{befehl[0]} endete mit Code {rc}")
             beenden(p)
+            _warten(p)
             if not laeuft("xfwm4"):
                 break
     finally:
@@ -316,6 +358,10 @@ def start_stopp(ktx):
     if abstuerze:
         yield Fund("mittel", f"{len(abstuerze)} Absturz/Abstürze beim schnellen Öffnen und Schließen",
                    beleg="\n".join(abstuerze[:10]) + f"\nStartwert {ktx.seed}", kategorie="fehler")
+    if fehlercodes:
+        yield Fund("niedrig", f"{len(fehlercodes)}× mit Fehlercode beendet beim schnellen Öffnen und Schließen",
+                   "Kein Absturz – das Programm hat sich selbst mit einem Fehler verabschiedet.",
+                   beleg="\n".join(fehlercodes[:10]) + f"\nStartwert {ktx.seed}", kategorie="fehler")
     namen = {c[0] for c in kandidaten}
     reste = []
     for pid in pids() - vorher_pids:

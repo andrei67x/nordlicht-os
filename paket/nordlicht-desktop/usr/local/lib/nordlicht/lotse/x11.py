@@ -157,6 +157,11 @@ class Anzeige:
             return None
         return int(w[5]), int(w[6])
 
+    def transient_fuer(self, fenster):
+        """Das Hauptfenster, zu dem ein Dialog gehört (WM_TRANSIENT_FOR), sonst 0."""
+        w = self.zahlen(fenster, "WM_TRANSIENT_FOR")
+        return int(w[0]) if w else 0
+
     def hat_symbol(self, fenster):
         return bool(self.zahlen(fenster, "_NET_WM_ICON")[:2])
 

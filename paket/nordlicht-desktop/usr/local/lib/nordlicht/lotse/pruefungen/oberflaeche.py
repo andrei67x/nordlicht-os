@@ -113,6 +113,32 @@ def warte_neues_fenster(anz, vorher, frist=12.0, klasse=None):
     return None, time.monotonic() - t0
 
 
+def gehoert_zu(anz, fenster, haupt):
+    """True, wenn `fenster` ein Dialog von `haupt` ist oder zum selben Programm gehört."""
+    if not fenster or not haupt:
+        return False
+    if anz.transient_fuer(fenster) == haupt:
+        return True
+    pid = anz.pid(haupt)
+    return bool(pid) and anz.pid(fenster) == pid
+
+
+def nebenfenster(anz, vorher, haupt):
+    """Neue Fenster derselben App neben dem Hauptfenster (Willkommen-/Startdialoge)."""
+    return [x for x in anz.fenster_liste() if x != haupt and x not in vorher and anz.sichtbar(x)
+            and gehoert_zu(anz, x, haupt)]
+
+
+def hauptfenster(anz, vorher, w):
+    """Wurde zuerst ein Dialog gefunden, das eigentliche Hauptfenster derselben App suchen."""
+    if anz.typ(w) == "normal" and not anz.transient_fuer(w):
+        return w
+    for x in nebenfenster(anz, vorher, w):
+        if anz.typ(x) == "normal" and not anz.transient_fuer(x):
+            return x
+    return w
+
+
 def beenden(proz):
     if proz and proz.poll() is None:
         try:
@@ -251,7 +277,8 @@ def _fenster_pruefen(ktx, anz, w, name, bereich, modus_pruefen):
 
     # Fokus
     aktiv = anz.zahlen(anz.root, "_NET_ACTIVE_WINDOW")
-    if aktiv and aktiv[0] != w:
+    # Ein Dialog derselben App vorne (Willkommen, Tipp des Tages …) hat zu Recht den Fokus
+    if aktiv and aktiv[0] != w and not gehoert_zu(anz, aktiv[0], w):
         yield Fund("niedrig", f"{name} öffnet sich im Hintergrund",
                    "Das neue Fenster hat keinen Fokus – Tippen landet im vorherigen Fenster.", kategorie="ux",
                    bereich=bereich)

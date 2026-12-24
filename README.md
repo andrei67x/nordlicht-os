@@ -15,7 +15,7 @@ du beim Start, welches System hochfährt.
 | **Apps** | Das **Kontor** bietet bei der ersten Anmeldung über 50 Open-Source-Apps zur Auswahl an, dazu optional **Claude** |
 | **Größe** | ca. 1 GB ISO, startet ab 2 GB RAM, flüssig ab 4 GB |
 | **WLAN** | Broadcom-`wl` fest eingebaut (MacBook Air 2013–2017, MacBook Pro 2012–2015). T2-Macs: Firmware per Willkommen-Fenster |
-| **Tastaturlicht & Lüfter (Macs ohne T2)** | Klassischer `applesmc` aus Linux als eigenes Modul (`applesmc_klassisch`) – die T2-Fassung lässt auf älteren Macs das Tastaturlicht dunkel. F5/F6 stellen es in zehn Stufen |
+| **Tastaturlicht & Lüfter (Macs ohne T2)** | Klassischer `applesmc` aus Linux als eigenes Modul (`applesmc_klassisch`) – die T2-Fassung lässt auf älteren Macs das Tastaturlicht dunkel. F5/F6 stellen es in zehn Stufen. `mbpfan` regelt die Lüfter (nur auf Macs ohne T2) |
 | **Kamera** | App **Kamera** (Fotos → Bilder/Kamera, Videos mit Ton → Videos/Kamera, Selbstauslöser). FaceTime HD der MacBooks 2013–2017: Treiber `facetimehd` kommt mit dem Kernel, die Firmware lädt die App mit einem Klick direkt bei Apple (`nordlicht-kamera-firmware`, ca. 25 MB) |
 | **Mac-Extras** | Trackpad mit Tap-to-Click und natürlichem Scrollen, Retina-Skalierung automatisch, ⌘-Shortcuts, Touch Bar (tiny-dfr), T2-Lüftersteuerung, T2-Audio, Thunderbolt/eGPU (bolt) |
 | **Sprache** | Deutsch, deutsche Mac-Tastatur, Zeitzone Berlin |
@@ -37,7 +37,7 @@ nordlicht-os-0.8.6-amd64.iso  ──Etcher──▶  USB-Stick  ──⌥ beim S
 
 | Mac | Läuft? | Hinweise |
 |---|---|---|
-| **Intel-Macs 2012–2017** (z.B. MacBook Air 7,2) | ✅ | WLAN über den eingebauten `wl`-Treiber. Die FaceTime-Kamera wird noch nicht unterstützt |
+| **Intel-Macs 2012–2017** (z.B. MacBook Air 7,2) | ✅ | WLAN über den eingebauten `wl`-Treiber, FaceTime-Kamera über `facetimehd`, Tastaturlicht und Lüfterregelung |
 | **Intel-Macs mit T2-Chip 2018–2020** (z.B. MacBook Pro 16" 2019) | ✅ | einmalig Startsicherheit lockern, WLAN-Firmware übers Willkommen-Fenster holen |
 | **Apple Silicon (M1–M5, A18 Pro / MacBook Neo)** | ❌ | Apple-Silicon-Macs können grundsätzlich nicht nur vom USB-Stick booten, ohne die interne SSD zu verändern. Für A18 Pro gibt es außerdem noch keine brauchbare Linux-Unterstützung. Außerdem ist das ISO für Intel (amd64), nicht für ARM |
 

@@ -219,7 +219,7 @@ Maintainer: Nordlicht OS <andrei67x@users.noreply.github.com>
 Section: x11
 Priority: optional
 Installed-Size: $GROESSE
-Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit, python3-gi, gir1.2-gtk-3.0, xinput, x11-xkb-utils, python3-gi-cairo, gir1.2-pango-1.0, gnome-keyring, libpam-gnome-keyring, seahorse, libsecret-tools, ffmpeg, xclip, gir1.2-wnck-3.0, dpkg-repack, xserver-xorg-core, wireless-regdb, gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-gtk3, curl, xz-utils, cpio
+Depends: bash, python3, yad, xfconf, x11-xserver-utils, fontconfig, plank, arc-theme, papirus-icon-theme, fonts-inter, xfce4-weather-plugin, xfce4-systemload-plugin, x11-utils, dconf-cli, nftables, mate-polkit, python3-gi, gir1.2-gtk-3.0, xinput, x11-xkb-utils, python3-gi-cairo, gir1.2-pango-1.0, gnome-keyring, libpam-gnome-keyring, seahorse, libsecret-tools, ffmpeg, xclip, gir1.2-wnck-3.0, dpkg-repack, xserver-xorg-core, wireless-regdb, gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-gtk3, curl, xz-utils, cpio, mbpfan
 Recommends: network-manager, libnotify-bin, flatpak, spice-vdagent
 Homepage: https://github.com/andrei67x/nordlicht-os
 Description: Nordlicht OS – Desktop, Looks, Widgets und Werkzeuge
@@ -255,6 +255,8 @@ if [ "$1" = configure ]; then
     # 0.8.6.1: Kernel-Härtung sofort setzen (sonst erst beim nächsten Start)
     sysctl -e -q -p /etc/sysctl.d/90-nordlicht.conf >/dev/null 2>&1 || true
     nmcli general reload conf >/dev/null 2>&1 || true
+    # 0.9.3.4: Lüfterregelung (mbpfan) – die Bedingung entscheidet, ob sie auf diesem Mac läuft
+    systemctl restart mbpfan.service >/dev/null 2>&1 || true
     # 0.8.5.5/0.8.5.9: T2-Tastatur und Grafiktreiber im initramfs – einmalig neu bauen
     # (auf dem Stick legt der Hook zz-nordlicht-boot es danach auf die Boot-Partition)
     if [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.8.5.9 && command -v update-initramfs >/dev/null; then

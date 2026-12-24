@@ -2,6 +2,34 @@
  "_info": "Was ist neu in Nordlicht OS – neueste Version zuerst. Wird nach einem Update und über „Was ist neu“ im Menü gezeigt. Icon = Name aus dem Icon-Theme.",
  "versionen": [
   {
+   "version": "0.9.3.4",
+   "datum": "Dezember 2026",
+   "titel": "Kühler Kopf",
+   "einleitung": "Lüfterregelung für ältere Macs und ein Lotse, der weniger Fehlalarm schlägt.",
+   "punkte": [
+    {
+     "icon": "temperature",
+     "titel": "Lüfter regeln mit",
+     "text": "Auf Macs ohne T2 (z.B. MacBook Air 2013–2017) dreht der Lüfter jetzt früher und kräftiger hoch, statt den Prozessor bis knapp 100 °C warm werden zu lassen. Auf T2-Macs regelt weiter der T2-Chip."
+    },
+    {
+     "icon": "nordlicht-lotse",
+     "titel": "Lotse: Startdialoge",
+     "text": "Willkommen-Fenster (z.B. von FileZilla oder GIMP) schließt der Lotse jetzt erst, bevor er die App misst – keine falschen Meldungen mehr wie „lässt sich nicht schließen“ oder „öffnet sich im Hintergrund“."
+    },
+    {
+     "icon": "nordlicht-lotse",
+     "titel": "Lotse: weniger Fehlalarm",
+     "text": "Kein angeblicher Absturz mehr beim schnellen Öffnen und Schließen von Mousepad, übrig gebliebene Starter (z.B. Vim) nur noch als Hinweis, htop/btop und conky zählen nicht mehr als doppelte Systemmonitore."
+    },
+    {
+     "icon": "camera-web",
+     "titel": "Lotse: Kamera",
+     "text": "Fehlt die Kamera-Firmware, sagt der Lotse das klar und zeigt den Weg über die Kamera-App – statt einer rätselhaften Kernel-Meldung."
+    }
+   ]
+  },
+  {
    "version": "0.9.3.3",
    "datum": "Dezember 2026",
    "titel": "Kamera",

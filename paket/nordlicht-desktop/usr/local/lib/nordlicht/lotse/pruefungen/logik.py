@@ -162,9 +162,21 @@ def eigene_prozesse(uid):
     return namen
 
 
+KEINE_KONKURRENZ = {"conky.desktop"}
+
+
+def _im_terminal(app):
+    try:
+        return bool(app.get_boolean("Terminal"))
+    except (AttributeError, TypeError):
+        return False
+
+
 @pruefung("Apps mit gleicher Aufgabe", L)
 def gleiche_aufgabe(ktx):
-    apps = sichtbare_apps()
+    # Kommandozeilen-Werkzeuge (htop, btop, mc …) laufen im Terminal und machen den grafischen Apps keine
+    # Konkurrenz; conky ist die Widget-Technik und kein Systemmonitor zum Öffnen
+    apps = [a for a in sichtbare_apps() if not _im_terminal(a) and a.get_id() not in KEINE_KONKURRENZ]
     for name, erkennen, mime in FUNKTIONEN:
         treffer = []
         for a in apps:
@@ -320,8 +332,9 @@ def standard_apps(ktx):
 
 
 def starter_ohne_programm(ktx):
-    """Gio blendet Starter, deren Programm fehlt, stillschweigend aus – das Xfce-Menü zeigt sie aber.
-    Darum die .desktop-Dateien selbst lesen (eigene zuerst, die verdecken gleichnamige Systemstarter)."""
+    """Starter, deren Programm fehlt. Gio und das Xfce-Menü (garcon prüft TryExec und Exec) blenden sie
+    stillschweigend aus – darum die .desktop-Dateien selbst lesen (eigene zuerst, die verdecken gleichnamige
+    Systemstarter). Liefert (Name, Programm, Datei)."""
     ordner = [ktx.home / ".local/share/applications"]
     ordner += [Path(d) / "applications" for d in
                (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
@@ -349,7 +362,7 @@ def starter_ohne_programm(ktx):
             if not exe or exe in ("sh", "bash", "flatpak") or exe.startswith("%"):
                 continue
             if not shutil.which(exe) and not Path(exe).exists():
-                yield werte.get("Name", f.stem), exe
+                yield werte.get("Name", f.stem), exe, f
 
 
 # Xfce-Standardkürzel für Programme, die Nordlicht bewusst nicht mitliefert – keine Fehler
@@ -358,14 +371,24 @@ STANDARD_OHNE_PROGRAMM = {"orca"}
 
 @pruefung("Starter und Kürzel ohne Ziel", L)
 def ohne_ziel(ktx):
-    leer = []
-    for name, exe in starter_ohne_programm(ktx):
-        leer.append(f"{name}: {exe}")
-    if leer:
-        yield Fund("niedrig", f"{len(leer)} Starter ohne Programm",
-                   "Das Programm dahinter fehlt. Launchpad und Dock blenden solche Starter von selbst aus, das "
-                   "Xfce-Menü und manche „Öffnen mit“-Listen zeigen sie aber noch – ein Klick tut dort nichts.",
-                   beleg="\n".join(leer[:15]), tipp="Paket neu installieren oder den Starter entfernen.",
+    eigene, reste = [], []
+    for name, exe, f in starter_ohne_programm(ktx):
+        # Nordlicht-Starter und eigene Starter sollten funktionieren; liegengebliebene Debian-Starter
+        # (z.B. vim.desktop ohne vim) sind nur Überbleibsel – Launchpad, Dock und Xfce-Menü zeigen sie nicht
+        if f.name.startswith("nordlicht") or ktx.home in f.parents:
+            eigene.append(f"{name}: {exe}  ({f})")
+        else:
+            reste.append(f"{name}: {exe}")
+    if eigene:
+        yield Fund("niedrig", f"{len(eigene)} Starter ohne Programm",
+                   "Das Programm dahinter fehlt. Launchpad, Dock und Xfce-Menü blenden den Starter deshalb aus – "
+                   "die App ist so nicht erreichbar.",
+                   beleg="\n".join(eigene[:15]), tipp="Paket neu installieren oder den Starter entfernen.",
+                   bereich="Kontor & Apps")
+    if reste:
+        yield Fund("info", f"{len(reste)} übrig gebliebene Starter (werden ausgeblendet)",
+                   "Ein Paket liefert einen Starter für ein Programm mit, das nicht installiert ist. Launchpad, Dock "
+                   "und Xfce-Menü zeigen ihn nicht an – ohne Folgen.", beleg="\n".join(reste[:15]),
                    bereich="Kontor & Apps")
     rc, aus = ktx.lauf("xfconf-query", "-c", "xfce4-keyboard-shortcuts", "-l", "-v")
     kaputt = []

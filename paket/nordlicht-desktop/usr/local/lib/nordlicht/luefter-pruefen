@@ -1,0 +1,17 @@
+#!/bin/sh
+# Nordlicht: Darf mbpfan die Lüfter regeln? (ExecCondition von mbpfan.service)
+# Ja nur auf Macs ohne T2-Chip, deren Lüfter applesmc anmeldet. Auf T2-Macs regelt der T2-Chip selbst,
+# in VMs und auf PCs gibt es nichts zu regeln. Exit 1 = Dienst wird sauber übersprungen, nicht „fehlgeschlagen“.
+# Kein Mac (PC, VM)? Dann nicht warten. Der Hersteller steht in der Firmware (DMI), schon früh beim Start.
+case "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" in Apple*) ;; *) exit 1 ;; esac
+for d in /sys/bus/pci/devices/*; do
+  [ "$(cat "$d/vendor" 2>/dev/null)" = 0x106b ] || continue
+  case "$(cat "$d/device" 2>/dev/null)" in 0x1801|0x1802) exit 1 ;; esac   # T2-Chip
+done
+# Beim Start laden die Treiber parallel – kurz warten, bis applesmc die Lüfter angemeldet hat
+i=0
+while [ $i -lt 20 ]; do
+  [ -e /sys/devices/platform/applesmc.768/fan1_input ] && exit 0
+  sleep 0.5; i=$((i + 1))
+done
+exit 1
